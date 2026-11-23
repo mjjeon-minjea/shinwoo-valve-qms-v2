@@ -144,7 +144,7 @@ const DevNotes = ({ user }) => {
                                                 </span>
                                             ) : item.is_synced === false ? (
                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                                                    🟡 테스트망 대기
+                                                    🟡 테스트웹 운영
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -212,7 +212,7 @@ const DevNotes = ({ user }) => {
                                         </span>
                                     ) : selectedNote.is_synced === false ? (
                                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                                            🟡 테스트망 대기
+                                            🟡 테스트웹 운영
                                         </span>
                                     ) : (
                                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">

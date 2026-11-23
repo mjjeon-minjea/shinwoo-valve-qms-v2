@@ -442,7 +442,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
         if (!comment.trim()) return setErr('검토 의견은 필수입니다.');
         // 차장 결정 1: 담당이 「승인 의견」으로 회신할 때만 증거자료(이번에 담은 것 + 이미 올라간 첨부#6) 0건이면 막는다. 승인·반려 모두 막으려면 아래 줄의 `opinion === 'approve' && ` 를 지우고, 화면에서 안 막으려면 아래 줄을 통째로 지운다.
         if (opinion === 'approve' && techAtts.length + techDocs.length === 0) return setErr('기술 검토 회신에는 증거자료 첨부가 필요합니다.');
-        const t = { ...(reviews['응용기술팀'] || {}), state: 'staffDone', staff_email: user?.email, staff_name: user?.name, opinion, staff_cmt: comment.trim(), staff_at: nowIso() };
+        const t = { ...(reviews['응용기술팀'] || {}), state: 'staffDone', staff_email: user?.email, staff_name: user?.name, staff_role: user?.role || null, opinion, staff_cmt: comment.trim(), staff_at: nowIso() };
         act('회람회신', { reviews: { ...reviews, '응용기술팀': t } }, `[기술 검토·${opinion === 'approve' ? '승인 의견' : '반려 의견'}] ${comment.trim()}`, undefined, saveTech());
     };
     /* 기술 회신 확정 자격 — 부서장 결재(deptHeadGate)와 같은 원칙으로 쓰기 직전 다시 판정한다.
@@ -453,6 +453,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
             ? '기술 회신을 확정할 권한이 없습니다 — 이 시스템은 차석 대결을 허용하지 않도록 설정돼 있습니다.'
             : '결재 설정을 불러오는 중입니다 — 잠시 후 다시 시도해 주십시오.');
         const t = reviews['응용기술팀'] || {};
+        if (g.deputy && (t.staff_role === 'manager' || t.staff_email === user?.email)) return setErr('차석이 작성한 회신은 기술부서장이 확정합니다.');   // 261123
         const upd = { ...t, state: 'done', head_name: user?.name, head_cmt: comment.trim(), head_at: nowIso(), deputy: g.deputy };
         act('기술회신', { status: '특채판단', reviews: { ...reviews, '응용기술팀': upd }, tech_reply: { summary: t.staff_cmt || comment.trim(), at: nowIso() } }, `${comment || '기술 회신 확정'}${g.deputy ? ' (차석 대결)' : ''}`, undefined, saveTech());
     };
@@ -496,7 +497,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
         const prevArchive = reviews[ro.company]?.disp_req_prev;
         const archive = (dispReqOn && (prevReq?.resolved || prevReq?.remanded_at)) ? [...(prevArchive || []), prevReq] : prevArchive;
         const mine = {
-            ...(reviews[ro.company] || {}), state: 'staffDone', staff_email: user?.email, staff_name: user?.name,
+            ...(reviews[ro.company] || {}), state: 'staffDone', staff_email: user?.email, staff_name: user?.name, staff_role: user?.role || null,
             opinion, staff_cmt: comment.trim(), staff_at: nowIso(), remand_note: '',
             disp_req: dispReqOn ? { to: dispReqTo, note: comment.trim(), by: user?.name || '', at: nowIso() } : (prevReq?.resolved ? prevReq : null),
             ...(archive && archive.length ? { disp_req_prev: archive } : {}),
@@ -530,6 +531,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
        설정을 아직 못 읽었으면 「모른다」이므로 통과시키지 않는다(director는 설정과 무관하므로 그대로 통과). */
     const deptHeadGate = () => {
         if (ro.isDeptHead(ro.company)) return { ok: true, deputy: false };
+        if (reviews[ro.company]?.staff_role === 'manager' || reviews[ro.company]?.staff_email === user?.email) return { ok: false, msg: '차석이 작성한 회신은 부서장이 승인합니다.' };   // 261123
         if (!settings) return { ok: false, msg: '결재 설정을 불러오는 중입니다 — 잠시 후 다시 시도해 주십시오.' };
         if (ro.isDeptDeputy(ro.company)) return { ok: true, deputy: true };
         return { ok: false, msg: '부서장 결재 권한이 없습니다 — 이 시스템은 차석 대결을 허용하지 않도록 설정돼 있습니다.' };
@@ -1752,8 +1754,8 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                 <button onClick={() => openPanel('issueNo')} className={`${btnO} text-red-600 border-red-200 hover:bg-red-50`}>반려</button>
                                 <button onClick={() => openPanel('issueOk')} className={`${btnP} bg-blue-600 hover:bg-blue-700 flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 발행 승인</button>
                             </>)}
-                            {newFlow && myTurn && report.status === '기술문의' && ro.isTechStaff && <button onClick={() => openPanel('techStaff')} className={`${btnP} bg-violet-600 hover:bg-violet-700`}>기술 검토 회신</button>}
-                            {newFlow && myTurn && report.status === '기술문의' && ro.isTechApprover && <button onClick={() => openPanel('techHead')} className={`${btnP} bg-violet-700 hover:bg-violet-800`}>{`회신 확정 (${ro.isTechDeputy && !ro.isTechHead ? '차석 대결' : '기술부서장'})`}</button>}
+                            {newFlow && myTurn && report.status === '기술문의' && reviews['응용기술팀']?.state === 'wait' && ro.isTechStaff && <button onClick={() => openPanel('techStaff')} className={`${btnP} bg-violet-600 hover:bg-violet-700`}>기술 검토 회신</button>}
+                            {newFlow && myTurn && report.status === '기술문의' && reviews['응용기술팀']?.state === 'staffDone' && ro.isTechApprover && <button onClick={() => openPanel('techHead')} className={`${btnP} bg-violet-700 hover:bg-violet-800`}>{`회신 확정 (${ro.isTechDeputy && !ro.isTechHead ? '차석 대결' : '기술부서장'})`}</button>}
                             {newFlow && myTurn && report.status === '특채판단' && (<button onClick={() => { const prior = activeReviewDepartments(reviews, judgeRouteDepts); openPanel('judge'); setJudgeConc(provisionalConc); setJudgeDepts(prior.length ? prior : (settings?.routing?.default_depts || []).filter(d => judgeRouteDepts.includes(d))); }} className={`${btnP} bg-amber-600 hover:bg-amber-700`}>특채 여부 판단 상신</button>)}
                             {newFlow && myTurn && report.status === '특채승인 대기' && ro.isQaApprover && (<>
                                 <button onClick={() => openPanel('specialNo')} className={`${btnO} text-red-600 border-red-200 hover:bg-red-50`}>반려</button>

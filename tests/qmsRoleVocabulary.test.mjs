@@ -21,7 +21,7 @@ test('기존 admin 편집창은 admin 값을 보존하되 일반 계정에 admin
 test('기술 manager 대결 버튼은 부서장이 아니라 차석 대결로 표시한다', () => {
     const source = fs.readFileSync(new URL('../src/components/NCRDetail.jsx', import.meta.url), 'utf8');
     const panelStart = source.indexOf("mode === 'techHead'");
-    const buttonStart = source.indexOf("report.status === '기술문의' && ro.isTechApprover");
+    const buttonStart = source.indexOf("reviews['응용기술팀']?.state === 'staffDone' && ro.isTechApprover");
     assert.notEqual(panelStart, -1);
     assert.notEqual(buttonStart, -1);
     assert.match(source.slice(panelStart, panelStart + 500), /ro\.isTechDeputy && !ro\.isTechHead \? '차석 대결' : '기술부서장'/);

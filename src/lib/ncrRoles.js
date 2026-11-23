@@ -63,13 +63,13 @@ export const roleOf = (user, settings) => {
         isQaDeputy: isQa && canDeputize,
         isQaApprover: isQa && (isDirector || canDeputize),
         isQaStaff: isQa && isEmployee,
-        isTechStaff: isTech && isEmployee,
+        isTechStaff: isTech && (isEmployee || isManager),   // 261123 차석(작성·승인·대결) — 차석도 회신 작성
         isTechHead: isTech && isDirector,
         isTechDeputy: isTech && canDeputize,
         isTechApprover: isTech && (isDirector || canDeputize),
         isDeptHead: (dept) => sameDept(user, dept) && isDirector,
         isDeptDeputy: (dept) => sameDept(user, dept) && canDeputize,
-        isDeptStaff: (dept) => sameDept(user, dept) && isEmployee
+        isDeptStaff: (dept) => sameDept(user, dept) && (isEmployee || isManager)   // 261123 차석도 회신 작성(생산관리부 이경하 차장 요청)
     };
 };
 
@@ -102,14 +102,16 @@ export const myTurnV101 = (user, r, settings) => {
         case '기술문의': {
             const t = rv['응용기술팀'];
             if (!t || t.state === 'skip') return false;
-            return (t.state === 'wait' && ro.isTechStaff) || (t.state === 'staffDone' && ro.isTechApprover);
+            // 261123 차석이 쓴 회신(본인·다른 차석 모두)은 기술부서장만 확정 — staff_role 은 회신 저장 때 남긴 작성자 권한
+            return (t.state === 'wait' && ro.isTechStaff) || (t.state === 'staffDone' && (ro.isTechHead || (ro.isTechDeputy && t.staff_role !== 'manager' && t.staff_email !== user?.email)));
         }
         case '특채판단': case '종합검토': case '처리중': return ro.isQaStaff;
         case '회람중': {
             const mine = rv[ro.company];
             if (!mine || ['skip', 'done'].includes(mine.state)) return false;
             if (mine.state === 'wait') return ro.isDeptStaff(ro.company);
-            if (mine.state === 'staffDone') return ro.isDeptHead(ro.company) || ro.isDeptDeputy(ro.company);
+            // 261123 차석이 쓴 회신(본인·다른 차석 모두)은 부서장만 승인 — staff_role 은 회신 저장 때 남긴 작성자 권한
+            if (mine.state === 'staffDone') return ro.isDeptHead(ro.company) || (ro.isDeptDeputy(ro.company) && mine.staff_role !== 'manager' && mine.staff_email !== user?.email);
             return false;
         }
         default: return false;

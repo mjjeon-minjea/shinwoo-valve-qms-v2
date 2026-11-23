@@ -28,8 +28,10 @@ const labelFor = (r, u) => {
 // actorEmail = 이번 동작을 한 사람 — 자기 동작으로 자기에게는 보내지 않는다(261016 시나리오: 작성자가 회수하자 본인에게 「반려 — 수정 요청」이 갔음)
 export const newTurnUsers = (users, r, prev, settings, actorEmail) => {
     const before = prev ? { ...r, status: prev.status, reviews: prev.reviews, reject_note: prev.reject_note } : null;
-    const was = new Set(before ? users.filter(u => myTurnV101(u, before, settings)).map(u => u.email) : []);
-    return users.filter(u => u.email && u.email !== actorEmail && myTurnV101(u, r, settings) && !was.has(u.email));
+    // 261123 같은 사람이라도 할 일(라벨)이 바뀌면 새 차례 — 차석은 「회람 검토 요청」 뒤 「부서 확인 요청」도 받는다
+    const key = (doc, u) => `${u.email}|${labelFor(doc, u)}`;
+    const was = new Set(before ? users.filter(u => myTurnV101(u, before, settings)).map(u => key(before, u)) : []);
+    return users.filter(u => u.email && u.email !== actorEmail && myTurnV101(u, r, settings) && !was.has(key(r, u)));
 };
 
 export default async function handler(req, res) {
