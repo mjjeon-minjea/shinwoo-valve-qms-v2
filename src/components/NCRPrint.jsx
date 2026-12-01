@@ -14,7 +14,7 @@ import { attUrl, isImageAtt, isPdfAtt } from '../lib/attach.jsx';
    · 레거시(flow_ver 'v10.0' 또는 값 없음) 문서는 종전 렌더(결재란 2칸 + 본문 표)를 그대로 유지 — 판정은 lib/ncrFlow.js
    portal로 document.body 직하에 렌더하여 앱 UI(#root)를 인쇄에서 통째로 제외 */
 
-const PRINT_CSS = `
+export const PRINT_CSS = `
 .ncrp-root{position:fixed;inset:0;z-index:100;background:#f1f5f9;overflow-y:auto;}
 .ncrp-toolbar{position:sticky;top:0;z-index:10;background:#1e293b;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;}
 .ncrp-sheet{background:#fff;max-width:194mm;margin:16px auto 40px;padding:14mm 12mm;box-shadow:0 4px 16px rgba(15,23,42,.18);color:#0f172a;font-size:12px;line-height:1.6;}
@@ -235,7 +235,9 @@ export const fetchPrintSettings = async () => {
 const lastOf = (history, ...actions) =>
     (history || []).filter(h => actions.includes(h.action)).slice(-1)[0] || null;
 
-const NCRPrint = ({ report, history, attachments, onClose }) => {
+/* embed — 현황판 「보고 묶음」이 여러 문서를 한 번에 인쇄할 때: 틀(미리보기 창 · 단추 · 인쇄 css)은 빼고 종이(.ncrp-sheet)만 그 자리에 그린다.
+   onReady — embed 일 때 PDF 첨부 그림 · 코드표가 다 준비되면 한 번 부른다. 단건 인쇄(embed 없음)는 종전 그대로 */
+const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => {
     const pairs = groupPairs(attachments);
     const drawings = (attachments || []).filter(a => a.category === 2);
     const refs = (attachments || []).filter(a => a.category === 3);
@@ -294,6 +296,7 @@ const NCRPrint = ({ report, history, attachments, onClose }) => {
         return () => { live = false; };
     }, [history, report.id]);
     const hist = history || ownHist || [];
+    useEffect(() => { if (embed && !pdfBusy && settings && (history || ownHist)) onReady?.(); }, [embed, pdfBusy, settings, history, ownHist]);   // eslint-disable-line react-hooks/exhaustive-deps
 
     /* ── 판 분기: 새 흐름(v10.1 이후) vs 레거시(v10.0 · flow_ver 없음) ──
        v10.2 G-⑦: 종전에는 `flow_ver === 'v10.1'` 정확일치를 이 파일에서 따로 들고 있어,
@@ -934,10 +937,11 @@ const NCRPrint = ({ report, history, attachments, onClose }) => {
     const showFinal = newFlow && !isVoid && !!aFinal;
     const showClosed = newFlow && !isVoid && !!closed;
 
-    return createPortal(
-        <div className="ncrp-root" onClick={e => { e.stopPropagation(); onClose(); }}>
-            <style>{PRINT_CSS}</style>
-            <div className="ncrp-toolbar ncrp-noprint" onClick={e => e.stopPropagation()}>
+    const wrap = (n) => (embed ? n : createPortal(n, document.body));
+    return wrap(
+        <div className={embed ? 'ncrp-embed' : 'ncrp-root'} onClick={embed ? undefined : e => { e.stopPropagation(); onClose(); }}>
+            {!embed && <style>{PRINT_CSS}</style>}
+            {!embed && <div className="ncrp-toolbar ncrp-noprint" onClick={e => e.stopPropagation()}>
                 <span style={{ fontSize: 13, fontWeight: 700 }}>인쇄 미리보기 — {report.ncr_no} (FORM 933-07)</span>
                 <span style={{ display: 'flex', gap: 8 }}>
                     <button onClick={() => window.print()} disabled={pdfBusy}
@@ -949,7 +953,7 @@ const NCRPrint = ({ report, history, attachments, onClose }) => {
                         <X size={15} /> 닫기
                     </button>
                 </span>
-            </div>
+            </div>}
 
             <div className="ncrp-sheet" onClick={e => e.stopPropagation()}>
                 {/* ── 1쪽: 933-07 본문 서식 ── */}
@@ -1053,8 +1057,7 @@ const NCRPrint = ({ report, history, attachments, onClose }) => {
                 {/* 10-07(080) 기술 검토 증거자료 별지 — #4·#5와 동일 규칙 */}
                 {techDocs.length > 0 && <AttSection title="첨부#6 — 기술 검토 증거자료" count={techDocs.length} items={techDocs} />}
             </div>
-        </div>,
-        document.body
+        </div>
     );
 };
 

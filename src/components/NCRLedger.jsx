@@ -8,6 +8,8 @@ import { mergeLedger, isPaper, inPeriod, ledgerYear } from '../lib/ncrLegacy';
 import { concessionTypeLabel, costTotals, dispositionLabel, statusLabel } from '../lib/ncrFlow';
 import { isNcrFinished, isNcrRelatedToUser, isViewer } from '../lib/ncrRoles';
 import * as XLSX from 'xlsx';
+import { S } from './ncrSkin';
+import useColWidths from './useColWidths';
 
 /* 부적합 대장 (FORM 933-08) — 탭 조회·검색·전수 엑셀·열람 전용 상세.
    새 보고서(ncr_reports)와 과거 종이 보고서(ncr_legacy)를 한 대장에서 본다. 종이 건은 「종이」 표시 · 종결된 종이는 완료/전체, 미종결 종이는 전체 탭에만 · 누르면 과거 상세. */
@@ -16,6 +18,7 @@ const THIS_YEAR = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul
 const NCRLedger = ({ user, onProcess }) => {
     const viewer = isViewer(user);
     const [rows, setRows] = useState([]);
+    const cw = useColWidths('ncr_ledger_colw1', S.ledgerCols);
     const [q, setQ] = useState('');
     const [tab, setTab] = useState(viewer ? 'all' : 'mine');
     const [loading, setLoading] = useState(true);
@@ -63,7 +66,7 @@ const NCRLedger = ({ user, onProcess }) => {
     const last = Math.max(1, Math.ceil(filtered.length / size));
     const cur = Math.min(page, last);
     const shown = filtered.slice((cur - 1) * size, cur * size);
-    const pbtn = (on) => `min-w-[30px] px-2 py-1 rounded-md text-xs font-semibold tabular-nums ${on ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'} disabled:opacity-40`;
+    const pbtn = S.pageBtn;
     const codeName = (c) => (c ? `${c} ${settings?.codes?.[c] || ''}`.trim() : '');
     const ctLabel = (r) => (r.concession_type ? concessionTypeLabel(r.concession_type) + (r.paper_repair ? '(종이 수리)' : '') : '');
 
@@ -106,72 +109,73 @@ const NCRLedger = ({ user, onProcess }) => {
     };
 
     return (
-        <div className="max-w-6xl">
-            <div className="flex items-center justify-between gap-2 mb-6">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-800 flex items-center whitespace-nowrap">
-                    <BookOpen className="mr-2 h-6 w-6 text-blue-600" /> 부적합 대장 <span className="ml-2 text-sm font-normal text-slate-400 hidden sm:inline">FORM 933-08</span>
+        <div className={S.page}>
+            <div className="flex items-center justify-between gap-2 mb-5">
+                <h1 className={S.title}>
+                    <BookOpen className={S.titleIcon} /> 부적합 대장 <span className={S.titleSub}>FORM 933-08</span>
                 </h1>
-                <button onClick={excel} className="px-3 sm:px-4 py-2 text-sm font-semibold rounded-lg bg-slate-700 text-white hover:bg-slate-800 flex items-center whitespace-nowrap shrink-0">
+                <button onClick={excel} className={S.btn}>
                     <Download className="w-4 h-4 mr-1.5" /> 엑셀 다운로드
                 </button>
             </div>
 
-            {loadErr && <div role="alert" className="mb-3 px-3 py-2 text-sm rounded-lg bg-red-50 border border-red-200 text-red-700">{loadErr} 불러오기 실패 — 목록이 빠져 있을 수 있습니다. 새로고침(F5) 해 주세요.</div>}
-            <div className="flex gap-1.5 mb-4">
+            {loadErr && <div role="alert" className={`mb-3 ${S.alert}`}>{loadErr} 불러오기 실패 — 목록이 빠져 있을 수 있습니다. 새로고침(F5) 해 주세요.</div>}
+            <div className={`${S.seg} mb-3`}>
                 {tabs.map(t => (
                     <button key={t.k} onClick={() => setTab(t.k)}
-                        className={`px-4 py-2 text-sm font-semibold rounded-lg border transition-all ${tab === t.k ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-300 hover:border-blue-400'}`}>
+                        className={S.segBtn(tab === t.k)}>
                         {t.label}
                     </button>
                 ))}
             </div>
 
-            <div className="flex flex-wrap gap-2 mb-4">
+            <div className="flex flex-wrap gap-2 mb-3">
                 <select value={year} onChange={e => setYear(e.target.value)} aria-label="기간" title="완료·전체 탭에 적용(내 진행중은 기간과 상관없이 전부)"
-                    className="border border-slate-300 rounded-lg text-sm px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    className={S.field}>
                     <option value="all">전체 기간</option>
                     {[...new Set([THIS_YEAR, ...years])].sort().reverse().map(v => <option key={v} value={v}>{v}년</option>)}
                 </select>
                 <div className="relative">
-                    <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                    <Search className="absolute left-3 top-2 w-4 h-4 text-[#636363]" />
                     <input value={q} onChange={e => setQ(e.target.value)} placeholder="번호·품명·업체·내용·작성자 검색"
-                        className="w-full md:w-96 pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        className={`w-full md:w-96 pl-9 ${S.field}`} />
                 </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
-                <table className="w-full text-sm whitespace-nowrap">
+            <div className={S.card}>
+                <table className={cw.cls(S.table)}>
+                    {cw.colgroup}
                     <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
-                            {['NCR 번호', '발생일', '업체', '품명', '부적합 코드', '수량(부적합/전체)', '처리방안', '처리방안변경', '상태', '작성자'].map(h =>
-                                <th key={h} className="px-4 py-3 text-left font-semibold">{h}</th>)}
+                        <tr className={`${S.thRow} ${cw.cols} ${S.lastPad}`}>
+                            {['NCR 번호', '발생일', '업체', '품명', '부적합 코드', '수량(부적합/전체)', '처리방안', '처리방안변경', '상태', '작성자'].map((h, i) =>
+                                <th key={h} className={`relative ${S.th}`}>{h}{cw.handle(i)}</th>)}
                         </tr>
                     </thead>
                     <tbody>
                         {loading ? (
-                            <tr><td colSpan={10} className="px-4 py-10 text-left md:text-center text-slate-400">불러오는 중...</td></tr>
+                            <tr><td colSpan={10} className={S.tdEmpty}>불러오는 중...</td></tr>
                         ) : filtered.length === 0 ? (
-                            <tr><td colSpan={10} className="px-4 py-10 text-left md:text-center text-slate-400">등록된 부적합보고서가 없습니다.</td></tr>
+                            <tr><td colSpan={10} className={S.tdEmpty}>등록된 부적합보고서가 없습니다.</td></tr>
                         ) : shown.map(r => (
-                            <tr key={r.id} onClick={() => setSelected(r)} className="border-b border-slate-100 hover:bg-blue-50/40 cursor-pointer">
-                                <td className="px-4 py-3 font-mono font-semibold text-blue-700">{r.ncr_no}{isPaper(r) && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-sans font-bold rounded bg-slate-100 text-slate-500 border border-slate-200" title="과거 종이 보고서">종이</span>}{r.paper && <button type="button" onClick={e => { e.stopPropagation(); setSelected(r.paper); }} className="ml-1.5 px-1.5 py-0.5 text-[10px] font-sans font-bold rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100" title="같은 번호의 종이 보고서 원본(과거 상세) 보기">종이 원본</button>}</td>
-                                <td className="px-4 py-3 text-slate-500">{r.occur_date}</td>
-                                <td className="px-4 py-3 text-slate-600">{r.supplier}</td>
-                                <td className="px-4 py-3 text-slate-800 max-w-[16rem] truncate">{r.item_name}</td>
-                                <td className="px-4 py-3 text-slate-600" title={codeName(r.code)}>{r.code ? <><span className="font-mono font-semibold">{r.code}</span> <span className="text-xs text-slate-400">{settings?.codes?.[r.code] || ''}</span></> : '—'}</td>
-                                <td className="px-4 py-3"><span className="text-red-600 font-semibold">{r.qty_defect}</span><span className="text-slate-400"> / {r.qty_total == null ? (isPaper(r) ? '—' : '파악중') : r.qty_total}</span></td>
-                                <td className="px-4 py-3 text-slate-600" title={isPaper(r) ? `종이 원문: ${r.paper_disposition || '—'}` : undefined}>{dispCell(r) || '—'}{r.concession_type ? <span className="text-amber-700"> ({r.concession_type}{r.paper_repair ? '·종이' : ''})</span> : null}</td>
-                                <td className="px-4 py-3 text-[11px] text-slate-400">{dispChgCell(r) || '—'}</td>
-                                <td className="px-4 py-3 text-slate-600">{statusLabel(r.status)}{(() => { try { return !isPaper(r) && myTurnV101 && myTurnV101(user, r, settings) ? <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-500 text-white">내 차례</span> : null; } catch { return null; } })()}</td>
-                                <td className="px-4 py-3 text-slate-600">{r.author_name || '—'}</td>
+                            <tr key={r.id} onClick={() => setSelected(r)} className={`${S.tr} ${S.lastPad}`}>
+                                <td className={`${S.tdText} ${S.num}`}>{r.ncr_no}{isPaper(r) && <span className={`ml-1.5 ${S.pillNeu}`} title="과거 종이 보고서">종이</span>}{r.paper && <button type="button" onClick={e => { e.stopPropagation(); setSelected(r.paper); }} className={`ml-1.5 ${S.pillNeuBtn}`} title="같은 번호의 종이 보고서 원본(과거 상세) 보기">종이 원본</button>}</td>
+                                <td className={`${S.td} ${S.num}`}>{r.occur_date}</td>
+                                <td className={S.tdText}>{r.supplier}</td>
+                                <td className={S.tdText}>{r.item_name}</td>
+                                <td className={S.tdText} title={codeName(r.code)}>{r.code ? <><span className={`${S.num} font-medium`}>{r.code}</span> <span className={S.note}>{settings?.codes?.[r.code] || ''}</span></> : '—'}</td>
+                                <td className={`${S.tdText} ${S.num}`}><span className="font-semibold">{r.qty_defect}</span><span className={S.muted}> / {r.qty_total == null ? (isPaper(r) ? '—' : '파악중') : r.qty_total}</span></td>
+                                <td className={S.tdText} title={isPaper(r) ? `종이 원문: ${r.paper_disposition || '—'}` : undefined}>{dispCell(r) || '—'}{r.concession_type ? <span className={S.hue}> ({r.concession_type}{r.paper_repair ? '·종이' : ''})</span> : null}</td>
+                                <td className={`${S.tdText} ${S.note}`}>{dispChgCell(r) || '—'}</td>
+                                <td className={`${S.tdText} ${S.muted}`}>{statusLabel(r.status)}{(() => { try { return !isPaper(r) && myTurnV101 && myTurnV101(user, r, settings) ? <span className={`ml-1.5 ${S.pillNeg}`}>내 차례</span> : null; } catch { return null; } })()}</td>
+                                <td className={S.td}>{r.author_name || '—'}</td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
-            <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-500">
+            <div className={`flex flex-wrap items-center gap-2 mt-3 ${S.note}`}>
                 <span className="tabular-nums">{filtered.length === 0 ? '0건' : `${filtered.length}건 중 ${(cur - 1) * size + 1}–${Math.min(cur * size, filtered.length)}`}</span>
-                <select value={size} onChange={e => setSize(Number(e.target.value))} aria-label="한 쪽에 보기" className="border border-slate-300 rounded-md text-xs px-2 py-1 bg-white">
+                <select value={size} onChange={e => setSize(Number(e.target.value))} aria-label="한 쪽에 보기" className={S.fieldSm}>
                     <option value={10}>10개씩 보기</option>
                     <option value={50}>50개씩 보기</option>
                     <option value={100}>100개씩 보기</option>
@@ -185,7 +189,7 @@ const NCRLedger = ({ user, onProcess }) => {
                     <button type="button" onClick={() => setPage(cur + 1)} disabled={cur >= last} aria-label="다음 쪽" className={pbtn(false)}>›</button>
                 </>}
             </div>
-            <p className="mt-2 text-xs text-slate-400">현재 탭 {filtered.length}건 · {year === 'all' ? '전체 기간' : `${year}년`} {periodRows.length}건(새 보고서 {periodRows.filter(r => !isPaper(r)).length} · 종이 {periodRows.filter(isPaper).length}) · 전수 {rows.length}건 · 기간은 완료·전체 탭에 적용</p>
+            <p className={`mt-2 ${S.note}`}>현재 탭 {filtered.length}건 · {year === 'all' ? '전체 기간' : `${year}년`} {periodRows.length}건(새 보고서 {periodRows.filter(r => !isPaper(r)).length} · 종이 {periodRows.filter(isPaper).length}) · 전수 {rows.length}건 · 기간은 완료·전체 탭에 적용</p>
 
             {selected && isPaper(selected) && <LegacyDetail r={selected.legacy} onClose={() => setSelected(null)} />}
             {selected && !isPaper(selected) && (

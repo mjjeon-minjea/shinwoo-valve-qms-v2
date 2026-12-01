@@ -6,6 +6,8 @@ import { dispositionLabel } from '../lib/ncrFlow';
 import { isNcrAttachmentRestoreReady } from '../lib/ncrAttachmentRestore';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { nextNcrNo, normNcrNo, ncrKey } from '../lib/ncrNo';
+import { S } from './ncrSkin';
+import { F } from './ncrSkinForm';
 /* v10.2 H-① 캡처 붙여넣기 복원 — 축소·용량제한·붙여넣기 규칙은 lib/attach.jsx 한 곳에만 둔다(중복 정의 금지).
    결재화면(NCRDetail 처리확인 증빙)이 같은 함수를 쓰므로 이 파일에 다시 정의하지 않는다. */
 import { ATT_CAT, shrinkImage, processAnyFile, isImageAtt, useCapturePaste, PasteZone, attUrl, uploadAtt, withAttUrls } from '../lib/attach.jsx';
@@ -48,12 +50,12 @@ const makeReview = (state, staff) => ({
 /* 접이식 첨부 섹션 헤더 — 기본 접힘 + 건수 배지 */
 const AttSectionHead = ({ open, onToggle, title, badge }) => (
     <button type="button" onClick={onToggle}
-        className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 rounded-t-lg">
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#0a0a0a] text-left hover:bg-[#fafafa] rounded-[8px] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1d5fbf]">
         <span className="flex items-center gap-2">
-            {open ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+            {open ? <ChevronDown className="w-4 h-4 shrink-0 text-[#636363]" /> : <ChevronRight className="w-4 h-4 shrink-0 text-[#636363]" />}
             {title}
         </span>
-        <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">{badge}</span>
+        <span className={`${F.pillNeu} tabular-nums`}>{badge}</span>
     </button>
 );
 
@@ -61,20 +63,20 @@ const AttSectionHead = ({ open, onToggle, title, badge }) => (
    H-①: 칸마다 pastezone을 달아 마우스를 올린 칸이 Ctrl+V 대상이 된다(시뮬레이터 v9.2 'pair:i:side'). */
 const PairSlot = ({ att, kind, onPick, onClear, pasteKey, pz }) => (
     <div>
-        <div className={`text-center text-xs font-bold tracking-widest py-1 mb-1.5 rounded border ${kind === '정상' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-red-700 bg-red-50 border-red-200'}`}>
+        <div className={`text-center text-xs font-medium py-1 mb-1.5 rounded-[4px] ${kind === '정상' ? 'bg-[#dcfae5] text-[#04250e]' : 'bg-[#ffedea] text-[#831c1e]'}`}>
             {kind === '정상' ? '정상(양품) · 선택' : '불량 (부적합)'}
         </div>
         {att ? (
             <div className="relative group">
-                <img src={attUrl(att)} alt={att.name} className="w-full aspect-[4/3] object-cover rounded-lg border border-slate-200 bg-slate-50" />
+                <img src={attUrl(att)} alt={att.name} className={F.thumb} />
                 <button type="button" onClick={onClear}
-                    className="absolute top-1.5 right-1.5 p-1 rounded-full bg-white/90 border border-slate-300 text-slate-500 hover:text-red-600 hover:border-red-300">
+                    className={F.rmBtn}>
                     <Trash2 className="w-3.5 h-3.5" />
                 </button>
-                <div className="text-[10px] text-slate-400 font-mono truncate mt-1">{att.name}</div>
+                <div className="text-[11px] text-[#636363] truncate mt-1">{att.name}</div>
             </div>
         ) : (
-            <label className="flex flex-col items-center justify-center aspect-[4/3] rounded-lg border-2 border-dashed border-slate-300 text-slate-400 text-xs cursor-pointer hover:border-blue-400 hover:text-blue-500 bg-slate-50">
+            <label className={F.drop}>
                 <ImagePlus className="w-6 h-6 mb-1" />
                 사진 업로드
                 <input type="file" accept="image/*" className="hidden" onChange={onPick} />
@@ -93,28 +95,28 @@ const SimpleAttList = ({ list, onAdd, onRemove, pasteKey, pz }) => (
                 {list.map((a, i) => (
                     <div key={i} className="relative">
                         {isImageAtt(a) ? (
-                            <img src={attUrl(a)} alt={a.name} className="w-full aspect-[4/3] object-cover rounded-lg border border-slate-200 bg-slate-50" />
+                            <img src={attUrl(a)} alt={a.name} className={F.thumb} />
                         ) : (
-                            <div className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2">
-                                <FileIcon className="w-7 h-7 text-slate-400" />
-                                <span className="text-[10px] text-slate-500 font-mono truncate max-w-full">{a.name}</span>
+                            <div className={F.fileBox}>
+                                <FileIcon className="w-7 h-7 text-[#9a9a9a]" />
+                                <span className={F.fileName}>{a.name}</span>
                             </div>
                         )}
                         <button type="button" onClick={() => onRemove(i)}
-                            className="absolute top-1.5 right-1.5 p-1 rounded-full bg-white/90 border border-slate-300 text-slate-500 hover:text-red-600 hover:border-red-300">
+                            className={F.rmBtn}>
                             <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                        <div className="text-[10px] text-slate-400 font-mono truncate mt-1">{a.name}</div>
+                        <div className="text-[11px] text-[#636363] truncate mt-1">{a.name}</div>
                     </div>
                 ))}
             </div>
         )}
         <PasteZone {...pz} target={pasteKey} />
-        <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 cursor-pointer">
+        <label className={F.btnSm}>
             <Plus className="w-3.5 h-3.5" /> 파일 추가
             <input type="file" multiple className="hidden" onChange={onAdd} />
         </label>
-        <p className="text-[11px] text-slate-400">이미지는 자동 축소 저장, 이미지 외 파일은 20MB 이하만 첨부됩니다.</p>
+        <p className={F.help}>이미지는 자동 축소 저장, 이미지 외 파일은 20MB 이하만 첨부됩니다.</p>
     </div>
 );
 
@@ -146,18 +148,18 @@ const SearchPick = ({ value, onText, onPick, table, placeholder, inputCls, badge
                 onChange={e => onChange(e.target.value)}
                 onFocus={() => { if (list.length) setOpen(true); }}
                 onBlur={() => setTimeout(() => setOpen(false), 150)} />
-            {badge && <div className="mt-1 text-[11px] text-emerald-600 font-mono">✓ 코드 {badge} 연결됨</div>}
+            {badge && <div className="mt-1 text-xs text-[#247b50] tabular-nums">✓ 코드 {badge} 연결됨</div>}
             {open && (
-                <div className="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-slate-300 rounded-lg shadow-lg">
+                <div className="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-[#d4d4d4] rounded-[6px] shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
                     {list.length === 0 ? (
-                        <div className="px-3 py-2.5 text-xs text-slate-400">검색 결과 없음 — 직접 입력한 값 그대로 저장됩니다</div>
+                        <div className="px-3 py-2.5 text-xs text-[#636363]">검색 결과 없음 — 직접 입력한 값 그대로 저장됩니다</div>
                     ) : list.map(row => (
                         <button key={row.id} type="button"
                             onMouseDown={e => { e.preventDefault(); onPick(row); setOpen(false); }}
-                            className="w-full text-left px-3 py-2 hover:bg-blue-50 border-b border-slate-100 last:border-0">
-                            <span className="font-mono text-[11px] text-slate-400 mr-2">{row.id}</span>
-                            <span className="text-sm text-slate-700">{row.name}</span>
-                            {row.cls && <span className="ml-2 inline-block px-1.5 py-0.5 text-[10px] rounded bg-slate-100 text-slate-500">{row.cls}</span>}
+                            className="w-full text-left px-3 py-2 hover:bg-[#f5f5f5] border-b border-[#f0f0f0] last:border-0">
+                            <span className="tabular-nums text-xs text-[#636363] mr-2">{row.id}</span>
+                            <span className="text-sm text-[#0a0a0a]">{row.name}</span>
+                            {row.cls && <span className={`ml-2 ${F.pillMuted}`}>{row.cls}</span>}
                         </button>
                     ))}
                 </div>
@@ -734,7 +736,7 @@ const NCRCreate = ({ user }) => {
         } finally { setSaving(false); }
     };
 
-    const inputCls = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400';
+    const inputCls = F.input;
 
     /* v10.1 코드 select — settings codes.map을 A주물/B가공/C조립/D기타 그룹으로 분류(번호 오름차순) */
     const codeEntries = Object.entries(codeMap || {});
@@ -754,68 +756,68 @@ const NCRCreate = ({ user }) => {
     const attachmentRestoreBlocked = !isNcrAttachmentRestoreReady(editDoc, attachmentRestore);
 
     return (
-        <div className="max-w-4xl">
-            <div className="flex items-center justify-between mb-6">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-800 flex items-center whitespace-nowrap">
-                    <FileText className="mr-2 h-6 w-6 text-blue-600" /> 부적합보고서 작성
+        <div className={F.page}>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+                <h1 className={S.title}>
+                    <FileText className={S.titleIcon} /> 부적합보고서 작성
                 </h1>
                 <div className="flex items-center gap-2">
                     {editDoc && (
                         <>
-                            <span className="text-sm font-semibold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-300">
+                            <span className={`${F.pillWarn} tabular-nums`}>
                                 수정 중: {editDoc.ncr_no}
                             </span>
                             <button type="button" onClick={resetToNew}
-                                className="flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">
+                                className={F.btn}>
                                 <FilePlus2 className="w-4 h-4 mr-1.5" /> 새 문서
                             </button>
                         </>
                     )}
                     {!editDoc && manualNo === false && (
-                        <span className="text-sm font-mono font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200">{nextNo}</span>
+                        <span className="h-8 inline-flex items-center px-3 rounded-[6px] border border-[#e6e6e6] bg-[#fafafa] text-sm font-semibold tabular-nums text-[#0a0a0a] whitespace-nowrap">{nextNo}</span>
                     )}
                     {/* 번호 방식 설정을 못 읽었으면 자동번호를 보이지 않고 바로 알린다(저장도 validationError 에서 막힘) */}
                     {!editDoc && manualNo === null && settingsReady && (
-                        <span className="text-xs font-semibold text-red-600 bg-red-50 px-3 py-1.5 rounded-lg border border-red-200 whitespace-nowrap">설정 불러오기 실패 — 새로고침(F5)</span>
+                        <span className={F.pillNeg}>설정 불러오기 실패 — 새로고침(F5)</span>
                     )}
                     {!editDoc && manualNo && (
                         <input value={noInput} onChange={e => setNoInput(e.target.value)} placeholder="예) 26-075" aria-label="NCR 번호(종이 대장 번호)" required
                             title="종이 부적합 대장 번호를 그대로 입력"
-                            className={`w-36 text-sm font-mono font-bold px-3 py-1.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${noInput && !manualNorm ? 'border-red-400 bg-red-50' : 'border-blue-300 bg-white'}`} />
+                            className={`w-36 font-semibold tabular-nums ${noInput && !manualNorm ? F.inputErrBase : F.inputBase}`} />
                     )}
                 </div>
             </div>
 
             {!editDoc && manualNo && (
-                <div className="-mt-4 mb-4 text-xs text-right space-y-0.5">
-                    <div className="text-slate-500">NCR 번호(필수) — <b>종이 부적합 대장 번호를 그대로 입력</b>{manualNorm && <> · 저장 번호 <span className="font-mono font-semibold text-slate-700">{manualNorm}</span></>}</div>
-                    {noInput && !manualNorm && <div className="text-red-600">번호 형식이 아닙니다 — 「26-075」처럼 입력</div>}
-                    {manualNorm && reportKeys.has(ncrKey(manualNorm)) && <div className="text-red-600">QMS에 이미 있는 번호 — 저장할 수 없습니다</div>}
-                    {manualNorm && !reportKeys.has(ncrKey(manualNorm)) && legacyKeys.has(ncrKey(manualNorm)) && <div className="text-amber-700">⚠ 종이 대장(과거 부적합)에 이미 있는 번호 — 같은 건이 맞는지 확인</div>}
+                <div className="-mt-3 mb-4 text-xs text-right space-y-0.5">
+                    <div className="text-[#636363]">NCR 번호(필수) — <b>종이 부적합 대장 번호를 그대로 입력</b>{manualNorm && <> · 저장 번호 <span className={F.docNo}>{manualNorm}</span></>}</div>
+                    {noInput && !manualNorm && <div className="text-[#c4242a]">번호 형식이 아닙니다 — 「26-075」처럼 입력</div>}
+                    {manualNorm && reportKeys.has(ncrKey(manualNorm)) && <div className="text-[#c4242a]">QMS에 이미 있는 번호 — 저장할 수 없습니다</div>}
+                    {manualNorm && !reportKeys.has(ncrKey(manualNorm)) && legacyKeys.has(ncrKey(manualNorm)) && <div className="text-[#92400e]">⚠ 종이 대장(과거 부적합)에 이미 있는 번호 — 같은 건이 맞는지 확인</div>}
                 </div>
             )}
 
             {/* ── Phase 4: 이어쓰기 — 내 작성중·반려 문서 (접이식) ── */}
             {drafts.length > 0 && (
-                <div className="mb-4 bg-white rounded-xl shadow-sm border border-slate-200">
+                <div className={`mb-3 ${F.card}`}>
                     <button type="button" onClick={() => setDraftOpen(o => !o)}
-                        className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 rounded-xl">
+                        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#0a0a0a] text-left hover:bg-[#fafafa] rounded-[8px] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1d5fbf]">
                         <span className="flex items-center gap-2">
-                            {draftOpen ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                            {draftOpen ? <ChevronDown className="w-4 h-4 shrink-0 text-[#636363]" /> : <ChevronRight className="w-4 h-4 shrink-0 text-[#636363]" />}
                             이어쓰기 — 내 작성중·반려 문서
                         </span>
-                        <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">{drafts.length}건</span>
+                        <span className={`${F.pillWarn} tabular-nums`}>{drafts.length}건</span>
                     </button>
                     {draftOpen && (
-                        <ul className="border-t border-slate-100 divide-y divide-slate-100">
+                        <ul className="border-t border-[#f0f0f0] divide-y divide-[#f0f0f0]">
                             {drafts.map(d => (
                                 <li key={d.id}>
                                     <button type="button" onClick={() => loadDraft(d)}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-blue-50/40">
-                                        <span className="font-mono text-sm font-semibold text-blue-700 shrink-0">{d.ncr_no}</span>
-                                        <span className={`shrink-0 px-2 py-0.5 text-[11px] font-semibold rounded-full border ${['반려', '발행반려'].includes(d.status) ? 'bg-red-50 text-red-700 border-red-200' : 'bg-slate-100 text-slate-600 border-slate-300'}`}>{d.status}</span>
-                                        <span className="text-sm text-slate-700 truncate">{d.item_name || '(품명 미입력)'}</span>
-                                        <span className="ml-auto text-xs text-slate-400 shrink-0">{d.occur_date}</span>
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-[#f5f5f5] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1d5fbf]">
+                                        <span className="tabular-nums text-sm font-semibold text-[#0a0a0a] shrink-0 whitespace-nowrap">{d.ncr_no}</span>
+                                        <span className={`shrink-0 ${['반려', '발행반려'].includes(d.status) ? F.pillNeg : F.pillNeu}`}>{d.status}</span>
+                                        <span className="text-sm text-[#0a0a0a] truncate min-w-0">{d.item_name || '(품명 미입력)'}</span>
+                                        <span className="ml-auto text-xs text-[#636363] shrink-0 tabular-nums">{d.occur_date}</span>
                                     </button>
                                 </li>
                             ))}
@@ -824,27 +826,27 @@ const NCRCreate = ({ user }) => {
                 </div>
             )}
 
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-5">
+            <div className={`${F.cardPad} space-y-5`}>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">발생일 *</label>
+                        <label className={F.label}>발생일 *</label>
                         <input type="date" className={inputCls} value={form.occur_date} onChange={e => set('occur_date', e.target.value)} />
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">업체(발생처) *</label>
+                        <label className={F.label}>업체(발생처) *</label>
                         <SearchPick table="vendors" inputCls={inputCls} value={form.supplier}
                             placeholder="업체명·코드 검색 (예: 창대)" badge={form.supplier_code}
                             onText={v => setForm(f => ({ ...f, supplier: v, supplier_code: '' }))}
                             onPick={row => setForm(f => ({ ...f, supplier: row.name, supplier_code: row.id }))} />
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">도면번호</label>
+                        <label className={F.label}>도면번호</label>
                         <input type="text" className={inputCls} placeholder="예: C902001" value={form.drawing_no} onChange={e => set('drawing_no', e.target.value)} />
                     </div>
                 </div>
 
                 <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">품명 *</label>
+                    <label className={F.label}>품명 *</label>
                     <SearchPick table="item_master" inputCls={inputCls} value={form.item_name}
                         placeholder="띄엄띄엄 검색 — 예: SFP NP22 SCPH2 80A (%불필요)" badge={form.item_code}
                         onText={v => setForm(f => ({ ...f, item_name: v, item_code: '', item_cls: '' }))}
@@ -854,52 +856,52 @@ const NCRCreate = ({ user }) => {
                 {/* 종이 양식(933-07) 머리 칸 — 발견장소 목록은 종이 743건에서 많이 쓰인 값, 직접 입력도 된다 */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">발견장소</label>
+                        <label className={F.label}>발견장소</label>
                         <input type="text" list="ncr-found-places" className={inputCls} placeholder="골라서 또는 직접 입력" value={form.found_place} onChange={e => set('found_place', e.target.value)} />
                         <datalist id="ncr-found-places">
                             {['조립반', '인수검사', '출하반', '검사반', '가공반'].map(v => <option key={v} value={v} />)}
                         </datalist>
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">발견자</label>
+                        <label className={F.label}>발견자</label>
                         <input type="text" className={inputCls} placeholder="예: 홍길동" value={form.finder} onChange={e => set('finder', e.target.value)} />
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">고객/공사</label>
+                        <label className={F.label}>고객/공사</label>
                         <input type="text" className={inputCls} placeholder="예: 삼성엔지니어링 / ○○현장" value={form.customer_project} onChange={e => set('customer_project', e.target.value)} />
                     </div>
                 </div>
 
                 {/* 수량 블록 — v9.3 로직 이관 */}
-                <div className="bg-slate-50 rounded-lg border border-slate-200 p-4">
+                <div className={`${F.raised} p-4`}>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                         <div>
-                            <label className="block text-xs font-semibold text-slate-600 mb-1.5">전체 수량 {form.qty_unknown ? '' : '*'}</label>
+                            <label className={F.label}>전체 수량 {form.qty_unknown ? '' : '*'}</label>
                             <input type="number" min="0" className={inputCls} disabled={form.qty_unknown} placeholder={form.qty_unknown ? '파악중' : '예: 100'} value={form.qty_unknown ? '' : form.qty_total} onChange={e => set('qty_total', e.target.value)} />
                         </div>
-                        <label className="flex items-center gap-2 text-sm text-slate-700 pb-2.5 cursor-pointer select-none">
-                            <input type="checkbox" className="w-4 h-4 accent-blue-600" checked={form.qty_unknown} onChange={e => set('qty_unknown', e.target.checked)} />
-                            파악중 <span className="text-xs text-slate-400">(전체 수량 미정)</span>
+                        <label className="flex items-center gap-2 text-sm text-[#0a0a0a] pb-2 cursor-pointer select-none">
+                            <input type="checkbox" className={F.check} checked={form.qty_unknown} onChange={e => set('qty_unknown', e.target.checked)} />
+                            파악중 <span className="text-xs text-[#636363]">(전체 수량 미정)</span>
                         </label>
                         <div>
-                            <label className="block text-xs font-semibold text-slate-600 mb-1.5">부적합 수량 *</label>
+                            <label className={F.label}>부적합 수량 *</label>
                             <input type="number" min="0" className={inputCls} placeholder="예: 6" value={form.qty_defect} onChange={e => set('qty_defect', e.target.value)} />
                         </div>
                     </div>
                     {qtyError && (
-                        <p className="mt-2 text-xs text-red-600 flex items-center"><AlertTriangle className="w-3.5 h-3.5 mr-1" />{qtyError}</p>
+                        <p className="mt-2 text-xs text-[#c4242a] flex items-center"><AlertTriangle className="w-3.5 h-3.5 mr-1" />{qtyError}</p>
                     )}
                 </div>
 
                 <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">부적합 내용 *</label>
+                    <label className={F.label}>부적합 내용 *</label>
                     <textarea rows={4} className={inputCls} placeholder="예: SEAT RING 내경 치수 상한 이탈 6EA" value={form.defect_desc} onChange={e => set('defect_desc', e.target.value)} />
                 </div>
 
                 {/* ── v10.1: 부적합 코드(설정 30종) + 기술 문의 필요 ── */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">부적합 코드 <span className="text-slate-400 font-normal">(권장 — 발행 필수 아님)</span></label>
+                        <label className={F.label}>부적합 코드 <span className={F.opt}>(권장 — 발행 필수 아님)</span></label>
                         <select className={inputCls} value={form.code} onChange={e => set('code', e.target.value)}>
                             <option value="">— 미분류 —</option>
                             {groupedCodes.map(g => g.items.length > 0 && (
@@ -917,40 +919,40 @@ const NCRCreate = ({ user }) => {
                         </select>
                     </div>
                     <div className="flex items-end">
-                        <label className={`w-full flex items-start gap-2 px-3 py-2 rounded-lg border text-sm select-none ${form.tech_flag ? 'bg-violet-50 border-violet-300 text-violet-800' : 'bg-white border-slate-300 text-slate-700'} ${techLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-                            <input type="checkbox" className="w-4 h-4 mt-0.5 accent-violet-600" checked={form.tech_flag}
+                        <label className={`w-full flex items-start gap-2 px-3 py-2 rounded-[6px] border text-sm select-none ${form.tech_flag ? 'bg-[#f5f8fd] border-[#b9cdea] text-[#0a0a0a]' : 'bg-white border-[#d4d4d4] text-[#0a0a0a]'} ${techLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                            <input type="checkbox" className={`${F.check} mt-0.5 shrink-0`} checked={form.tech_flag}
                                 disabled={techLocked} onChange={e => onTechChange(e.target.checked)} />
                             <span>
                                 기술 문의 필요
-                                <span className="block text-[11px] text-slate-400">특채 검토 대상 — 응용기술팀 단독 선행회람</span>
-                                {techLocked && <span className="block text-[11px] font-semibold text-violet-700">처리방안 특채 선택 → 기술 문의 트랙 필수(잠금)</span>}
+                                <span className="block text-xs text-[#636363]">특채 검토 대상 — 응용기술팀 단독 선행회람</span>
+                                {techLocked && <span className="block text-xs font-medium text-[#1d5fbf]">처리방안 특채 선택 → 기술 문의 트랙 필수(잠금)</span>}
                             </span>
                         </label>
                     </div>
                 </div>
 
                 {form.tech_flag && (
-                    <div className="flex items-start gap-2 text-sm px-4 py-3 rounded-lg bg-violet-50 border border-violet-200 text-violet-800">
-                        <Info className="w-4 h-4 mt-0.5 shrink-0" />
+                    <div className="flex items-start gap-2 text-sm px-4 py-3 rounded-[6px] bg-[#f5f8fd] border border-[#b9cdea] text-[#0a0a0a]">
+                        <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#1d5fbf]" />
                         <span>발행승인 후 응용기술팀 단독 선행회람 → 특채 판단 경로로 진행됩니다.
-                            <span className="block text-[11px] text-violet-600">처리방안·본회람 대상 부서는 특채판단 단계에서 확정되므로 작성 단계에서는 지정하지 않습니다.</span>
+                            <span className="block text-xs text-[#636363]">처리방안·본회람 대상 부서는 특채판단 단계에서 확정되므로 작성 단계에서는 지정하지 않습니다.</span>
                         </span>
                     </div>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">처리방안 (결재 과정에서 확정 가능)</label>
+                        <label className={F.label}>처리방안 (결재 과정에서 확정 가능)</label>
                         <select className={inputCls} value={form.disposition} onChange={e => onDispChange(e.target.value)}>
                             <option value="">— 미정 —</option>
                             {/* G-⑤ 설정 목록 밖 값(구용어 등)은 라벨을 달아 맨 앞에 계속 노출 — 바꿔도 되돌릴 수 있다 */}
                             {outOfListDisps.map(d => <option key={d} value={d}>{dispositionLabel(d)} (설정 외 · 저장값 유지)</option>)}
                             {dispList.map(d => <option key={d} value={d}>{d}</option>)}
                         </select>
-                        {form.tech_flag && <p className="mt-1 text-[11px] text-violet-600">기술트랙 — 처리방안과 특채 유형은 특채판단 단계에서 확정됩니다(저장 시 미정으로 기록).</p>}
+                        {form.tech_flag && <p className="mt-1 text-xs text-[#1d5fbf]">기술트랙 — 처리방안과 특채 유형은 특채판단 단계에서 확정됩니다(저장 시 미정으로 기록).</p>}
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">주관 처리부서 <span className="text-slate-400 font-normal">(선택 — 미지정 시 첫 회람부서)</span></label>
+                        <label className={F.label}>주관 처리부서 <span className={F.opt}>(선택 — 미지정 시 첫 회람부서)</span></label>
                         <select className={inputCls} value={form.dept} onChange={e => set('dept', e.target.value)}>
                             <option value="">— 선택 —</option>
                             {depts.map(d => <option key={d} value={d}>{d}</option>)}
@@ -961,38 +963,38 @@ const NCRCreate = ({ user }) => {
                 {/* ── 처리방안 마련자 (933-07 Recommended by) ── */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1.5">처리방안 마련자 <span className="text-red-500">*</span> <span className="text-slate-400 font-normal">(품질보증부 — 발행 필수)</span></label>
+                        <label className={F.label}>처리방안 마련자 <span className={F.req}>*</span> <span className={F.opt}>(품질보증부 — 발행 필수)</span></label>
                         <select className={inputCls} value={form.disposition_by} onChange={e => set('disposition_by', e.target.value)}>
                             <option value="">— 선택 —</option>
                             {qaStaff.map(u => <option key={u.email} value={u.name}>{u.name} {u.rank}</option>)}
                         </select>
-                        <p className="mt-1 text-[11px] text-slate-500">회람 부서가 처리방안을 문의할 상대입니다. 처리방안이 특채로 바뀌어도 마련자는 그대로 유지됩니다.</p>
+                        <p className="mt-1 text-xs text-[#636363]">회람 부서가 처리방안을 문의할 상대입니다. 처리방안이 특채로 바뀌어도 마련자는 그대로 유지됩니다.</p>
                     </div>
                 </div>
 
                 {/* ── v10.1: 회람대상 지정 (기술트랙이면 숨김 — 특채판단 단계에서 지정) ── */}
                 {!form.tech_flag && (
-                    <div className="rounded-lg border border-slate-200">
-                        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-                            <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                                <Users className="w-4 h-4 text-slate-400" /> 회람 대상 부서·담당자 선택
-                                <span className="text-[11px] font-normal text-slate-400">(문제 성격 따라 제외 — 미선택 부서는 회람 제외로 인쇄)</span>
+                    <div className={F.sub}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#f0f0f0]">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-[#0a0a0a]">
+                                <Users className="w-4 h-4 shrink-0 text-[#636363]" /> 회람 대상 부서·담당자 선택
+                                <span className="text-xs font-normal text-[#636363]">(문제 성격 따라 제외 — 미선택 부서는 회람 제외로 인쇄)</span>
                             </span>
-                            <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">{form.routing_depts.length}개 부서</span>
+                            <span className={`${F.pillNeu} tabular-nums`}>{form.routing_depts.length}개 부서</span>
                         </div>
                         <div className="p-4 space-y-2">
                             {routeDepts.length === 0 ? (
-                                <p className="text-xs text-slate-400">부서 목록을 불러오는 중입니다.</p>
+                                <p className="text-xs text-[#636363]">부서 목록을 불러오는 중입니다.</p>
                             ) : routeDepts.map(d => {
                                 const on = isRouted(d);
                                 const cand = staffOf(d);
                                 const cur = routeOf(d);
                                 return (
-                                    <div key={d} className={`grid grid-cols-1 md:grid-cols-2 gap-2 items-center px-3 py-2 rounded-lg border ${on ? 'bg-blue-50/40 border-blue-200' : 'bg-slate-50 border-slate-200'}`}>
-                                        <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
-                                            <input type="checkbox" className="w-4 h-4 accent-blue-600" checked={on} onChange={e => toggleRouteDept(d, e.target.checked)} />
-                                            <span className="font-semibold">{d}</span>
-                                            {(routingCfg.default_depts || []).includes(d) && <span className="text-[10px] text-slate-400">기본</span>}
+                                    <div key={d} className={`grid grid-cols-1 md:grid-cols-2 gap-2 items-center px-3 py-2 rounded-[6px] border ${on ? 'bg-white border-[#d4d4d4]' : 'bg-[#fafafa] border-[#f0f0f0]'}`}>
+                                        <label className="flex items-center gap-2 text-sm text-[#0a0a0a] cursor-pointer select-none">
+                                            <input type="checkbox" className={F.check} checked={on} onChange={e => toggleRouteDept(d, e.target.checked)} />
+                                            <span className="font-medium">{d}</span>
+                                            {(routingCfg.default_depts || []).includes(d) && <span className="text-xs text-[#636363]">기본</span>}
                                         </label>
                                         <select className={inputCls} disabled={!on} value={cur?.staff_email || ''}
                                             onChange={e => setRouteStaff(d, e.target.value)}>
@@ -1002,7 +1004,7 @@ const NCRCreate = ({ user }) => {
                                     </div>
                                 );
                             })}
-                            <p className="text-[11px] text-slate-400">회신 기한 기준 {routingCfg.reply_hours}시간 — 발행승인 시점부터 기산됩니다.</p>
+                            <p className={F.help}>회신 기한 기준 {routingCfg.reply_hours}시간 — 발행승인 시점부터 기산됩니다.</p>
                         </div>
                     </div>
                 )}
@@ -1010,17 +1012,17 @@ const NCRCreate = ({ user }) => {
                 {/* ── Phase 3: 첨부 3블록 (기본 접힘) ── */}
                 <div className="space-y-3">
                     {/* #1 사진대지 — 대비표 쌍(정상|불량) */}
-                    <div className="rounded-lg border border-slate-200">
+                    <div className={F.sub}>
                         <AttSectionHead open={attOpen[1]} onToggle={() => toggleAtt(1)}
                             title="첨부#1 — 사진대지 (정상·불량 대비표)" badge={`${pairCount}쌍`} />
                         {attOpen[1] && (
                             <div className="px-4 pb-4 space-y-4">
                                 {pairs.map((p, i) => (
-                                    <div key={i} className="relative rounded-lg border border-dashed border-slate-300 p-3">
+                                    <div key={i} className="relative rounded-[6px] border border-[#e6e6e6] p-3">
                                         <div className="flex items-center justify-between mb-2">
-                                            <span className="text-xs font-bold text-slate-500">쌍 {i + 1}</span>
+                                            <span className="text-xs font-semibold text-[#636363]">쌍 {i + 1}</span>
                                             <button type="button" onClick={() => setPairs(ps => ps.filter((_, j) => j !== i))}
-                                                className="text-xs font-semibold text-red-500 hover:text-red-700 flex items-center gap-1">
+                                                className="text-xs font-medium text-[#c4242a] hover:underline flex items-center gap-1">
                                                 <Trash2 className="w-3.5 h-3.5" /> 삭제
                                             </button>
                                         </div>
@@ -1037,16 +1039,16 @@ const NCRCreate = ({ user }) => {
                                     </div>
                                 ))}
                                 <button type="button" onClick={() => setPairs(ps => [...ps, { good: null, bad: null }])}
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">
+                                    className={F.btnSm}>
                                     <Plus className="w-3.5 h-3.5" /> 쌍 추가 (정상·불량)
                                 </button>
-                                <p className="text-[11px] text-slate-400">정상 사진은 비교 자료가 있을 때만 첨부하세요. 불량 사진만으로도 등록할 수 있습니다.</p>
-                                <p className="text-[11px] text-slate-400">쌍 단위 관리 — 인쇄 시 1쪽에 3쌍(사진 6장)씩 출력됩니다.</p>
+                                <p className={F.help}>정상 사진은 비교 자료가 있을 때만 첨부하세요. 불량 사진만으로도 등록할 수 있습니다.</p>
+                                <p className={F.help}>쌍 단위 관리 — 인쇄 시 1쪽에 3쌍(사진 6장)씩 출력됩니다.</p>
                             </div>
                         )}
                     </div>
                     {/* #2 해당 도면 */}
-                    <div className="rounded-lg border border-slate-200">
+                    <div className={F.sub}>
                         <AttSectionHead open={attOpen[2]} onToggle={() => toggleAtt(2)}
                             title="첨부#2 — 해당 도면" badge={`${drawings.length}건`} />
                         {attOpen[2] && (
@@ -1057,7 +1059,7 @@ const NCRCreate = ({ user }) => {
                         )}
                     </div>
                     {/* #3 관련자료 */}
-                    <div className="rounded-lg border border-slate-200">
+                    <div className={F.sub}>
                         <AttSectionHead open={attOpen[3]} onToggle={() => toggleAtt(3)}
                             title="첨부#3 — 관련자료" badge={`${refDocs.length}건`} />
                         {attOpen[3] && (
@@ -1070,61 +1072,61 @@ const NCRCreate = ({ user }) => {
                 </div>
 
                 {msg && (
-                    <div className={`text-sm px-4 py-2.5 rounded-lg ${msg.t === 'ok' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : msg.t === 'warn' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>{msg.s}</div>
+                    <div className={msg.t === 'ok' ? F.ok : msg.t === 'warn' ? F.warn : F.alert}>{msg.s}</div>
                 )}
                 {attachmentRestore.status === 'failed' && attachmentRestore.draft && (
                     <button type="button" onClick={() => loadDraft(attachmentRestore.draft)}
-                        className="inline-flex items-center px-3 py-2 text-xs font-semibold rounded-lg border border-red-300 text-red-700 hover:bg-red-50">
+                        className={F.btnDanger}>
                         첨부 다시 불러오기
                     </button>
                 )}
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-[#f0f0f0]">
                     {(['반려', '발행반려'].includes(editDoc?.status) || !!editDoc?.reject_note) ? (
                         /* Phase 4: 반려 문서 편집 — 수정 저장(작성중 유지) / 재발행 (v10.1: 발행승인 대기로 재진입) */
                         <>
                             <button onClick={() => submit('작성중')} disabled={saving || attachmentRestoreBlocked}
-                                className="px-4 py-2.5 text-sm font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 flex items-center disabled:opacity-50">
+                                className={F.btn}>
                                 <Save className="w-4 h-4 mr-1.5" /> 수정 저장 (작성중 유지)
                             </button>
                             {/* H-②: 바로 보내지 않고 검증 통과 후 확인창을 띄운다 */}
                             <button onClick={askIssue} disabled={saving || attachmentRestoreBlocked}
-                                className="px-5 py-2.5 text-sm font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 flex items-center disabled:opacity-50">
+                                className={F.btnPrimary}>
                                 <RotateCcw className="w-4 h-4 mr-1.5" /> 재발행승인 요청 (품질부서장)
                             </button>
                         </>
                     ) : (
                         <>
                             <button onClick={() => submit('작성중')} disabled={saving || attachmentRestoreBlocked}
-                                className="px-4 py-2.5 text-sm font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 flex items-center disabled:opacity-50">
+                                className={F.btn}>
                                 <Save className="w-4 h-4 mr-1.5" /> {editDoc ? '수정 저장' : '임시저장'}
                             </button>
                             {/* H-②: 바로 보내지 않고 검증 통과 후 확인창을 띄운다 */}
                             <button onClick={askIssue} disabled={saving || attachmentRestoreBlocked}
-                                className="px-5 py-2.5 text-sm font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 flex items-center disabled:opacity-50">
+                                className={F.btnPrimary}>
                                 <Send className="w-4 h-4 mr-1.5" /> 발행승인 요청 (품질부서장)
                             </button>
                         </>
                     )}
                 </div>
             </div>
-            <p className="mt-3 text-xs text-slate-400">작성자: {user?.name} ({user?.company}) · 첨부 이미지는 최대 1280px JPEG로 자동 축소되어 저장됩니다.</p>
+            <p className="mt-3 text-xs text-[#636363]">작성자: {user?.name} ({user?.company}) · 첨부 이미지는 최대 1280px JPEG로 자동 축소되어 저장됩니다.</p>
 
             {/* ── H-② 발행승인 요청 확인창 ──
                 window.confirm이 아니라 화면 안 모달로 만든다(브라우저 확인창은 내용 요약을 못 보여준다).
                 디자인은 결재 패널(NCRDetail Panel)과 맞춘다 — 회색 카드 + 우측 [취소][확정] 2버튼.
                 취소하면 폼은 그대로 남는다(상태를 아무것도 건드리지 않음). */}
             {confirmOn && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={() => setConfirmOn(false)}>
-                    <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[88vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+                <div className={F.scrim} onClick={() => setConfirmOn(false)}>
+                    <div className={`${F.dialog} max-w-lg`} onClick={e => e.stopPropagation()}>
                         <div className="p-5">
-                            <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 space-y-3">
-                                <div className="text-sm font-bold text-slate-700">
+                            <div className="space-y-4">
+                                <div className="text-base font-semibold text-[#0a0a0a]">
                                     {isRedoDoc ? '재발행승인 요청' : '발행승인 요청'} — 이대로 승인요청 하시겠습니까?
                                 </div>
-                                <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 text-sm">
+                                <div className="rounded-[8px] border border-[#e6e6e6] bg-white divide-y divide-[#f0f0f0] text-sm">
                                     {[
-                                        ['NCR 번호', <span key="no" className="font-mono font-semibold text-slate-700">{editDoc ? editDoc.ncr_no : manualNo ? (manualNorm || '—') : nextNo}</span>],
+                                        ['NCR 번호', <span key="no" className={F.docNo}>{editDoc ? editDoc.ncr_no : manualNo ? (manualNorm || '—') : nextNo}</span>],
                                         ['업체', form.supplier || '—'],
                                         ['품명', form.item_name || '—'],
                                         ['부적합수량 / 전체', `${form.qty_defect || '—'} / ${form.qty_unknown ? '파악중' : (form.qty_total || '—')}`],
@@ -1138,22 +1140,22 @@ const NCRCreate = ({ user }) => {
                                                 : '없음')]
                                     ].map(([k, v]) => (
                                         <div key={k} className="flex gap-3 px-3 py-2">
-                                            <span className="w-28 shrink-0 text-xs font-semibold text-slate-500 pt-0.5">{k}</span>
-                                            <span className="flex-1 text-slate-700 break-words">{v}</span>
+                                            <span className="w-28 shrink-0 text-xs text-[#636363] pt-0.5">{k}</span>
+                                            <span className="flex-1 min-w-0 text-[#0a0a0a] [overflow-wrap:anywhere]">{v}</span>
                                         </div>
                                     ))}
                                 </div>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-xs text-[#636363]">
                                     승인요청하면 문서 상태가 <b>{ISSUE_STATUS}</b>가 되어 품질부서장 결재함으로 넘어갑니다. 첨부 {pairCount}쌍 · 도면 {drawings.length}건 · 관련자료 {refDocs.length}건이 함께 저장됩니다.
                                 </p>
                                 {msg && msg.t === 'err' && (
-                                    <div className="text-sm px-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200">{msg.s}</div>
+                                    <div className={F.alert}>{msg.s}</div>
                                 )}
                                 <div className="flex justify-end gap-2">
                                     <button onClick={() => setConfirmOn(false)} disabled={saving}
-                                        className="px-4 py-2 text-sm font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-50">취소</button>
+                                        className={F.btn}>취소</button>
                                     <button onClick={() => submit(ISSUE_STATUS)} disabled={saving || attachmentRestoreBlocked}
-                                        className="px-4 py-2 text-sm font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50">
+                                        className={F.btnPrimary}>
                                         {saving ? '전송 중…' : '승인요청'}
                                     </button>
                                 </div>

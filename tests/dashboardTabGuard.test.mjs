@@ -33,7 +33,7 @@ export function useEffect(fn) { const h = globalThis.__h; if (h) h.effects.push(
 const COMPONENTS = ['Chatbot', 'UserManagement', 'ProgressModal', 'NoticeBoard', 'DevNotes', 'Suggestions', 'PostApproval', 'ResourceRoom',
     'WeeklyReport', 'WeeklyStatus', 'CalendarView', 'ProcessInspectionDashboard', 'ProcessHistory', 'ProcessAnalysis', 'WorkplaceAnalysis',
     'EquipmentAnalysis', 'ModelCategoryAnalysis', 'InboundOverview', 'InboundSuppliers', 'InboundItems', 'InboundRecords',
-    'NCRCreate', 'NCRInbox', 'NCRLedger', 'NCRLegacy'];
+    'NCRCreate', 'NCRInbox', 'NCRLedger', 'NCRLegacy', 'NCRDashboard'];
 const stubSource = (name) => {
     if (name === 'api') return 'export const api = { fetch: async () => ({ ok: true, json: async () => [] }) };';
     if (name === 'resourceFiles') return 'export const listCurrentResources = async () => [];';
@@ -96,14 +96,14 @@ const USERS = {
     prodStaff: { id: 'a4', email: 'prod.staff@example.test', name: '생산담당', company: '생산부', role: 'employee', status: 'Active', is_admin: false, isAdmin: false },
     viewer: { id: 'a5', email: 'test_viewer@example.test', name: '경영진 시험', company: '경영진', role: 'viewer', status: 'Active', is_admin: false, isAdmin: false }
 };
-const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy'];   // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서 · 2026-11-17)
+const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];   // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서 · 2026-11-17)
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
 const QA_TABS = ['home', 'notices', 'dev_notes', 'resources', 'suggestions', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records',
     'process_dashboard', 'process_by_process', 'process_by_workplace', 'process_by_equipment', 'process_by_model_category', 'process_history',
-    'final', 'ncr_create', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'weekly_report', 'weekly_status', 'schedule'];
+    'final', 'ncr_create', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_report', 'weekly_status', 'schedule'];
 const CONTENT_MARK = {
     home: '등록된 공지가 없습니다.', notices: 'STUB:NoticeBoard', resources: 'STUB:ResourceRoom', suggestions: 'STUB:Suggestions',
-    ncr_inbox: 'STUB:NCRInbox', ncr_ledger: 'STUB:NCRLedger', ncr_legacy: 'STUB:NCRLegacy', ncr_create: 'STUB:NCRCreate', dev_notes: 'STUB:DevNotes',
+    ncr_inbox: 'STUB:NCRInbox', ncr_ledger: 'STUB:NCRLedger', ncr_legacy: 'STUB:NCRLegacy', ncr_dashboard: 'STUB:NCRDashboard', ncr_create: 'STUB:NCRCreate', dev_notes: 'STUB:DevNotes',
     inbound_overview: 'STUB:InboundOverview', inbound_suppliers: 'STUB:InboundSuppliers', inbound_items: 'STUB:InboundItems', inbound_status: 'STUB:InboundItems',
     inbound_records: 'STUB:InboundRecords', process: 'STUB:ProcessInspectionDashboard', process_dashboard: 'STUB:ProcessInspectionDashboard',
     process_by_process: 'STUB:ProcessAnalysis', process_by_workplace: 'STUB:WorkplaceAnalysis', process_by_equipment: 'STUB:EquipmentAnalysis',
@@ -156,7 +156,7 @@ function runGuard(userKey, hash) {
 const sorted = a => [...a].sort();
 
 test('경영진: 메뉴와 주소 직접 진입은 조회 허용목록만 사용한다', () => {
-    const menu = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'ncr_ledger', 'ncr_legacy'];
+    const menu = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
     assert.deepEqual(sidebarTabs('viewer').tabs, sorted(menu));
     for (const tab of [...menu, 'inbound_status']) {
         assert.ok(render('viewer', `#${tab}`).html.includes(CONTENT_MARK[tab]), tab);
