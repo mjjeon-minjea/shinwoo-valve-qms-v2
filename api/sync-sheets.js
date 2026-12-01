@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import fetch from 'node-fetch';
 import { createClient } from '@supabase/supabase-js';
+import { isViewer } from '../src/lib/ncrRoles.js';
 
 // Node.js 환경변수 로드
 dotenv.config({ path: './.env.local' });
@@ -198,7 +199,9 @@ async function authorize(req) {
         });
         const { data, error } = await authClient.auth.getUser(token);
         if (!error && data?.user) {
-          // ↓ 관리자만 허용하려면 여기서 users.is_admin 을 한 번 더 확인하면 된다.
+          const { data: profile, error: profileError } = await supabase.from('users').select('role').eq('auth_id', data.user.id).maybeSingle();
+          if (profileError) throw profileError;
+          if (isViewer(profile)) return { ok: false, viewer: true };
           return { ok: true, via: 'user', userId: data.user.id };
         }
       } catch (e) {
@@ -225,6 +228,7 @@ export default async function handler(req, res) {
 
   // 042 P8 — 인증 게이트. 통과하지 못하면 시트도 읽지 않고 즉시 끝낸다.
   const auth = await authorize(req);
+  if (auth.viewer) return res.status(403).json({ success: false, message: '경영진(보기 전용)은 동기화할 수 없습니다.' });
   if (!auth.ok) {
     console.warn('[Sync Engine] unauthorized sync attempt blocked.');
     return res.status(401).json({

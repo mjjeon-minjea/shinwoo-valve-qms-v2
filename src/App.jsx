@@ -10,6 +10,7 @@ import QualificationExam from './components/QualificationExam';
 import PasswordChangeModal from './components/PasswordChangeModal';
 
 import { UserProvider, useUser } from './contexts/UserContext';
+import { isViewer } from './lib/ncrRoles';
 
 /* 088② 프로필 새 비밀번호 규칙 — 강제 변경 창(PasswordChangeModal.jsx:23-25)·Header 와 같은 10자·같은 특수문자 목록·확인 일치.
    검사한 값 그대로(trim 없이) Auth 에 보낸다. */
@@ -273,7 +274,7 @@ const AppContent = () => {
             {forcePasswordChange && <PasswordChangeModal onComplete={handlePasswordChangeComplete} />}
 
             <Routes>
-                <Route path="/exam" element={<QualificationExam />} />
+                <Route path="/exam" element={isViewer(user) ? <Navigate to="/" replace /> : <QualificationExam />} />
                 <Route path="/" element={
                     <>
                         <Header isLoggedIn={!!user} onLogout={handleLogout} currentUser={user} onUpdateProfile={handleUpdateProfile} />
@@ -297,7 +298,7 @@ const AppContent = () => {
                                     onCancelMigration={() => setMigrationState(null)}
                                 />
                             )}
-                            <Chatbot />
+                            {!isViewer(user) && <Chatbot />}
                         </main>
                         <footer className="bg-slate-50 border-t border-slate-200 py-6 text-center text-sm text-slate-500">
                             © {new Date().getFullYear()} (주)신우밸브. All rights reserved.

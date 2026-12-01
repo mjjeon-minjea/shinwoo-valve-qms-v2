@@ -93,7 +93,8 @@ const USERS = {
     qaAdmin: { id: 'a1', email: 'qa.admin@example.test', name: '품질관리자', company: QA, role: 'director', status: 'Active', is_admin: true, isAdmin: true },
     qaStaff: { id: 'a2', email: 'qa.staff@example.test', name: '품질담당', company: QA, role: 'employee', status: 'Active', is_admin: false, isAdmin: false },
     prodAdmin: { id: 'a3', email: 'prod.admin@example.test', name: '생산관리자', company: '생산부', role: 'director', status: 'Active', is_admin: true, isAdmin: true },
-    prodStaff: { id: 'a4', email: 'prod.staff@example.test', name: '생산담당', company: '생산부', role: 'employee', status: 'Active', is_admin: false, isAdmin: false }
+    prodStaff: { id: 'a4', email: 'prod.staff@example.test', name: '생산담당', company: '생산부', role: 'employee', status: 'Active', is_admin: false, isAdmin: false },
+    viewer: { id: 'a5', email: 'test_viewer@example.test', name: '경영진 시험', company: '경영진', role: 'viewer', status: 'Active', is_admin: false, isAdmin: false }
 };
 const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy'];   // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서 · 2026-11-17)
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
@@ -153,6 +154,19 @@ function runGuard(userKey, hash) {
 }
 
 const sorted = a => [...a].sort();
+
+test('경영진: 메뉴와 주소 직접 진입은 조회 허용목록만 사용한다', () => {
+    const menu = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'ncr_ledger', 'ncr_legacy'];
+    assert.deepEqual(sidebarTabs('viewer').tabs, sorted(menu));
+    for (const tab of [...menu, 'inbound_status']) {
+        assert.ok(render('viewer', `#${tab}`).html.includes(CONTENT_MARK[tab]), tab);
+        assert.deepEqual(runGuard('viewer', `#${tab}`).redirects, [], tab);
+    }
+    for (const tab of Object.keys(CONTENT_MARK).filter(t => !menu.includes(t) && t !== 'inbound_status')) {
+        assert.ok(!render('viewer', `#${tab}`).html.includes(CONTENT_MARK[tab]), tab);
+        assert.deepEqual(runGuard('viewer', `#${tab}`).redirects, ['home'], tab);
+    }
+});
 
 test('사이드바: 비품질 직원·비품질 관리자는 7개 화면만 고를 수 있다', () => {
     for (const key of ['prodStaff', 'prodAdmin']) {

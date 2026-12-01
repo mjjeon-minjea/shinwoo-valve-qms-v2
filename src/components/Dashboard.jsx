@@ -43,7 +43,7 @@ import NCRInbox from './NCRInbox';
 import NCRLedger from './NCRLedger';
 import NCRLegacy from './NCRLegacy';
 import { myTurnV101 as ncrMyTurnCheck, fetchNcrSettings } from './NCRDetail';
-import { roleOf } from '../lib/ncrRoles';
+import { isViewer, roleOf } from '../lib/ncrRoles';
 
 /* 087 — 부서별 메뉴(NCR OBT). 비품질 부서는 아래 6개 화면만 쓴다
    (개발자 노트·인수/공정/최종검사·업무 관리·일정·리포트 관리·관리자 화면 숨김).
@@ -51,7 +51,9 @@ import { roleOf } from '../lib/ncrRoles';
    관리자 화면은 기존 isAdmin 에 품질보증부를 더한 조건 — 이 화면 안에서만 쓴다(계정 권한·서버 판정은 그대로). */
 const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy']; // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서)
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
-const canOpenTab = (tab, isQa, isAdmin) => {
+const VIEWER_TABS = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'inbound_status', 'ncr_ledger', 'ncr_legacy'];
+const canOpenTab = (tab, isQa, isAdmin, viewer) => {
+    if (viewer) return VIEWER_TABS.includes(tab);
     if (ADMIN_TABS.includes(tab)) return !!isAdmin && isQa;
     return isQa || NON_QA_TABS.includes(tab);
 };
@@ -630,12 +632,14 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
     /* NCR Phase 4: 결재함 사이드바 배지 — 내 차례 건수(결재 가능 + 내 반려 문서) */
     const [ncrSettings, setNcrSettings] = useState(null); // 없어도 canApprove가 기본 true로 간주
     const [ncrMyTurn, setNcrMyTurn] = useState(0);
-    const isQaUser = roleOf(user).isQa;                         // 087 품질보증부 여부(사이드바·본문·주소창 공통)
-    const can = (tab) => canOpenTab(tab, isQaUser, isAdmin);
+    const viewer = isViewer(user);
+    const isQaUser = !viewer && roleOf(user).isQa;              // 087 품질보증부 여부(사이드바·본문·주소창 공통)
+    const can = (tab) => canOpenTab(tab, isQaUser, isAdmin, viewer);
 
     useEffect(() => { fetchNcrSettings().then(setNcrSettings).catch(() => {}); }, []);
 
     useEffect(() => {
+        if (viewer) return;
         let alive = true;
         const refresh = () => {
             api.fetch('/ncr_reports')
@@ -649,7 +653,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
         refresh(); // mount + activeTab 변경 시
         const timer = setInterval(refresh, 60000); // 60초 폴링
         return () => { alive = false; clearInterval(timer); };
-    }, [activeTab, user, ncrSettings]);
+    }, [activeTab, user, ncrSettings, viewer]);
 
     // [QA 적용본] 이탈 방지용 깃발 및 히스토리 제어 로직 
     const isPopStateRef = useRef(false);
@@ -664,9 +668,9 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
         }
         // 087 — 사이드바·본문과 같은 판정(canOpenTab). 위 v10.2 잠금은 이 판정의 부분집합이라 결과가 같다.
         //       비품질 부서 숨김 화면·품질 아닌 관리자의 관리자 화면도 막고, 비품질 #ncr_create 는 기존처럼 결재함으로 보낸다(권한 승격 없음).
-        if (!canOpenTab(activeTab, isQaUser, isAdmin)) {
+        if (!canOpenTab(activeTab, isQaUser, isAdmin, viewer)) {
             console.warn(`Unauthorized access to ${activeTab} blocked.`);
-            setActiveTab(activeTab === 'ncr_create' ? 'ncr_inbox' : 'home');
+            setActiveTab(!viewer && activeTab === 'ncr_create' ? 'ncr_inbox' : 'home');
             return;
         }
 
@@ -690,7 +694,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
 
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
-    }, [activeTab, isAdmin, isQaUser]);
+    }, [activeTab, isAdmin, isQaUser, viewer]);
 
     useEffect(() => {
         const checkPopup = async () => {
@@ -726,8 +730,8 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'home': return <Home setActiveTab={setActiveTab} />;
             case 'notices': return <NoticeBoard />;
             /* 자료실 관리는 사이트 관리자(is_admin)가 아니라 품질보증부(Active) — 서버 함수·Storage 정책도 같은 조건 */
-            case 'resources': return <ResourceRoom user={user} isAdmin={canManageResources(user)} />;
-            case 'inbound_overview': return <InboundOverview setActiveTab={setActiveTab} />;
+            case 'resources': return <ResourceRoom user={user} isAdmin={!viewer && canManageResources(user)} />;
+            case 'inbound_overview': return <InboundOverview setActiveTab={setActiveTab} readOnly={viewer} />;
             case 'inbound_suppliers': return <InboundSuppliers />;
             case 'inbound_items': return <InboundItems />;
             case 'inbound_records': return <InboundRecords />;
@@ -820,12 +824,12 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                     >
                                         자료실
                                     </button>
-                                    <button
+                                    {can('suggestions') && <button
                                         onClick={() => setActiveTab('suggestions')}
                                         className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'suggestions' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
                                     >
                                         건의사항
-                                    </button>
+                                    </button>}
                                 </div>
                             )}
                         </div>
@@ -973,7 +977,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                             보고서 작성
                                         </button>
                                     )}
-                                    <button
+                                    {can('ncr_inbox') && <button
                                         onClick={() => { setActiveTab('ncr_inbox'); setIsMenuOpen(false); }}
                                         className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ncr_inbox' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
                                     >
@@ -983,7 +987,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                                 {ncrMyTurn}
                                             </span>
                                         )}
-                                    </button>
+                                    </button>}
                                     <button
                                         onClick={() => setActiveTab('ncr_ledger')}
                                         className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ncr_ledger' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
@@ -1106,7 +1110,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             {/* Main Content Area */}
             <main className="flex-1 min-w-0 lg:ml-64 p-8 relative">
                 {renderContent()}
-                <Chatbot />
+                {!viewer && <Chatbot />}
             </main>
 
             {/* Login Popup */}

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
-import { myTurnV101, filterNcrCandidates } from '../src/lib/ncrRoles.js';
+import { myTurnV101, filterNcrCandidates, isViewer } from '../src/lib/ncrRoles.js';
 import { statusLabel } from '../src/lib/ncrFlow.js';   // 화면·인쇄와 같은 절차서 용어
 
 /* NCR 「내 차례」 알림 메일 (261015)
@@ -39,11 +39,8 @@ export default async function handler(req, res) {
 
     const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: anon, SUPABASE_SERVICE_ROLE_KEY: service,
             SMTP_USER, SMTP_PASS, NCR_MAIL_TO, NCR_MAIL_LIVE, QMS_BASE_URL } = process.env;
-    if (!url || !anon || !service || !SMTP_USER || !SMTP_PASS) {
+    if (!url || !anon || !service) {
         return res.status(500).json({ error: '메일 환경 변수가 없습니다 — 발송하지 않았습니다.' });
-    }
-    if (!NCR_MAIL_TO && NCR_MAIL_LIVE !== '1') {   // 받는 사람 칸이 비어도 실제 계정으로 새지 않게
-        return res.status(500).json({ error: '시험 받는 사람(NCR_MAIL_TO)이 없습니다 — 실제 계정 발송은 막혀 있어 보내지 않았습니다.' });
     }
 
     const token = (req.headers.authorization || '').replace(/^Bearer /, '');
@@ -55,8 +52,15 @@ export default async function handler(req, res) {
 
         const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
         // 가입만 하고 승인 안 된(Pending) 계정은 메일을 못 쏘게 — admin-update-member 와 같은 auth_id 기준
-        const { data: me } = await admin.from('users').select('status, email, auth_id').eq('auth_id', user.id).single();
+        const { data: me } = await admin.from('users').select('status, email, auth_id, role').eq('auth_id', user.id).single();
+        if (isViewer(me)) return res.status(403).json({ error: '경영진(보기 전용)은 결재 알림을 요청할 수 없습니다.' });
         if (me?.status !== 'Active') return res.status(403).json({ error: '승인된 회원만 가능합니다.' });
+        if (!SMTP_USER || !SMTP_PASS) {
+            return res.status(500).json({ error: '메일 환경 변수가 없습니다 — 발송하지 않았습니다.' });
+        }
+        if (!NCR_MAIL_TO && NCR_MAIL_LIVE !== '1') {
+            return res.status(500).json({ error: '시험 받는 사람(NCR_MAIL_TO)이 없습니다 — 실제 계정 발송은 막혀 있어 보내지 않았습니다.' });
+        }
 
         const { ncr_id, prev } = req.body || {};
         const { data: r, error } = await admin.from('ncr_reports').select('*').eq('id', ncr_id).single();

@@ -63,6 +63,10 @@ test('087 공통 판정: 실직원 actor는 test_ 후보를 빼고, test_ actor�
     const tester = filterNcrCandidates(TEST_ACTOR, ROWS);
     assert.deepEqual(tester, ROWS, 'test_ actor는 원래 후보 전체(같은 순서)');
     assert.deepEqual(filterNcrCandidates(REAL_ACTOR, null), []);
+    const viewer = { role: 'viewer', company: '경영진', email: 'test_viewer@example.test' };
+    assert.deepEqual(filterNcrCandidates(REAL_ACTOR, [...ROWS, viewer]), real);
+    assert.deepEqual(filterNcrCandidates(TEST_ACTOR, [...ROWS, viewer]), tester);
+    assert.equal(roles.myTurnV101(viewer, { author_email: viewer.email, status: '반려' }, {}), false);
 });
 
 test('087: 차례 판정(myTurnV101)은 test_ 여부와 무관하게 그대로다', () => {

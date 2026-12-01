@@ -275,7 +275,8 @@ test('자료실 관리 권한: 품질보증부 Active 만 — 사이트 관리�
 
 test('Dashboard: 자료실만 canManageResources 로 바꾸고 회원관리·홈페이지 설정·게시 승인은 is_admin 그대로', () => {
     const dashboard = source('src/components/Dashboard.jsx');
-    assert.match(dashboard, /case 'resources': return <ResourceRoom user=\{user\} isAdmin=\{canManageResources\(user\)\} \/>;/);
+    assert.match(dashboard, /const viewer = isViewer\(user\);/);
+    assert.match(dashboard, /case 'resources': return <ResourceRoom user=\{user\} isAdmin=\{!viewer && canManageResources\(user\)\} \/>;/);
     assert.match(dashboard, /import \{ canManageResources \} from '\.\.\/lib\/resourceBoard';/);
     assert.match(dashboard, /case 'post_approval': return isAdmin \?/);
     assert.match(dashboard, /case 'members': return isAdmin \?/);

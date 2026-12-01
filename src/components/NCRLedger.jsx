@@ -6,7 +6,7 @@ import { LegacyDetail } from './NCRLegacy';
 import { pageList } from './inbound/ui.jsx';
 import { mergeLedger, isPaper, inPeriod, ledgerYear } from '../lib/ncrLegacy';
 import { concessionTypeLabel, costTotals, dispositionLabel, statusLabel } from '../lib/ncrFlow';
-import { isNcrFinished, isNcrRelatedToUser } from '../lib/ncrRoles';
+import { isNcrFinished, isNcrRelatedToUser, isViewer } from '../lib/ncrRoles';
 import * as XLSX from 'xlsx';
 
 /* 부적합 대장 (FORM 933-08) — 탭 조회·검색·전수 엑셀·열람 전용 상세.
@@ -14,9 +14,10 @@ import * as XLSX from 'xlsx';
 const THIS_YEAR = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 4);
 
 const NCRLedger = ({ user, onProcess }) => {
+    const viewer = isViewer(user);
     const [rows, setRows] = useState([]);
     const [q, setQ] = useState('');
-    const [tab, setTab] = useState('mine');
+    const [tab, setTab] = useState(viewer ? 'all' : 'mine');
     const [loading, setLoading] = useState(true);
     const [selected, setSelected] = useState(null);
     const [year, setYear] = useState(THIS_YEAR);
@@ -57,7 +58,7 @@ const NCRLedger = ({ user, onProcess }) => {
         { k: 'mine', label: `내 진행중 (${mineRows.length})` },
         { k: 'done', label: `완료 (${doneRows.length})` },
         { k: 'all', label: `전체 (${periodRows.length})` }
-    ];
+    ].filter(t => !viewer || t.k !== 'mine');
     useEffect(() => { setPage(1); }, [tab, q, year, size]);
     const last = Math.max(1, Math.ceil(filtered.length / size));
     const cur = Math.min(page, last);
@@ -190,7 +191,7 @@ const NCRLedger = ({ user, onProcess }) => {
             {selected && !isPaper(selected) && (
                 <NCRDetail report={selected} user={user}
                     readOnly
-                    canProcess={myTurnV101(user, selected, settings)}
+                    canProcess={!viewer && myTurnV101(user, selected, settings)}
                     onProcess={(reportId) => { setSelected(null); onProcess?.(reportId); }}
                     onClose={() => setSelected(null)} />
             )}

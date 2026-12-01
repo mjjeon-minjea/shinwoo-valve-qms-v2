@@ -232,7 +232,7 @@ const AREA_LABEL = (k) => (AREAS.find((a) => a.key === k) || {}).label || '';
 const TV_PLAN_OPT = { min: TV_IV_MIN, max: TV_IV_MAX, def: TV_IV_DEFAULT, legacyKey: TV_IV_KEY };
 
 /* ── 본체 ─────────────────────────────────────────────────────────────────── */
-const InboundOverview = ({ setActiveTab }) => {
+const InboundOverview = ({ setActiveTab, readOnly = false }) => {
     const [st, setSt] = useState({ loading: true, err: null, rows: [] });
     const [sync, setSync] = useState(null);           // 마지막 동기화 시각 (없으면 null)
     const [tv, setTv] = useStickyFlag(TV_KEY, false);
@@ -311,7 +311,7 @@ const InboundOverview = ({ setActiveTab }) => {
     /* ── ② 「지금 동기화」 ── 확인을 받은 뒤에만 여기로 온다. */
     const doSync = useCallback(async () => {
         setAskSync(false);
-        if (syncing) return;
+        if (readOnly || syncing) return;
         setSyncing(true);
         setToast(null);
         try {
@@ -325,7 +325,7 @@ const InboundOverview = ({ setActiveTab }) => {
         } finally {
             setSyncing(false);
         }
-    }, [syncing, load]);
+    }, [readOnly, syncing, load]);
 
     /* 쪽지는 스스로 사라진다. 남겨 두면 다음에 뭘 눌렀을 때 옛 결과를 읽게 된다. */
     useEffect(() => {
@@ -628,7 +628,7 @@ const InboundOverview = ({ setActiveTab }) => {
                         {!tv && <GhostButton onClick={() => load(true)}><RefreshCw className="w-3.5 h-3.5" />새로고침</GhostButton>}
                         {/* P11 r11 : 구글시트 → DB 를 사람이 직접 돌린다. TV 에는 없다(사다리를
                             놓고 누를 버튼이 아니고, 잘못 눌리면 두 번 돈다). */}
-                        {!tv && (
+                        {!tv && !readOnly && (
                             <span style={{ opacity: syncing ? .6 : 1 }}>
                                 <GhostButton onClick={() => setAskSync(true)} disabled={syncing} aria-busy={syncing}>
                                     <Database className="w-3.5 h-3.5" />{syncing ? '동기화 중…' : '지금 동기화'}
@@ -687,7 +687,7 @@ const InboundOverview = ({ setActiveTab }) => {
             {/* 고정 화면에서는 화살표를 없앤다 — 눌러도 갈 곳이 없는 단추는 고장으로 읽힌다 */}
             {rotating && <><TvArrow side="l" onClick={() => step(-1)} /><TvArrow side="r" onClick={() => step(1)} /></>}
 
-            {askSync && <ConfirmSync onOk={doSync} onCancel={() => setAskSync(false)} />}
+            {!readOnly && askSync && <ConfirmSync onOk={doSync} onCancel={() => setAskSync(false)} />}
             {toast && <Toast tone={toast.tone} text={toast.text} onClose={() => setToast(null)} />}
 
             {ask && (

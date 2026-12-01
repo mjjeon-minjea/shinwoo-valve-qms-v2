@@ -4,6 +4,7 @@
 import { isLegacyFlow } from './ncrFlow.js';   // .js 확장자 — 서버 알림(Node)도 이 파일을 그대로 import 한다
 
 export const DEFAULT_USER_ROLE = 'employee';
+export const isViewer = (user) => user?.role === 'viewer';
 
 const hasRole = (user, role) => user?.role === role;
 const sameDept = (user, dept) => Boolean(dept) && user?.company === dept;
@@ -26,7 +27,7 @@ export const isNcrTestAccount = (user) =>
     || NCR_OBT_TEST_AUTH_IDS.includes(String(user?.auth_id || '').trim().toLowerCase());
 
 export const filterNcrCandidates = (actor, users) => {
-    const list = Array.isArray(users) ? users : [];
+    const list = Array.isArray(users) ? users.filter(u => !isViewer(u)) : [];
     return isNcrTestAccount(actor) ? list : list.filter(u => !isNcrTestAccount(u));
 };
 
@@ -93,6 +94,7 @@ export const canApprove = (user, report, settings) => {
 
 /* ── 내 차례 판정 (결재함 공용) — 레거시는 단선 결재 규칙으로, 그 외는 v10.1 게이트로 ── */
 export const myTurnV101 = (user, r, settings) => {
+    if (isViewer(user)) return false;
     if (isLegacyFlow(r)) return canApprove(user, r, settings) || (r.status === '반려' && r.author_email === user?.email);
     const ro = roleOf(user, settings);
     const rv = r.reviews || {};

@@ -63,6 +63,7 @@ async function bundle(entry, name) {
                     if (args.path.endsWith('/lib/api')) return { path: 'api', namespace: 'stub' };
                     if (args.path.endsWith('/contexts/UserContext')) return { path: 'user', namespace: 'stub' };
                     if (args.path.endsWith('/components/Header')) return undefined; // 진짜 Header
+                    if (args.path === './lib/ncrRoles' && args.importer.endsWith('App.jsx')) return undefined; // 실제 역할 판정
                     if (args.importer.endsWith('App.jsx')) return { path: 'blank', namespace: 'stub' };
                     return undefined;
                 });
