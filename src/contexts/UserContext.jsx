@@ -46,6 +46,7 @@ export const UserProvider = ({ children }) => {
                 const fallback = await supabase.from('users').select('*').eq('email', authUser.email).single();
                 data = fallback.data;
             }
+            if (!data && skipLoading) return;   // 261201 뒤에서 다시 읽기가 실패하면(창 전환 순간 만료 토큰 등) 지금 사용자 정보를 그대로 둔다
             const profile = data || { name: '알수없음', email: authUser.email, role: DEFAULT_USER_ROLE, status: 'Pending' };
             const finalUser = {
                 ...profile,

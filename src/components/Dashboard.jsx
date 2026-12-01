@@ -44,7 +44,7 @@ import NCRLedger from './NCRLedger';
 import NCRLegacy from './NCRLegacy';
 import NCRDashboard from './NCRDashboard';
 import { myTurnV101 as ncrMyTurnCheck, fetchNcrSettings } from './NCRDetail';
-import { isViewer, roleOf } from '../lib/ncrRoles';
+import { isViewer, isReader, roleOf } from '../lib/ncrRoles';
 
 /* 087 — 부서별 메뉴(NCR OBT). 비품질 부서는 아래 6개 화면만 쓴다
    (개발자 노트·인수/공정/최종검사·업무 관리·일정·리포트 관리·관리자 화면 숨김).
@@ -53,7 +53,9 @@ import { isViewer, roleOf } from '../lib/ncrRoles';
 const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard']; // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서)
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
 const VIEWER_TABS = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'inbound_status', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
-const canOpenTab = (tab, isQa, isAdmin, viewer) => {
+const READER_TABS = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];   // 261201 열람(보기 전용) — 결재에 참여하지 않는 타 부서 구경용
+const canOpenTab = (tab, isQa, isAdmin, viewer, reader) => {
+    if (reader) return READER_TABS.includes(tab);
     if (viewer) return VIEWER_TABS.includes(tab);
     if (ADMIN_TABS.includes(tab)) return !!isAdmin && isQa;
     return isQa || NON_QA_TABS.includes(tab);
@@ -634,8 +636,9 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
     const [ncrSettings, setNcrSettings] = useState(null); // 없어도 canApprove가 기본 true로 간주
     const [ncrMyTurn, setNcrMyTurn] = useState(0);
     const viewer = isViewer(user);
+    const reader = isReader(user);
     const isQaUser = !viewer && roleOf(user).isQa;              // 087 품질보증부 여부(사이드바·본문·주소창 공통)
-    const can = (tab) => canOpenTab(tab, isQaUser, isAdmin, viewer);
+    const can = (tab) => canOpenTab(tab, isQaUser, isAdmin, viewer, reader);
 
     useEffect(() => { fetchNcrSettings().then(setNcrSettings).catch(() => {}); }, []);
 
@@ -669,7 +672,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
         }
         // 087 — 사이드바·본문과 같은 판정(canOpenTab). 위 v10.2 잠금은 이 판정의 부분집합이라 결과가 같다.
         //       비품질 부서 숨김 화면·품질 아닌 관리자의 관리자 화면도 막고, 비품질 #ncr_create 는 기존처럼 결재함으로 보낸다(권한 승격 없음).
-        if (!canOpenTab(activeTab, isQaUser, isAdmin, viewer)) {
+        if (!canOpenTab(activeTab, isQaUser, isAdmin, viewer, reader)) {
             console.warn(`Unauthorized access to ${activeTab} blocked.`);
             setActiveTab(!viewer && activeTab === 'ncr_create' ? 'ncr_inbox' : 'home');
             return;
@@ -695,7 +698,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
 
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
-    }, [activeTab, isAdmin, isQaUser, viewer]);
+    }, [activeTab, isAdmin, isQaUser, viewer, reader]);
 
     useEffect(() => {
         const checkPopup = async () => {

@@ -94,7 +94,9 @@ const USERS = {
     qaStaff: { id: 'a2', email: 'qa.staff@example.test', name: '품질담당', company: QA, role: 'employee', status: 'Active', is_admin: false, isAdmin: false },
     prodAdmin: { id: 'a3', email: 'prod.admin@example.test', name: '생산관리자', company: '생산부', role: 'director', status: 'Active', is_admin: true, isAdmin: true },
     prodStaff: { id: 'a4', email: 'prod.staff@example.test', name: '생산담당', company: '생산부', role: 'employee', status: 'Active', is_admin: false, isAdmin: false },
-    viewer: { id: 'a5', email: 'test_viewer@example.test', name: '경영진 시험', company: '경영진', role: 'viewer', status: 'Active', is_admin: false, isAdmin: false }
+    viewer: { id: 'a5', email: 'test_viewer@example.test', name: '경영진 시험', company: '경영진', role: 'viewer', status: 'Active', is_admin: false, isAdmin: false },
+    reader: { id: 'a6', email: 'test_reader@example.test', name: '열람 시험', company: '생산기술부', role: 'reader', status: 'Active', is_admin: false, isAdmin: false },
+    readerAdminFlag: { id: 'a7', email: 'test_reader2@example.test', name: '열람 시험2', company: '생산부', role: 'reader', status: 'Active', is_admin: true, isAdmin: true }
 };
 const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];   // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서 · 2026-11-17)
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
@@ -234,4 +236,24 @@ test('주소창: 관리자 화면은 isAdmin AND 품질일 때만 — 품질 직
         assert.deepEqual(runGuard('qaAdmin', `#${tab}`).redirects, []);
     }
     for (const tab of QA_TABS) assert.deepEqual(runGuard('qaStaff', `#${tab}`).redirects, [], `qaStaff #${tab}`);
+});
+
+test('261201 열람(reader): 메뉴·주소 직접 진입은 6개 화면만(인수검사·결재함·건의사항·관리자 화면 없음)', () => {
+    const menu = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];
+    for (const key of ['reader', 'readerAdminFlag']) {   // is_admin 이 잘못 켜져 있어도 같다
+        const { tabs, html } = sidebarTabs(key);
+        assert.deepEqual(tabs, sorted(menu), key);
+        for (const label of ['결재함', '건의사항', '인수검사', '공정검사', '최종검사', '보고서 작성', '주간업무보고', '관리자 설정', '개발자 노트', '일정 (Calendar)'])
+            assert.equal(html.includes(label), false, `${key}: 「${label}」 숨김`);
+        for (const tab of menu) {
+            assert.ok(render(key, `#${tab}`).html.includes(CONTENT_MARK[tab]), `${key} #${tab}`);
+            assert.deepEqual(runGuard(key, `#${tab}`).redirects, [], `${key} #${tab}`);
+        }
+        for (const tab of Object.keys(CONTENT_MARK).filter(t => !menu.includes(t))) {
+            assert.equal(render(key, `#${tab}`).html.includes(CONTENT_MARK[tab]), false, `${key} #${tab} 본문 차단`);
+            const { redirects, pushed } = runGuard(key, `#${tab}`);
+            assert.deepEqual(redirects, ['home'], `${key} #${tab} → home(#ncr_create 도 결재함이 아니라 홈)`);
+            assert.equal(pushed.includes(`#${tab}`), false);
+        }
+    }
 });

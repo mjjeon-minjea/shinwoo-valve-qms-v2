@@ -335,6 +335,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     /* 070 N1 — 창을 연 뒤 다른 사람이 먼저 상태를 바꿨으면(동시 조작) 저장하지 않고 이 안내를 띄운다 */
     const STALE_MSG = '다른 사람이 먼저 처리해 문서 상태가 바뀌었습니다. 창을 닫고 새로고침한 뒤 다시 확인하세요.';
     const actLock = useRef(false);
+    const scrimDown = useRef(false);   // 바깥 바탕에서 누르기 시작했는가
     const act = async (action, patch, cmt, extra, pre) => {
         if (actLock.current) return;
         actLock.current = true;
@@ -1220,7 +1221,11 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     );
 
     return (
-        <div className={view ? `${F.scrim} 2xl:justify-start 2xl:gap-4` : F.scrim} style={view ? { zIndex: 51 } : undefined /* 보기 칸이 열린 동안은 떠 있는 채팅 버튼(z-50)이 사진·PDF 를 가리지 않게 */} onClick={onClose}>
+        <div className={view ? `${F.scrim} 2xl:justify-start 2xl:gap-4` : F.scrim} style={view ? { zIndex: 51 } : undefined /* 보기 칸이 열린 동안은 떠 있는 채팅 버튼(z-50)이 사진·PDF 를 가리지 않게 */}
+            /* 261201 바깥 바탕을 「누르고 떼기」 둘 다 했을 때만 닫는다 — 글을 끌어 고르다 창 밖에서 손을 떼면 닫혀서 쓰던 회신이 사라졌다 */
+            onMouseDown={e => { scrimDown.current = e.target === e.currentTarget; }}
+            onMouseUp={e => { if (e.target !== e.currentTarget) scrimDown.current = false; }}
+            onClick={e => { if (scrimDown.current && e.target === e.currentTarget) onClose(); scrimDown.current = false; }}>
             <div className={view ? `${F.dialog} max-w-3xl 2xl:shrink-0` : `${F.dialog} max-w-3xl`} onClick={e => e.stopPropagation()}>
                 <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-[#e6e6e6] sticky top-0 bg-white z-10">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">

@@ -4,7 +4,8 @@
 import { isLegacyFlow } from './ncrFlow.js';   // .js 확장자 — 서버 알림(Node)도 이 파일을 그대로 import 한다
 
 export const DEFAULT_USER_ROLE = 'employee';
-export const isViewer = (user) => user?.role === 'viewer';
+export const isViewer = (user) => ['viewer', 'reader'].includes(user?.role);   // 261201 reader(열람·타 부서)도 보기 전용 차단을 그대로 물려받는다
+export const isReader = (user) => user?.role === 'reader';
 
 const hasRole = (user, role) => user?.role === role;
 const sameDept = (user, dept) => Boolean(dept) && user?.company === dept;

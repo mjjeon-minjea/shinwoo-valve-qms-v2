@@ -276,13 +276,13 @@ test('NCRDetail test_ actor: 종전 부서 목록 그대로', async () => {
 
 /* ── 서버 알림: 토큰→auth_id 로 찾은 me.email 이 actor ─────────── */
 const REPORT_087 = { id: 'r-087', ncr_no: 'NCR 26-901', status: '회람중', flow_ver: 'v10.1', reviews: { '생산부': { state: 'wait' } }, supplier: '협력사', item_name: '품목', author_name: '작성자' };
-function serverFixture({ actorEmail, actorAuthId = 'auth-actor', users = ROWS, report = REPORT_087 }) {
+function serverFixture({ actorEmail, actorAuthId = 'auth-actor', actorRole, users = ROWS, report = REPORT_087 }) {   // 261201 actorRole — 보기 전용 403 시험용(없으면 종전과 같음)
     const sent = [];
     const reads = [];   // 088: 서버가 읽은 users SELECT 열 기록(쓰기 없음)
     const AUTH = { 'token-actor': { id: actorAuthId } };
     const tables = {
         users,
-        me: [{ status: 'Active', email: actorEmail, auth_id: actorAuthId }],
+        me: [{ status: 'Active', email: actorEmail, auth_id: actorAuthId, role: actorRole }],
         ncr_reports: [report],
         ncr_settings: []
     };
@@ -418,4 +418,55 @@ test('ncr-notify 088: 서버는 actor(me)·후보 SELECT 양쪽에 auth_id 를 �
     assert.ok(meRead.selected.split(',').map(s => s.trim()).includes('auth_id'), 'me SELECT 에 auth_id');
     assert.ok(listRead.selected.split(',').map(s => s.trim()).includes('auth_id'), '후보 SELECT 에 auth_id');
     assert.equal(body.sent.some(s => s.to === 'test_qa_staff@example.test'), false, '본문에 AI auth_id 를 넣어도 실직원 actor 그대로');
+});
+
+/* ── 261201 열람(보기 전용, role reader) — 결재에 참여하지 않는 타 부서 구경용 계정 ───────────
+   부서가 생산부·생산관리부·생산기술부여도 회람 부서·담당 후보·차례·알림 수신자에 들어가지 않고, 알림 요청은 403. */
+const READERS = [
+    { id: 11, auth_id: 'auth-rd1', email: 'reader.prod@example.test', name: '열람생산', company: '생산부', role: 'reader', rank: '사원', status: 'Active' },
+    { id: 12, auth_id: 'auth-rd2', email: 'reader.pmc@example.test', name: '열람생관', company: '생산관리부', role: 'reader', rank: '대리', status: 'Active' },
+    { id: 13, auth_id: 'auth-rd3', email: 'reader.tech@example.test', name: '열람생기', company: '생산기술부', role: 'reader', rank: '과장', status: 'Active' }
+];
+
+test('261201 reader 공통 판정: 보기 전용(isViewer)이고 후보에서 빠지며 차례가 없다', () => {
+    for (const u of READERS) {
+        assert.equal(roles.isViewer(u), true, u.email);
+        assert.equal(roles.isReader(u), true, u.email);
+        assert.equal(roles.myTurnV101(u, { status: '회람중', flow_ver: 'v10.1', reviews: { [u.company]: { state: 'wait' } } }, {}), false, `${u.email} 회람 대기여도 차례 아님`);
+        assert.equal(roles.myTurnV101(u, { author_email: u.email, status: '반려' }, {}), false);
+    }
+    assert.equal(roles.isReader({ role: 'viewer' }), false, '경영진은 reader 가 아니다');
+    assert.equal(roles.isViewer({ role: 'viewer' }), true, '경영진 판정은 그대로');
+    assert.deepEqual(filterNcrCandidates(REAL_ACTOR, [...ROWS, ...READERS]), filterNcrCandidates(REAL_ACTOR, ROWS));
+    assert.deepEqual(filterNcrCandidates(TEST_ACTOR, [...ROWS, ...READERS]), ROWS);
+});
+
+test('261201 NCRCreate: reader 는 회람 부서·회람 담당 후보에 없다(생산기술부가 새 부서로 생기지 않는다)', async () => {
+    const { staffAll, depts, options } = await createCandidates(REAL_ACTOR, [...ROWS, ...READERS]);
+    assert.deepEqual(depts, ['생산부', '품질보증부']);
+    assert.equal(staffAll.some(u => u.role === 'reader'), false);
+    const values = options.map(o => String(o.value));
+    for (const u of READERS) { assert.equal(values.includes(u.email), false, u.email); assert.equal(values.includes(u.name), false, u.name); }
+    assert.equal(values.includes('생산기술부'), false);
+});
+
+test('261201 NCRDetail: reader 부서는 재회람 부서 목록(allDepts)에 없다', async () => {
+    globalThis.__api = fakeApi([...ROWS, ...READERS]);
+    globalThis.__sb = chain();
+    const NCRDetail = (await load(detailFile)).default;
+    const report = { id: 'r-rd', ncr_no: 'NCR 26-902', status: '회람중', flow_ver: 'v10.1', reviews: { '생산부': { state: 'wait' } }, author_email: 'qa.writer@example.test' };
+    const first = renderOnce(NCRDetail, { report, user: REAL_ACTOR, onClose() {}, onChanged() {} });
+    await runEffectsMatching(first.h, '/users');
+    const hit = first.h.sets.find(([, v]) => Array.isArray(v) && v.length && v.every(x => typeof x === 'string'));
+    assert.deepEqual(hit[1], ['생산부']);
+});
+
+test('261201 ncr-notify: reader 는 알림 수신자에 없고, reader 가 요청하면 403', async () => {
+    const { status, body } = await notifyAs('qa.head@example.test', {}, { users: [...ROWS, ...READERS] });
+    assert.equal(status, 200);
+    assert.deepEqual(body.sent.map(s => s.to), ['prod.staff@example.test']);
+    const denied = await notifyAs('reader.prod@example.test', {}, { actorRole: 'reader' });
+    assert.equal(denied.status, 403);
+    assert.equal(denied.sent.length, 0);
+    assert.equal((await notifyAs('viewer@example.test', {}, { actorRole: 'viewer' })).status, 403, '경영진 403 그대로');
 });

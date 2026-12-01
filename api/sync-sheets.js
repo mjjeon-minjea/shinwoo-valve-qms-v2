@@ -228,7 +228,7 @@ export default async function handler(req, res) {
 
   // 042 P8 — 인증 게이트. 통과하지 못하면 시트도 읽지 않고 즉시 끝낸다.
   const auth = await authorize(req);
-  if (auth.viewer) return res.status(403).json({ success: false, message: '경영진(보기 전용)은 동기화할 수 없습니다.' });
+  if (auth.viewer) return res.status(403).json({ success: false, message: '보기 전용(경영진·열람) 계정은 동기화할 수 없습니다.' });
   if (!auth.ok) {
     console.warn('[Sync Engine] unauthorized sync attempt blocked.');
     return res.status(401).json({

@@ -47,7 +47,7 @@ const UserManagement = ({ members, onDeleteMember, onEditMember, onAddMember, on
             email: formData.get('email'),
             password: formData.get('password'),
             status: formData.get('status'),
-            is_admin: formData.get('role') !== 'viewer' && formData.get('is_admin') === 'on',
+            is_admin: !['viewer', 'reader'].includes(formData.get('role')) && formData.get('is_admin') === 'on',
         };
         onEditMember(updatedData);
         setIsEditModalOpen(false);
@@ -122,7 +122,8 @@ const UserManagement = ({ members, onDeleteMember, onEditMember, onAddMember, on
                                         {member.role === 'admin' ? '최고 관리자 (통합 승인)' : 
                                          member.role === 'director' ? '부서장(승인)' : 
                                          member.role === 'manager' ? '차석(작성·승인·대결)' :
-                                         member.role === 'viewer' ? '경영진(보기 전용)' : '실무자(작성)'}
+                                         member.role === 'viewer' ? '경영진(보기 전용)' :
+                                         member.role === 'reader' ? '열람(보기 전용)' : '실무자(작성)'}
                                     </span>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap">
@@ -200,6 +201,7 @@ const UserManagement = ({ members, onDeleteMember, onEditMember, onAddMember, on
                                     <option value="manager">차석(작성·승인·대결)</option>
                                     <option value="director">부서장(승인)</option>
                                     <option value="viewer">경영진(보기 전용)</option>
+                                    <option value="reader">열람(보기 전용)</option>
                                     {editingUser.role === 'admin' && <option value="admin">최고 관리자 (통합 승인)</option>}
                                 </select>
                             </div>
@@ -261,6 +263,7 @@ const UserManagement = ({ members, onDeleteMember, onEditMember, onAddMember, on
                                     <option value="manager">차석(작성·승인·대결)</option>
                                     <option value="director">부서장(승인)</option>
                                     <option value="viewer">경영진(보기 전용)</option>
+                                    <option value="reader">열람(보기 전용)</option>
                                 </select>
                             </div>
                             <div>

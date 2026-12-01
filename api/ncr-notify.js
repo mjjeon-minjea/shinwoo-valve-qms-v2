@@ -53,7 +53,7 @@ export default async function handler(req, res) {
         const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
         // 가입만 하고 승인 안 된(Pending) 계정은 메일을 못 쏘게 — admin-update-member 와 같은 auth_id 기준
         const { data: me } = await admin.from('users').select('status, email, auth_id, role').eq('auth_id', user.id).single();
-        if (isViewer(me)) return res.status(403).json({ error: '경영진(보기 전용)은 결재 알림을 요청할 수 없습니다.' });
+        if (isViewer(me)) return res.status(403).json({ error: '보기 전용(경영진·열람) 계정은 결재 알림을 요청할 수 없습니다.' });
         if (me?.status !== 'Active') return res.status(403).json({ error: '승인된 회원만 가능합니다.' });
         if (!SMTP_USER || !SMTP_PASS) {
             return res.status(500).json({ error: '메일 환경 변수가 없습니다 — 발송하지 않았습니다.' });
