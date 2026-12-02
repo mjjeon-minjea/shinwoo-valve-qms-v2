@@ -4,6 +4,7 @@ import { api, supabase } from '../lib/api';
 import { activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, isLegacyFlow, isNewFlow, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel } from '../lib/ncrFlow';
 import { roleOf, canApprove, techApprovalDecision, myTurnV101, filterNcrCandidates } from '../lib/ncrRoles';
 import { notifyNcrTurn } from '../lib/ncrNotify';
+import { loadReplyDraft, saveReplyDraft, clearReplyDrafts } from '../lib/ncrReplyDraft';
 /* v10.2 H-③ 처리확인 증빙 첨부 — 작성화면과 「같은 규칙」(1280px 축소 · 비이미지 5MB)을 쓰려고
    lib/attach.jsx의 공용 함수를 그대로 가져다 쓴다(NCRCreate에 있던 것을 lib로 옮긴 것). */
 import { ATT_CAT, processAnyFile, isImageAtt, isPdfAtt, useCapturePaste, PasteZone, attUrl, uploadAtt, withAttUrls } from '../lib/attach.jsx';
@@ -231,6 +232,7 @@ const Panel = ({ title, children, footer, onSubmit, submitLabel, color, needComm
         <label className="block text-xs text-[#636363]">의견 {commentLabel || (needComment ? '(필수)' : '(선택)')}</label>
         <textarea rows={3} value={comment} onChange={e => setComment(e.target.value)} className={inputCls}
             placeholder={needComment ? '사유를 입력하세요 (필수)' : '의견을 입력하세요 (생략 가능)'} />
+        <p className="text-xs text-[#636363]">쓰는 글은 이 PC 브라우저에 자동 저장됩니다. 창이 닫혀도 다시 열면 이어서 쓸 수 있습니다(첨부는 제외).</p>
         {footer}
         <div className="flex justify-end gap-2">
             <button onClick={onCancel} disabled={saving} className={btnO}>취소</button>
@@ -384,6 +386,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                 body: { report_id: report.id, action, actor_name: user?.name || '', actor_company: user?.company || '', comment: cmt || '', at: nowIso() }
             });
             notifyNcrTurn(report.id, { status: report.status, reviews: report.reviews, reject_note: report.reject_note });   // 261015 차례가 새로 된 계정에 알림 메일(기다리지 않음)
+            clearReplyDrafts(user?.email, report.id);   // 261202 처리가 끝났으니 자동 저장해 둔 글을 지운다
             onChanged?.(); onClose?.();
         } catch (e) { const m = String(e?.message || e); setErr(m === STALE_MSG || m.startsWith('ncr_patch_report: expected status') ? STALE_MSG : '처리 실패: ' + m); setSaving(false); actLock.current = false; }
     };
@@ -459,8 +462,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     } : undefined);
     const doTechStaff = () => {
         if (!comment.trim()) return setErr('검토 의견은 필수입니다.');
-        // 차장 결정 1: 담당이 「승인 의견」으로 회신할 때만 증거자료(이번에 담은 것 + 이미 올라간 첨부#6) 0건이면 막는다. 승인·반려 모두 막으려면 아래 줄의 `opinion === 'approve' && ` 를 지우고, 화면에서 안 막으려면 아래 줄을 통째로 지운다.
-        if (opinion === 'approve' && techAtts.length + techDocs.length === 0) return setErr('기술 검토 회신에는 증거자료 첨부가 필요합니다.');
+        // 261202 차장 결정: 증거자료 첨부는 선택이다(10-07 「승인 의견이면 필수」를 바꿈 — 파일이 없는 검토가 실제로 있다). 근거는 필수인 검토 의견에 적는다.
         const t = { ...(reviews['응용기술팀'] || {}), state: 'staffDone', staff_email: user?.email, staff_name: user?.name, staff_role: user?.role || null, opinion, staff_cmt: comment.trim(), staff_at: nowIso() };
         act('회람회신', { reviews: { ...reviews, '응용기술팀': t } }, `[기술 검토·${opinion === 'approve' ? '승인 의견' : '반려 의견'}] ${comment.trim()}`, undefined, saveTech());
     };
@@ -1022,8 +1024,10 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
         } catch (er) { setAttErr('캡처 처리 실패: ' + (er.message || er)); }
     });
 
+    /* 261202 패널이 열려 있는 동안 의견 글을 쓰는 대로 이 브라우저에 저장한다([취소]·창 닫힘 때는 mode 가 비어 저장분을 건드리지 않는다) */
+    useEffect(() => { if (mode) saveReplyDraft(user?.email, report.id, mode, comment); }, [comment, mode]);
     const openPanel = (m) => {
-        setMode(m); setComment(''); setErr(null);
+        setMode(m); setComment(loadReplyDraft(user?.email, report.id, m)); setErr(null);   // 261202 쓰던 글이 있으면 되살린다
         /* G-③ — 레거시 특채 승인 패널은 열 때마다 유형 선택을 비운다(직전 문서 값이 남아 잘못 확정되는 것 방지) */
         if (m === 'lg_tokOk') setOkConc('');
         /* B-20/B-21 패널 상태 시딩 — 새 필드가 없는 기존 문서에서도 안전한 기본값으로 시작한다 */
@@ -1058,7 +1062,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
        부서장 패널에서는 담당이 올린 것이 「기존 첨부」로 보이고 PDF 는 펼쳐 볼 수 있다. */
     const techBox = (
         <div className="rounded-[6px] border border-[#e6e6e6] bg-white p-3 space-y-2" data-tech-att>
-            <div className="text-xs font-semibold text-[#0a0a0a]">기술 검토 증거자료 첨부 <span className="font-normal text-[#636363]">— 담당 「승인 의견」 회신이면 필수</span></div>
+            <div className="text-xs font-semibold text-[#0a0a0a]">기술 검토 증거자료 첨부 <span className="font-normal text-[#636363]">— 선택 (자료가 없으면 검토 의견에 근거를 적어 주세요)</span></div>
             <p className="text-xs text-[#636363]">시험·검토 근거 자료. 형식 제한 없음, 파일당 20MB(이미지는 자동 축소). PDF 는 화면에서 바로 볼 수 있습니다.</p>
             {techDocs.length > 0 && (
                 <div className="space-y-1">
