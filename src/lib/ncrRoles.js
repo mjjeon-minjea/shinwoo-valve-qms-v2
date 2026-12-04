@@ -11,7 +11,8 @@ const hasRole = (user, role) => user?.role === role;
 const sameDept = (user, dept) => Boolean(dept) && user?.company === dept;
 const deputyEnabled = (settings) => settings?.allow_deputy === true;
 
-export const isNcrRouteStaff = (user) => hasRole(user, 'employee');
+/* 261204 회람 담당자 후보 = 실무자 + 차석 — 261123 차석(작성·승인·대결)에서 회신 작성은 열었는데 후보 목록이 실무자뿐이라 차석을 지정할 수 없었다 */
+export const isNcrRouteStaff = (user) => hasRole(user, 'employee') || hasRole(user, 'manager');
 
 /* 087 — NCR OBT 시험계정 구분. 이메일 test_ 접두 또는 088 승인 auth_id 목록이다(app_metadata·이름·직급·부서·is_admin 은 보지 않는다).
    실직원이 처리할 때만 회람 담당·처리방안 마련자·회람 부서 후보와 알림 수신자에서 시험계정을 뺀다.

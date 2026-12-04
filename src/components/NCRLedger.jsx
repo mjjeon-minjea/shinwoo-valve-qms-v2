@@ -147,15 +147,15 @@ const NCRLedger = ({ user, onProcess }) => {
                     {cw.colgroup}
                     <thead>
                         <tr className={`${S.thRow} ${cw.cols} ${S.lastPad}`}>
-                            {['NCR 번호', '발생일', '업체', '품명', '부적합 코드', '수량(부적합/전체)', '처리방안', '처리방안변경', '상태', '작성자'].map((h, i) =>
+                            {['NCR 번호', '발생일', '업체', '품명', '부적합 코드', '수량(부적합/전체)', '처리방안', '처리방안변경', '품질비용', '상태', '작성자'].map((h, i) =>
                                 <th key={h} className={`relative ${S.th}`}>{h}{cw.handle(i)}</th>)}
                         </tr>
                     </thead>
                     <tbody>
                         {loading ? (
-                            <tr><td colSpan={10} className={S.tdEmpty}>불러오는 중...</td></tr>
+                            <tr><td colSpan={11} className={S.tdEmpty}>불러오는 중...</td></tr>
                         ) : filtered.length === 0 ? (
-                            <tr><td colSpan={10} className={S.tdEmpty}>등록된 부적합보고서가 없습니다.</td></tr>
+                            <tr><td colSpan={11} className={S.tdEmpty}>등록된 부적합보고서가 없습니다.</td></tr>
                         ) : shown.map(r => (
                             <tr key={r.id} onClick={() => setSelected(r)} className={`${S.tr} ${S.lastPad}`}>
                                 <td className={`${S.tdText} ${S.num}`}>{r.ncr_no}{isPaper(r) && <span className={`ml-1.5 ${S.pillNeu}`} title="과거 종이 보고서">종이</span>}{r.paper && <button type="button" onClick={e => { e.stopPropagation(); setSelected(r.paper); }} className={`ml-1.5 ${S.pillNeuBtn}`} title="같은 번호의 종이 보고서 원본(과거 상세) 보기">종이 원본</button>}</td>
@@ -164,9 +164,10 @@ const NCRLedger = ({ user, onProcess }) => {
                                 <td className={S.tdText}>{r.item_name}</td>
                                 <td className={S.tdText} title={codeName(r.code)}>{r.code ? <><span className={`${S.num} font-medium`}>{r.code}</span> <span className={S.note}>{settings?.codes?.[r.code] || ''}</span></> : '—'}</td>
                                 <td className={`${S.tdText} ${S.num}`}><span className="font-semibold">{r.qty_defect}</span><span className={S.muted}> / {r.qty_total == null ? (isPaper(r) ? '—' : '파악중') : r.qty_total}</span></td>
-                                <td className={S.tdText} title={isPaper(r) ? `종이 원문: ${r.paper_disposition || '—'}` : undefined}>{dispCell(r) || '—'}{r.concession_type ? <span className={S.hue}> ({r.concession_type}{r.paper_repair ? '·종이' : ''})</span> : null}</td>
-                                <td className={`${S.tdText} ${S.note}`}>{dispChgCell(r) || '—'}</td>
-                                <td className={`${S.tdText} ${S.muted}`}>{statusLabel(r.status)}{(() => { try { return !isPaper(r) && myTurnV101 && myTurnV101(user, r, settings) ? <span className={`ml-1.5 ${S.pillNeg}`}>내 차례</span> : null; } catch { return null; } })()}</td>
+                                <td className={S.tdText} title={isPaper(r) ? `종이 원문: ${r.paper_disposition || '—'}` : undefined}>{dispCell(r).replace(/\(Concession\)$/, '') || '—'}{r.concession_type ? <span className={S.hue}>({r.concession_type}{r.paper_repair ? '·종이' : ''})</span> : null}</td>
+                                <td className={`${S.tdText} ${S.note}`}>{dispChgCell(r).replace(/\(Concession\)/g, '') || '—'}</td>
+                                <td className={`${S.td} ${S.num} text-right`}>{(v => (v === '' ? '—' : Number(v).toLocaleString('ko-KR')))(costCells(r)[0])}</td>
+                                <td className={S.tdText}><span className={S.statusPill(r.status)}>{statusLabel(r.status)}</span>{(() => { try { return !isPaper(r) && myTurnV101 && myTurnV101(user, r, settings) ? <span className={`ml-1.5 ${S.pillMine}`}>내 차례</span> : null; } catch { return null; } })()}</td>
                                 <td className={S.td}>{r.author_name || '—'}</td>
                             </tr>
                         ))}

@@ -70,9 +70,9 @@ test('레거시 승인도 직급이 아니라 director 또는 허용된 manager 
     assert.equal(canApprove(user('권병수', '생산부', '이사', 'admin'), report, settingsOn), false);
 });
 
-test('NCR 담당자 후보도 직급이 아니라 employee role만 허용한다', () => {
+test('NCR 담당자 후보도 직급이 아니라 role로 — 실무자(employee)와 차석(manager)만 허용한다', () => {   // 261204 차석 추가(261123 차석도 회신 작성)
     assert.equal(isNcrRouteStaff(user('실무자', '자재부', '부장', 'employee')), true);
     assert.equal(isNcrRouteStaff(user('부서장', '자재부', '사원', 'director')), false);
-    assert.equal(isNcrRouteStaff(user('차석', '자재부', '대리', 'manager')), false);
+    assert.equal(isNcrRouteStaff(user('차석', '자재부', '대리', 'manager')), true);
     assert.equal(isNcrRouteStaff(user('관리자', '자재부', '사원', 'admin')), false);
 });

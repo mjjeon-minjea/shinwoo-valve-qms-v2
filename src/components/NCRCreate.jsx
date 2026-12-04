@@ -342,7 +342,7 @@ const NCRCreate = ({ user }) => {
 
     /* v10.1 회람 지정 대상 부서 — 품질보증부만 제외. 응용기술팀은 일반 회람에도 선택 가능하다. */
     const routeDepts = depts.filter(d => !ROUTE_EXCLUDE.includes(d));
-    const staffOf = (dept) => staffAll.filter(u => u.company === dept && isNcrRouteStaff(u));
+    const staffOf = (dept) => staffAll.filter(u => u.company === dept && isNcrRouteStaff(u)).sort((a, b) => (a.role === 'manager') - (b.role === 'manager'));   // 실무자 먼저 · 차석 뒤
     /* 처리방안 마련자는 품질보증부 전속(차장 확정) — 직급 제한 없음. 부서장도 마련자가 될 수 있다. */
     const qaStaff = staffAll.filter(u => u.company === QA_DEPT);
     const isRouted = (dept) => form.routing_depts.some(x => x.dept === dept);

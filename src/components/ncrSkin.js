@@ -2,6 +2,7 @@
    대장 · 과거 조회 · 결재함 · 작성이 같이 쓴다. 값을 바꿀 땐 ncrDashboard.css 의 변수와 함께 본다.
    색: 글 #0a0a0a · 흐린 글 #636363 · 테두리 #e6e6e6 · 줄 사이 #f0f0f0 · 조작부 테두리 #d4d4d4 · 강조(특채) #1d5fbf */
 // 1440 미만: 표 글자 12px · 칸 안쪽 4px — 1280 에서도 옆으로 안 밀리게
+const pill = 'inline-flex items-center align-middle h-[22px] px-2 rounded-[4px] text-xs font-medium whitespace-nowrap';
 const narrow = 'max-[1439px]:[&_td]:px-1 max-[1439px]:[&_th]:px-1';
 export const S = {
     page: 'text-[#0a0a0a] break-keep lg:pr-14',   // 폭 제한 없음(현황판처럼 본문 폭을 다 씀) · 오른쪽 56px = 떠 있는 채팅 버튼 자리(현황판과 같음)
@@ -21,8 +22,9 @@ export const S = {
     // 칸 폭 고정(table-fixed) — 1440 이상은 옆으로 안 밀린다. 더 좁으면 카드 안에서 밀린다(min-w)
     table: `w-full min-w-[900px] min-[1440px]:min-w-[1000px] table-fixed text-xs min-[1440px]:text-[13px] whitespace-nowrap ${narrow}`,
     thRow: 'border-b border-[#e6e6e6] text-xs text-[#636363]',
-    // 부적합 대장 10칸 폭(합 100) — 번호·발생일·업체·품명·코드·수량·처리방안·변경·상태·작성자
-    ledgerCols: '[&>th:nth-child(1)]:w-[10%] [&>th:nth-child(2)]:w-[9.5%] [&>th:nth-child(3)]:w-[9%] [&>th:nth-child(4)]:w-[15.5%] [&>th:nth-child(5)]:w-[8.5%] [&>th:nth-child(6)]:w-[7.5%] [&>th:nth-child(7)]:w-[12.5%] [&>th:nth-child(8)]:w-[9.5%] [&>th:nth-child(9)]:w-[11.5%] [&>th:nth-child(10)]:w-[6.5%]',
+    // 부적합 대장 11칸 폭(합 100) — 번호·발생일·업체·품명·코드·수량·처리방안·변경·품질비용·상태·작성자
+    // 상태 16% = 표 최소 폭(900px)에서도 가장 긴 상태 배지(「처리확인-종결승인대기」 약 131px)가 칸 안에 들어가는 폭 — 줄이면 작성자 칸을 덮는다(「내 차례」는 좁으면 아랫줄로) · 처리방안 11% = 「특채(현상태 사용)」 한 줄
+    ledgerCols: '[&>th:nth-child(1)]:w-[9%] [&>th:nth-child(2)]:w-[9%] [&>th:nth-child(3)]:w-[7.5%] [&>th:nth-child(4)]:w-[12.5%] [&>th:nth-child(5)]:w-[7%] [&>th:nth-child(6)]:w-[6.5%] [&>th:nth-child(7)]:w-[11%] [&>th:nth-child(8)]:w-[8%] [&>th:nth-child(9)]:w-[7.5%] [&>th:nth-child(10)]:w-[16%] [&>th:nth-child(11)]:w-[6%]',
     // 마지막 칸 안 오른쪽 여백(카드 오른쪽 틈 대신) — th 줄 · td 줄 공통
     lastPad: '[&>th:last-child]:pr-3 min-[1440px]:[&>th:last-child]:pr-5 [&>td:last-child]:pr-3 min-[1440px]:[&>td:last-child]:pr-5',
     th: 'px-1.5 py-1.5 h-8 text-left font-normal whitespace-normal leading-4',   // 머리글은 낱말 단위로 줄바꿈(현황판과 같음)
@@ -37,6 +39,10 @@ export const S = {
     pillNeu: 'inline-flex items-center align-middle h-[22px] px-2 rounded-[4px] text-xs font-medium whitespace-nowrap bg-white text-[#3d3d3d] shadow-[inset_0_0_0_1px_#d4d4d4]',
     pillNeuBtn: 'inline-flex items-center align-middle h-[22px] px-2 rounded-[4px] text-xs font-medium whitespace-nowrap bg-white text-[#3d3d3d] shadow-[inset_0_0_0_1px_#d4d4d4] hover:bg-[#f5f5f5] hover:underline',
     pillNeg: 'inline-flex items-center align-middle h-[22px] px-2 rounded-[4px] text-xs font-medium whitespace-nowrap bg-[#ffedea] text-[#831c1e]',
+    pillOk: `${pill} bg-[#e8f4ec] text-[#247b50]`,     // 종결 = .ok 녹색의 연한 바탕
+    pillMine: `${pill} bg-[#eaf1fb] text-[#1d5fbf]`,   // 내 차례 = .picked 바탕 + .hue 글자
+    // 상태(저장값) → 배지 — 대장 · 결재함 공통. 종결 녹색 · 무효/반려 빨강 · 나머지(진행 중 · 종이 미종결) 회색
+    statusPill: (st) => (st === '종결' ? S.pillOk : st === '무효' || st === '반려' ? S.pillNeg : S.pillNeu),
     alert: 'px-3 py-2 text-sm rounded-[6px] bg-[#ffedea] border border-[#f5c6c0] text-[#831c1e]',
     // 쪽 번호 = 현황판 화살표(.arw) · 지금 쪽은 .ctrl 의 켜짐 색
     pageBtn: (on) => `min-w-[32px] h-8 px-2 rounded-[6px] border text-xs font-medium tabular-nums ${on ? 'bg-[#1d1f20] text-white border-[#1d1f20]' : 'bg-white text-[#0a0a0a] border-[#d4d4d4] hover:bg-[#f5f5f5]'} disabled:text-[#9a9a9a] disabled:bg-white disabled:cursor-default`,
