@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, CheckCircle2, XCircle, Printer, Undo2, Stamp, FlaskConical, Users, ClipboardCheck, Ban, Coins, Plus, Trash2, File as FileIcon } from 'lucide-react';
 import { api, supabase } from '../lib/api';
-import { activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, isLegacyFlow, isNewFlow, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel } from '../lib/ncrFlow';
+import { activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, isLegacyFlow, isNewFlow, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
 import { roleOf, canApprove, techApprovalDecision, myTurnV101, filterNcrCandidates } from '../lib/ncrRoles';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { loadReplyDraft, saveReplyDraft, clearReplyDrafts } from '../lib/ncrReplyDraft';
@@ -866,7 +866,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
         const g = qaGate();
         if (!g.ok) return setErr(g.msg);
         if (!comment.trim()) return setErr('무효 반려 사유는 필수입니다.');
-        act('무효반려', { status: '작성중', void_req: null }, `${comment}${dTag(g.deputy)}`);
+        act('무효반려', { status: voidReturnStatus(report), void_req: null }, `${comment}${dTag(g.deputy)}`);
     };
     /* v10.2 D-06 — 회수 시 이전 회차 회람 기록도 초기화(재발행 시 오염 방지) */
     /* 073 — 회람 부서 지정(대상·제외)은 남긴다 → 이어쓰기가 그대로 복원(기본 3부서로 덮이던 것 · 069 W3-D3). 회신·결재 기록은 D-06대로 비움.
@@ -879,7 +879,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     const doVoid = () => {
         if (!voidKind) return setErr('무효 구분을 선택하세요 (중복 발행 · 오기재/착오 발행 · 부적합 아님으로 판명 · 기타).');
         if (!comment.trim()) return setErr('즉시종결(무효) 사유는 필수입니다.');
-        act('무효상신', { status: '무효승인 대기', void_req: { kind: voidKind, note: comment.trim(), by: user?.name, company: ro.company, at: nowIso() } }, `[${voidKind}] ${comment.trim()}`);
+        act('무효상신', { status: '무효승인 대기', void_req: { kind: voidKind, note: comment.trim(), by: user?.name, company: ro.company, at: nowIso(), from: report.status } }, `[${voidKind}] ${comment.trim()}`);
     };
 
     /* ── 레거시(v10.0) 단선 결재 — 기존 로직 보존 ── */
@@ -936,7 +936,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
             : ((report.status === '발행' && ro.company === report.dept) || (report.status === '특채 판단' && ro.isQa))
     );
     const canWithdrawV101 = newFlow && isAuthor && ['발행승인 대기', '기술문의', '특채판단', '특채승인 대기', '특채요청 결재 대기', '회람중'].includes(report.status);
-    const canVoid = newFlow && ro.isQaStaff && report.status === '작성중';
+    const canVoid = newFlow && ro.isQaStaff && VOIDABLE_STATUSES.includes(report.status);   // 12-04 현상태 무효 — 회람중에서도 회수 없이 상신
     const reviewDisplayRows = Object.entries(reviews).flatMap(([dept, row]) => [
         ...(Array.isArray(row?.review_rounds) ? row.review_rounds.map((r, i) => ({ dept, row: r, round: Number(r.round_no || i + 1), archived: true })) : []),
         { dept, row: row || {}, round: Number(row?.round_no || 1), archived: false }
@@ -1397,7 +1397,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                                     <span className="w-20 shrink-0 font-semibold text-[#636363] whitespace-nowrap">부서장</span>
                                                     <div className="flex-1 min-w-0 leading-relaxed">
                                                         {rv.state === 'done' ? <span className="text-[#1d5fbf] font-semibold">{rv.head_name}{rv.deputy ? ' (대결)' : ''} · {rv.head_cmt}</span>
-                                                            : <span className="text-[#636363]">대기</span>}
+                                                            : <span className="text-[#636363]">{report.status === '무효' ? '미결재' : '대기'}</span>}
                                                     </div>
                                                 </div>
                                             </>)}
@@ -1717,6 +1717,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                 </select>
                                 {/* G-⑧ — 「통계에서만 제외됩니다」는 사실이 아니었다(자동 제외 코드 없음). 실제 절차대로 적는다. */}
                                 <p className="text-xs text-[#636363]">넘버링은 유지됩니다. 통계는 자동으로 제외되지 않으므로 집계 시 부적합 대장(엑셀)의 「상태」 열에서 무효를 걸러내야 합니다. 승인 후에는 되돌릴 수 없습니다.</p>
+                                {report.status !== '작성중' && <p className="text-xs text-[#92400e]">회수 없이 지금 상태 그대로 무효로 남깁니다 — 기술 회신 · 부서 회신 · 처리방안은 지워지지 않고, 진행 중이던 회람은 멈춥니다.</p>}
                             </div>
                         </Panel> :
                         mode === 'voidOk' ? <Panel {...panelBase} title="무효 승인 — 되돌릴 수 없습니다" onSubmit={doVoidApprove} submitLabel="무효 승인 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]">
@@ -1726,7 +1727,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                 <div className="text-[#636363]">상신: {report.void_req?.by} ({report.void_req?.company}) · {fmtDT(report.void_req?.at)}</div>
                             </div>
                         </Panel> :
-                        mode === 'voidNo' ? <Panel {...panelBase} title="무효 반려 — 작성중으로 되돌립니다" onSubmit={doVoidReject} submitLabel="반려 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment /> :
+                        mode === 'voidNo' ? <Panel {...panelBase} title={`무효 반려 — ${statusLabel(voidReturnStatus(report))}(으)로 되돌립니다`} onSubmit={doVoidReject} submitLabel="반려 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment /> :
                         ['lg_approve', 'lg_reject', 'lg_tokOk', 'lg_tokNo', 'lg_withdraw'].includes(mode) ? (
                             <div className={`${F.raised} p-4 space-y-3`}>
                                 {mode === 'lg_withdraw' && <p className="text-xs text-[#92400e] bg-[#fffbeb] border border-[#fde68a] rounded-[6px] px-3 py-2">회수하면 문서가 <b>작성중</b> 상태로 되돌아갑니다. 내용을 보완한 뒤 [보고서 작성] → 이어쓰기에서 다시 올리십시오.</p>}
@@ -1771,8 +1772,8 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                     ⚠ 결재 설정을 읽지 못했습니다{settings.loaded ? ' (차석 대결 설정 항목 없음)' : ' (설정 조회 실패)'} — 안전을 위해 <b>차석 대결이 잠겨</b> 있습니다. 새로고침 후에도 같으면 전산실에 문의하십시오.
                                 </div>
                             )}
-                            {canWithdrawV101 && <button onClick={() => openPanel('withdraw')} className={`${btnO} mr-auto flex items-center`}><Undo2 className="w-4 h-4 mr-1.5" /> 회수</button>}
-                            {canVoid && <button onClick={() => openPanel('void')} className={`${btnO} mr-auto flex items-center`}><Ban className="w-4 h-4 mr-1.5" /> 즉시종결(무효)</button>}
+                            {canWithdrawV101 && <button onClick={() => openPanel('withdraw')} title="작성 단계로 되돌립니다 — 받아 둔 기술 회신 · 부서 회신은 지워집니다" className={`${btnO} ${canVoid ? '' : 'mr-auto'} flex items-center`}><Undo2 className="w-4 h-4 mr-1.5" /> 회수</button>}
+                            {canVoid && <button onClick={() => openPanel('void')} title={report.status === '작성중' ? '이 문서를 무효로 끝냅니다 (품질부서장 승인 필요)' : '회수 없이 지금 상태 그대로 무효로 끝냅니다 — 회신 · 처리방안은 남습니다 (품질부서장 승인 필요)'} className={`${btnO} mr-auto flex items-center`}><Ban className="w-4 h-4 mr-1.5" /> 즉시종결(무효)</button>}
                             {newFlow && myTurn && report.status === '무효승인 대기' && ro.isQaApprover && (<>
                                 <button onClick={() => openPanel('voidNo')} className={F.btnDanger}>반려</button>
                                 <button onClick={() => openPanel('voidOk')} className={`${btnP} text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23] flex items-center`}><Ban className="w-4 h-4 mr-1.5" /> 무효 승인</button>

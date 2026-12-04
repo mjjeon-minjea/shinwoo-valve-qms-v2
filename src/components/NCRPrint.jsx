@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 import { api } from '../lib/api';
-import { concessionTypeLabel, costTotals, dispositionLabel, isNewFlow, latestSpecialRequestApprovalCycle, reviewedDispLabel, statusLabel } from '../lib/ncrFlow';
+import { concessionTypeLabel, costTotals, dispositionLabel, isNewFlow, latestSpecialRequestApprovalCycle, reviewedDispLabel, statusLabel, voidKeepsBody } from '../lib/ncrFlow';
 import { attUrl, isImageAtt, isPdfAtt } from '../lib/attach.jsx';
 
 /* NCR 인쇄 뷰 — FORM 933-07 REV.2 · v10.1 정통 복원
@@ -304,6 +304,8 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
        판정은 lib/ncrFlow.js 한 곳에만 둔다 — 「레거시가 아니면 새 흐름」. */
     const newFlow = isNewFlow(report);
     const isVoid = report.status === '무효';
+    /* 12-04 현상태 무효 — 진행 중(회람중)에 무효가 된 문서는 회신이 남아 있으므로 2~5번 칸·별지를 그대로 찍는다 */
+    const hideBody = isVoid && !voidKeepsBody(report);
     /* N-3 - 무효 띠가 status==='무효'일 때만 나와, 「무효승인 대기」 문서는 평범한 정상 서식으로 인쇄됐다.
        승인 전이라도 무효 상신이 걸려 있다는 사실은 종이에 보여야 한다. */
     const isVoidPending = report.status === '무효승인 대기';
@@ -356,7 +358,7 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
             label: '작 성',
             name: report.author_name || '',
             at: report.created_at,
-            done: !!report.author_name && !['작성중', '무효'].includes(status),
+            done: !!report.author_name && status !== '작성중' && !hideBody,
             waiting: status === '작성중' ? '작성 중' : null
         },
         {
@@ -445,7 +447,7 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
     const voidRec = lastOf(hist, '무효승인') || lastOf(hist, '무효');
     const VoidBand = () => (
         <div className="ncrp-void">
-            <span>즉시종결(무효)</span>
+            <span>즉시종결(무효){hideBody ? '' : ' — 아래 내용은 무효 시점 그대로'}</span>
             <span className="why">
                 사유: {report.void_note || voidReq?.comment || voidRec?.comment || '—'}
                 {voidReq?.actor_name ? ` · 상신 ${voidReq.actor_name}${voidReq.at ? ' ' + fmtDT(voidReq.at) : ''}` : ''}
@@ -668,7 +670,7 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
                                         ? <span className="ncrp-sig sm">{r.head_name}{r.deputy ? ' (대결)' : ''}</span>
                                         : r.head_name
                                             ? <span className="ncrp-wait">재검토 중 (이전 결재 {r.head_name} 무효)</span>
-                                            : (r.state === 'staffDone' ? <span className="ncrp-wait">대기</span> : '·')}
+                                            : (r.state === 'staffDone' ? <span className="ncrp-wait">{isVoid ? '미결재' : '대기'}</span> : '·')}
                                 </td>
                                 <td className="c ncrp-when">{fmtDT(r.head_at || r.staff_at) || '·'}</td>
                             </tr>
@@ -928,14 +930,14 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
         </div>
     );
 
-    /* 섹터 표시 조건 (데이터 있을 때만 · 무효면 2~5 전부 미표시) */
+    /* 섹터 표시 조건 (데이터 있을 때만 · 무효면 2~5 전부 미표시 — 현상태 무효는 표시) */
     /* N-5 - 무효 가드가 별지에만 없어, 기술 문의를 거친 문서를 무효 처리하면 별지가 함께 인쇄됐다. */
-    const showTech = newFlow && !isVoid && !!report.tech_flag && (!!report.tech_reply || !!techRev) && techRev?.state !== 'skip';
-    const showDispo = newFlow && !isVoid && (!!dispoText || !!judge || hasReviews);
+    const showTech = newFlow && !hideBody && !!report.tech_flag && (!!report.tech_reply || !!techRev) && techRev?.state !== 'skip';
+    const showDispo = newFlow && !hideBody && (!!dispoText || !!judge || hasReviews);
     /* 최종반려(doFinalReject)가 qa_summary를 null로 지워도 확정된 1차 비용은 종이에서 사라지면 안 된다 */
-    const showQa = newFlow && !isVoid && (!!report.qa_summary?.text || !!report.cost_stage1);
-    const showFinal = newFlow && !isVoid && !!aFinal;
-    const showClosed = newFlow && !isVoid && !!closed;
+    const showQa = newFlow && !hideBody && (!!report.qa_summary?.text || !!report.cost_stage1);
+    const showFinal = newFlow && !hideBody && !!aFinal;
+    const showClosed = newFlow && !hideBody && !!closed;
 
     const wrap = (n) => (embed ? n : createPortal(n, document.body));
     return wrap(

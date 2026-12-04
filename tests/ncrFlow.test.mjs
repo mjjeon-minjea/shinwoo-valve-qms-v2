@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { costRowsForEdit, costTotals, reviewedDispLabel, startNextReviewRound } from '../src/lib/ncrFlow.js';
+import { costRowsForEdit, costTotals, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
 
 test('회람 차수 — 시작 때 찍은 처리방안이 보존 차수에 그대로 남는다', () => {
     const r1 = { 생산부: { state: 'done', staff_name: '갑', opinion: 'approve' } };             // 작성 화면이 만든 1차(disp 없음)
@@ -39,4 +39,16 @@ test('F1 — 부서 재회신 때 직전 비용을 되살려도 회수 표시가
     const rows = costRowsForEdit(saved);
     assert.deepEqual(rows, [{ label: '재작업비', amount: '120000' }, { label: '업체 감액', amount: '30000', recovery: true }]);
     assert.deepEqual(costTotals(rows), { cost: 120000, recovery: 30000 });   // 비용150,000/회수0 으로 바뀌지 않는다
+});
+
+test('현상태 무효 — 반려는 상신한 상태로 돌아가고, 진행 중 무효만 본문을 남긴다', () => {
+    assert.ok(VOIDABLE_STATUSES.includes('작성중') && VOIDABLE_STATUSES.includes('회람중'));
+    assert.equal(voidReturnStatus({ void_req: { from: '회람중' } }), '회람중');
+    assert.equal(voidReturnStatus({ void_req: { kind: '기타' } }), '작성중');           // 이 기능 전 상신(from 없음)
+    assert.equal(voidReturnStatus({ void_req: { from: '종결' } }), '작성중');           // 목록 밖 값은 믿지 않는다
+    assert.equal(voidReturnStatus({}), '작성중');
+    assert.equal(voidKeepsBody({ status: '무효', void_req: { from: '회람중' } }), true);
+    assert.equal(voidKeepsBody({ status: '무효', void_req: { from: '작성중' } }), false);
+    assert.equal(voidKeepsBody({ status: '무효', void_note: '[기타] 옛 무효' }), false);  // 옛 무효 문서
+    assert.equal(voidKeepsBody({ status: '무효승인 대기', void_req: { from: '회람중' } }), false);
 });

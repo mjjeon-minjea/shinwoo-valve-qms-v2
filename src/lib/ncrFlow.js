@@ -200,3 +200,11 @@ export const recallReviews = (report) => (report?.tech_flag ? {} : Object.fromEn
         deputy: false, remand_note: ''
     }])
 ));
+
+/* 현상태 무효(12-04 · NCR 26-079) — 회수 없이 무효 상신할 수 있는 상태.
+   회수는 기술 회신·회람 회신을 지우므로, 회람 중인 문서는 지금 모습 그대로 무효로 남길 수 있게 한다. */
+export const VOIDABLE_STATUSES = ['작성중', '회람중'];
+/* 무효 반려 때 돌아갈 상태 = 상신 때 적어 둔 상태(void_req.from). 이 기능 전 상신(from 없음)은 종전대로 작성중 */
+export const voidReturnStatus = (report) => (VOIDABLE_STATUSES.includes(report?.void_req?.from) ? report.void_req.from : '작성중');
+/* 진행 중에 무효가 된 문서 — 회신이 남아 있으므로 인쇄물이 2~5번 칸·별지를 그대로 찍는다 */
+export const voidKeepsBody = (report) => report?.status === '무효' && voidReturnStatus(report) !== '작성중';
