@@ -31,7 +31,7 @@ const CODE_GROUPS = [                   // 코드 접두 → optgroup 라벨 (�
    목록에 '이사'가 없어 최용석·황사빈 부서장이 담당자로 떴고,
    목록에 '차장'이 있어 정준길·황경빈 실무자가 빠졌다.
    판정은 role로만 한다(ncrRoles.isNcrRouteStaff — 스테이징과 동일 정본). */
-const ROUTE_EXCLUDE = ['품질보증부'];                    // 주관 부서만 일반 회람 대상에서 제외
+const ROUTE_EXCLUDE = ['품질보증부', '시스템운영'];      // 주관 부서 · 메인 운영계정 부서(받을 사람 없어 문서가 멈춤)는 일반 회람 대상에서 제외
 const QA_DEPT = '품질보증부';                             // 처리방안 마련 전속 부서
 const CONCESSION = '특채(Concession)';                   // v9.3 onDispChange 규칙 대상 처리방안
 

@@ -316,7 +316,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
             .catch(() => setAtts([]));
         api.fetch('/users').then(r => r.json())
             /* 087 — 실직원 처리자면 test_ 계정만 있는 부서를 회람 부서 목록에 넣지 않는다(test_ 처리자는 전체) */
-            .then(d => setAllDepts([...new Set(filterNcrCandidates(user, d || []).map(u => u.company).filter(c => c && !['품질보증부', '응용기술팀'].includes(c)))].sort()))
+            .then(d => setAllDepts([...new Set(filterNcrCandidates(user, d || []).map(u => u.company).filter(c => c && !['품질보증부', '응용기술팀', '시스템운영'].includes(c)))].sort()))
             .catch(() => setAllDepts([]));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [report.id]);

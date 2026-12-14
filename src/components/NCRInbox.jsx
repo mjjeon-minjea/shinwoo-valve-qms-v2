@@ -20,6 +20,7 @@ const NCRInbox = ({ user, targetReportId, onTargetConsumed }) => {
     const cw = useColWidths('ncr_inbox_colw1', S.inboxCols);
     const [tab, setTab] = useState('progress');
     const [loading, setLoading] = useState(true);
+    const [loadErr, setLoadErr] = useState(''); // 읽기 실패를 「문서가 없습니다」(진짜 0건)와 구분해 보인다
     const [selected, setSelected] = useState(null);
     const [settings, setSettings] = useState(null); // ncr_settings — mount 시 1회
 
@@ -27,11 +28,13 @@ const NCRInbox = ({ user, targetReportId, onTargetConsumed }) => {
 
     const load = async () => {
         setLoading(true);
+        setLoadErr('');
         try {
             const res = await api.fetch('/ncr_reports');
             const d = await res.json();
+            if (!res.ok || !Array.isArray(d)) throw new Error(d?.message || `HTTP ${res.status}`);
             setRows((d || []).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')));
-        } catch { setRows([]); }
+        } catch (e) { setRows([]); setLoadErr(e?.message || '읽기 실패'); }
         setLoading(false);
     };
     useEffect(() => { load(); }, []);
@@ -105,7 +108,7 @@ const NCRInbox = ({ user, targetReportId, onTargetConsumed }) => {
                         {loading ? (
                             <tr><td colSpan={7} className={S.tdEmpty}>불러오는 중...</td></tr>
                         ) : list.length === 0 ? (
-                            <tr><td colSpan={7} className={S.tdEmpty}>문서가 없습니다.</td></tr>
+                            <tr><td colSpan={7} className={S.tdEmpty}>{loadErr ? `부적합 문서를 불러오지 못했습니다 — 새로고침(F5) 해 주세요. (${loadErr})` : '문서가 없습니다.'}</td></tr>
                         ) : list.map(r => (
                             <tr key={r.id} onClick={() => setSelected(r)}
                                 className={`${S.tr} ${S.lastPad} ${mine(r) ? S.mine : ''}`}>
