@@ -226,7 +226,7 @@ export function buildLedgerRecord(row, index, categories = {}) {
     receiptOrder: row.receiptOrder, drawingMark: row.drawingMark };
 }
 
-// 검사원이 입력 직후 고친 최근 줄(입고일·RI 날짜가 KST 오늘 ±7일, 10행 이하)만 HOLD 없이 교체한다.
+// 검사원이 입력 직후 고친 최근 줄(입고일이 KST 오늘 ±7일, 10행 이하, 측정 미연결)만 HOLD 없이 교체한다.
 const RECENT_EDIT_DAYS = 7, RECENT_EDIT_MAX = 10;
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 // 달력에 있는 YYYY-MM-DD 만 참(Date.parse 는 2/31 을 3/3 으로 보정하므로 왕복 비교).
@@ -483,6 +483,12 @@ export default async function handler(req, res) {
       // 대상 = reconcileMeasurementMissing 이 활성으로 두는 집합: 이번 시트 줄 전부(누락 표시 해제) + 확정 안 된 정정 확인 대상(부재 시계 초기화).
       const back = new Set(preview.records.map(r=>`${r.ri_no} ${r.seq}`)), held = new Set(preview.specReview.map(v=>`${v.ri} ${v.seq}`));
       const was = ledgerLookup(existing);
+      // 측정이 연결된(화면 규칙) 옛 대장 행은 자동 정정 대상이 아니다: 지우거나 품번을 바꾸면 쓰기 전 HOLD.
+      const linked = new Set(snapshot.rows.map(was).filter(Boolean).map(r => r.id));
+      const oldPart = new Map(existing.map(r => [r.id, r.item_code]));
+      if (ledgerPlan.removed.some(id => linked.has(id)) || ledgerPlan.some(r => linked.has(r.id) && oldPart.get(r.id) !== r.item_code)) {
+        throw new Error('측정이 연결된 대장 행 정정(삭제·품번 변경): HOLD');
+      }
       const will = ledgerLookup([...new Map([...existing, ...ledgerPlan].map(r => [r.id, r])).values()].filter(r => !ledgerPlan.removed.includes(r.id)));
       if (snapshot.rows.some(r => { const k = `${r.ri_no} ${r.seq}`;
         const b = (back.has(k) || (held.has(k) && !r.missing_confirmed_at)) && was(r); return b && will(r)?.supplier !== b.supplier; })) {
@@ -549,14 +555,13 @@ export default async function handler(req, res) {
       measResult = { status: 'failed', error: measFatal.message };
     }
     const measured = measResult?.status === 'success';
-    const recent = {...(ledgerPlan.removed.length && {removed: ledgerPlan.removed.length}),
-      ...(measured && measResult.recentMissing && {recentMissing: measResult.recentMissing})};
     const logged = await finalizeSyncLog(syncLogId, {
       status: measured ? 'success' : 'failed',
       finished_at: new Date().toISOString(),
       processed_rows: rows.length,
-      error_message: measured && !pending.length && !Object.keys(recent).length ? null : JSON.stringify({
-        pending, ...recent, ...(!measured && { failure: '대장 저장 후 측정 실패 또는 미확인', measurement: measLogId })
+      error_message: measured && !pending.length && !ledgerPlan.removed.length ? null : JSON.stringify({
+        pending, ...(ledgerPlan.removed.length && {removed: ledgerPlan.removed.length}),
+        ...(!measured && { failure: '대장 저장 후 측정 실패 또는 미확인', measurement: measLogId })
       }),
       nonempty_defect_rows: nonemptyDefectRows,
       unique_raw_terms: rawTerms.length,
@@ -1197,7 +1202,7 @@ function measReviewText(v) {
    시트 순서대로 1,2,3… 이 되어 예전과 같다.
    content_hash 는 기존 986행과 **같은 계산식**을 쓴다
    (base64(`RI|품번|검사포인트`) 앞 24자 + '_' + 시트행번호 — 986행 전부 재현 확인). */
-function buildMeasurementRecords(rows, batchId, existing, preserveActive = false, today = kstToday()) {
+function buildMeasurementRecords(rows, batchId, existing, preserveActive = false) {
   const byKey = new Map();
   const priorByKey = new Map((existing?.rows || []).map(r => [`${r.ri_no} ${r.seq}`,r]));
   let duplicateKeys = 0;
@@ -1434,16 +1439,12 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
     byKey.set(key, record);
   }
 
-  let recentMissing = 0;
   if (preserveActive) {
     const retained = new Set([...byKey.keys(), ...specReview.map(r => `${r.ri} ${r.seq}`)]);
-    const gone = existing.rows.filter(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`));
-    // shortcut: no upstream immutable ID — recent RI (RI-YYMMDD, ≤10 rows) goes to the existing missing marker (never deleted); otherwise HOLD.
-    const riDate = ri => { const m = /^RI-(\d{2})(\d{2})(\d{2})-\d+$/.exec(String(ri ?? '')); return m ? `20${m[1]}-${m[2]}-${m[3]}` : ''; };
-    if (gone.length > RECENT_EDIT_MAX || gone.some(r => !isRecentDate(riDate(r.ri_no), today))) {
+    // ponytail: no upstream immutable ID; review is not replacement authority, unexplained non-missing loss HOLDs.
+    if (existing.rows.some(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`))) {
       throw new Error('active measurement identity change/deletion: HOLD');
     }
-    recentMissing = gone.length;
   }
 
   return {
@@ -1453,8 +1454,7 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
     seqFilledPlaceholder,  // 그중 「기준·공차가 비어 있던 미완성 자리」를 채운 줄 수
     seqNew,            // 새로 seq 를 받은 줄 수
     ambiguousRows,     // 같은 RI 안에 내용이 똑같은 줄이 여럿이라 선착순으로 가른 줄 수
-    specReview,        // (r3 ③) 기준치수·공차만 달라져 「정정 확인 대상」으로 뺀 건
-    recentMissing      // 최근 RI 라 HOLD 대신 누락 표시 경로로 넘긴 활성 줄 수
+    specReview         // (r3 ③) 기준치수·공차만 달라져 「정정 확인 대상」으로 뺀 건
   };
 }
 
@@ -1956,7 +1956,6 @@ async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, mai
     result.seqNew = built.seqNew;
     result.seqAmbiguous = built.ambiguousRows;
     result.seqFilledPlaceholder = built.seqFilledPlaceholder;
-    result.recentMissing = built.recentMissing;
 
     /* ── (r3 ③) 「정정 확인 대상」 — 새 행을 만들지 않았고 옛 행도 안 건드렸다 ── */
     result.specReview = built.specReview.length;

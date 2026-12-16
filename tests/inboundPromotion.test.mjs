@@ -472,45 +472,43 @@ test('recent ledger edits replace old sheet_ ids; old, >10 or history_ rows neve
     assert.deepEqual(kept.removed,[first[0].id]);
 });
 
-test('⑤ vanished active measurement: recent RI (≤10) goes to the missing marker path, old RI or >10 HOLDs',()=>{
+test('⑤ MAIN: any vanished active measurement HOLDs, recent RI or not (no relaxation on the measurement side)',()=>{
     const f=syncFixture();
     const meas=(ri,n)=>Array.from({length:n},(_,i)=>({ri_no:ri,part_no:'P',item_name:'Synthetic',inspect_point:`pt${i}`,kind:'수치',nominal:'10',tol_upper:'1',tol_lower:'-1',x1:'10',__source_row:i+2}));
     const snap=rows=>({rows:rows.map((r,i)=>({...r,seq:i+1,id:`m${i}`})),byRi:new Map()});
     const sheet=meas('RI-261216-01',1);
-    assert.equal(f.buildMeasurementRecords(sheet,'b',snap(meas('RI-261215-01',2)),true,TODAY).recentMissing,2);
-    assert.throws(()=>f.buildMeasurementRecords(sheet,'b',snap(meas('RI-261208-01',1)),true,TODAY),/HOLD/);
-    assert.throws(()=>f.buildMeasurementRecords(sheet,'b',snap(meas('RI-261215-01',11)),true,TODAY),/HOLD/);
-    assert.throws(()=>f.buildMeasurementRecords(sheet,'b',snap(meas('RI-BAD-01',1)),true,TODAY),/HOLD/);
+    for (const gone of [meas('RI-261215-01',1),meas('RI-261208-01',1),meas('RI-BAD-01',1)])
+        assert.throws(()=>f.buildMeasurementRecords(sheet,'b',snap(gone),true),/active measurement identity change\/deletion: HOLD/);
     const alreadyMissing=snap(meas('RI-261208-01',1));alreadyMissing.rows[0].missing_since='2026-12-09T00:00:00Z';
-    assert.equal(f.buildMeasurementRecords(sheet,'b',alreadyMissing,true,TODAY).recentMissing,0);
+    assert.equal(f.buildMeasurementRecords(sheet,'b',alreadyMissing,true).records.length,1);
 });
 
-test('MAIN handler: recent edit deletes only the old sheet_ id and marks the vanished recent measurement missing',async()=>{
+test('MAIN handler: recent edit of an unmeasured row deletes only its old sheet_ id; a vanished recent measurement HOLDs',async()=>{
     const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
     const linked=withRi(inbound('1','A',100,today),'RI-260714-1'), x=inbound('2','B',1,today);
     const f=concurrentSyncFixture({main:true,ledger:ledgerCSV([linked,x])});
     f.db.inspections.push({id:'history_keep',date:today,defectType:''});
     assert.equal((await f.request()).statusCode,200);
     const before=f.db.inspections.map(r=>r.id);
-    f.db.inspection_measurements.push({id:'recent',ri_no:`RI-${today.replaceAll('-','').slice(2)}-01`,seq:1,part_no:'P',item_name:'Synthetic',
-        inspect_point:'gone',kind:'수치',nominal:10,tol_upper:1,tol_lower:-1,missing_since:null,missing_seen:0,missing_confirmed_at:null,review_reason:null});
     const x2=[...x];x2[14]='3';f.state.ledger=ledgerCSV([linked,x2]);
     const r=await f.request();assert.equal(r.statusCode,200);
     const after=f.db.inspections.map(r=>r.id);
     assert.equal(after.length,3);assert.ok(after.includes('history_keep')&&after.includes(before[1]));assert.ok(!after.includes(before[2]));
-    assert.ok(f.db.inspection_measurements.find(m=>m.id==='recent').missing_since);assert.equal(f.db.inspection_measurements.length,801);
+    assert.equal(f.db.inspection_measurements.length,800);assert.ok(f.db.inspection_measurements.every(m=>!m.missing_since));
     const log=f.db.sync_logs.filter(l=>l.sheet_gid==='0').at(-1);
-    assert.deepEqual(JSON.parse(log.error_message),{pending:[],removed:1,recentMissing:1});
+    assert.deepEqual(JSON.parse(log.error_message),{pending:[],removed:1});
     // 입고일만 지운 판은 쓰기 전 HOLD, 날짜를 다시 채우면 다음 판 정상(핸들러 연결 확인)
     const x3=[...x2];x3[2]='';f.state.ledger=ledgerCSV([linked,x3]);
     const blank=await f.request();assert.equal(blank.statusCode,500);assert.match(blank.body.error,/입고일 공란 줄과 겹침/);
     assert.deepEqual(f.db.inspections.map(r=>r.id),after);
     f.state.ledger=ledgerCSV([linked,x2]);assert.equal((await f.request()).statusCode,200);
     assert.deepEqual(f.db.inspections.map(r=>r.id),after);
-    // 오래된 RI 측정이 사라지면 쓰기 전에 HOLD
-    const g=concurrentSyncFixture({main:true,ledger:ledgerCSV([linked])});
-    g.db.inspection_measurements.push({id:'old',ri_no:'RI-260101-01',seq:1,part_no:'P',inspect_point:'gone',missing_since:null,missing_confirmed_at:null});
-    const held=await g.request();assert.equal(held.statusCode,500);assert.match(held.body.error,/active measurement identity change\/deletion: HOLD/);assert.equal(g.db.inspections.length,0);
+    // 측정이 사라지면 RI 가 최근이든 오래됐든 쓰기 전에 HOLD(측정 쪽 완화 없음)
+    for (const ri of [`RI-${today.replaceAll('-','').slice(2)}-01`,'RI-260101-01']) {
+        const g=concurrentSyncFixture({main:true,ledger:ledgerCSV([linked])});
+        g.db.inspection_measurements.push({id:'gone',ri_no:ri,seq:1,part_no:'P',inspect_point:'gone',missing_since:null,missing_confirmed_at:null});
+        const held=await g.request();assert.equal(held.statusCode,500);assert.match(held.body.error,/active measurement identity change\/deletion: HOLD/);assert.equal(g.db.inspections.length,0);
+    }
 });
 
 test('예림 r1 사례: 엄격한 RI·입고일, 입고일 공란 겹침은 그 판 HOLD, 품번 정정 10행 상한, 순번 10/11행',()=>{
@@ -518,8 +516,8 @@ test('예림 r1 사례: 엄격한 RI·입고일, 입고일 공란 겹침은 그 
     const meas=(ri,n)=>Array.from({length:n},(_,i)=>({ri_no:ri,part_no:'P',item_name:'Synthetic',inspect_point:`pt${i}`,kind:'수치',nominal:'10',tol_upper:'1',tol_lower:'-1',x1:'10',__source_row:i+2}));
     const snap=rows=>({rows:rows.map((r,i)=>({...r,seq:i+1,id:`m${i}`})),byRi:new Map()});
     // ① RI 가 날짜 문자열뿐 → HOLD ② 달력에 없는 RI 날짜(3/1 기준 2/31) → HOLD
-    assert.throws(()=>f.buildMeasurementRecords(meas('RI-261216-01',1),'b',snap(meas('2026-12-15',1)),true,TODAY),/HOLD/);
-    assert.throws(()=>f.buildMeasurementRecords(meas('RI-260301-01',1),'b',snap(meas('RI-260231-01',1)),true,'2026-03-01'),/HOLD/);
+    assert.throws(()=>f.buildMeasurementRecords(meas('RI-261216-01',1),'b',snap(meas('2026-12-15',1)),true),/HOLD/);
+    assert.throws(()=>f.buildMeasurementRecords(meas('RI-260301-01',1),'b',snap(meas('RI-260231-01',1)),true),/HOLD/);
     // 대장 쪽도 같은 엄격 검사: 형식이 어긋난 입고일은 최근 아님 → HOLD
     const a=inbound('1','A',1,'2026-12-15'), b=inbound('2','B',1,'2026-12-15');
     const base=originalPlan([a,b],[],sourceHeader,TODAY).planned;
@@ -569,33 +567,38 @@ test('server ledger link rule matches the SPC screen rule (inboundSpc.measuremen
         assert.equal(server(m)?.supplier,screen(m)?.supplier);
 });
 
-test('예림 r3 사례: 대장 정정이 기존 측정 연결을 끊거나 업체를 바꾸면 쓰기 전 HOLD, 순번·도면만 바뀌면 통과',async()=>{
+// r5: 측정이 연결된 대장 행의 정정은 전부 HOLD, 측정 없는 최근 줄만 자동 반영. 기존 측정 연결 변경 검사는 새 줄 삽입(복수 후보) 안전망.
+const LINKED=/측정이 연결된 대장 행 정정/, RELINK=/기존 측정 연결 변경/;
+test('예림 r3 사례(r5 기대): 측정 붙은 대장 행 정정은 순번·도면만 바꿔도 HOLD, 측정 없는 줄은 통과, 새 줄로 복수 후보면 HOLD',async()=>{
     const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
     const row=(sup,ri,o,m,part='P')=>{const r=withRi(inbound(o,m,1,today),ri);r[3]=sup;r[0]=part;return r;};
-    const base=[row('A','RI-260714-1','1','MA'),row('B','RI-260714-2','2','MB')];
-    for (const [name,next,ok] of [
-        ['품번 P→Q',[row('A','RI-260714-1','1','MA','Q'),base[1]],false],
-        ['RI 변경',[row('A','RI-260714-9','1','MA'),base[1]],false],
-        ['A·B RI 맞교환',[row('A','RI-260714-2','1','MA'),row('B','RI-260714-1','2','MB')],false],
-        ['순번·도면만 변경',[row('A','RI-260714-1','7','MZ'),base[1]],true]]) {
+    const base=[row('A','RI-260714-1','1','MA'),row('B','RI-260714-2','2','MB')];   // 측정 800행은 A(RI-260714-1·P)에만 붙는다
+    for (const [name,next,hold] of [
+        ['품번 P→Q',[row('A','RI-260714-1','1','MA','Q'),base[1]],LINKED],
+        ['RI 변경',[row('A','RI-260714-9','1','MA'),base[1]],LINKED],
+        ['A·B RI 맞교환',[row('A','RI-260714-2','1','MA'),row('B','RI-260714-1','2','MB')],LINKED],
+        ['순번·도면만 변경',[row('A','RI-260714-1','7','MZ'),base[1]],LINKED],
+        ['같은 RI·품번 새 줄',[...base,row('A','RI-260714-1','5','MN')],RELINK],
+        ['측정 없는 줄 순번·도면',[base[0],row('B','RI-260714-2','7','MZ')],null],
+        ['측정 없는 줄 품번',[base[0],row('B','RI-260714-2','2','MB','Q')],null]]) {
         const f=concurrentSyncFixture({main:true,ledger:ledgerCSV(base)});
         assert.equal((await f.request()).statusCode,200,name);
         const before=structuredClone(f.db.inspections);
         f.state.ledger=ledgerCSV(next);const r=await f.request();
-        if (ok) { assert.equal(r.statusCode,200,name);assert.equal(f.db.inspections.length,2,name); }
-        else { assert.equal(r.statusCode,500,name);assert.match(r.body.error,/기존 측정 연결 변경/,name);assert.deepEqual(f.db.inspections,before,name); }
+        if (!hold) { assert.equal(r.statusCode,200,name);assert.equal(f.db.inspections.length,next.length,name); }
+        else { assert.equal(r.statusCode,500,name);assert.match(r.body.error,hold,name);assert.deepEqual(f.db.inspections,before,name); }
     }
 });
 
-test('예림 r4 사례: 누락 표시 뒤 이번 판에 돌아오는 측정도 연결 보호 대상(HOLD), 순번·도면만 바뀌면 통과',async()=>{
+test('예림 r4 사례(r5 기대): 누락 표시 뒤 돌아오는 측정이 붙은 줄의 정정은 전부 HOLD',async()=>{
     const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
     const row=(sup,ri,o,m,part='P')=>{const r=withRi(inbound(o,m,1,today),ri);r[3]=sup;r[0]=part;return r;};
     const A=row('A','RI-260714-1','1','MA'), B=row('B','RI-260714-2','2','MB'), C=row('C','RI-260714-3','3','MC');
-    for (const [name,next,ok] of [
-        ['품번 P→Q',[A,row('B','RI-260714-2','2','MB','Q'),C],false],
-        ['B·C RI 맞교환',[A,row('B','RI-260714-3','2','MB'),row('C','RI-260714-2','3','MC')],false],
-        ['동일 RI·품번 2건',[A,B,C,row('B','RI-260714-2','4','MD')],false],
-        ['순번·도면만 변경',[A,row('B','RI-260714-2','7','MZ'),C],true]]) {
+    for (const [name,next,hold] of [
+        ['품번 P→Q',[A,row('B','RI-260714-2','2','MB','Q'),C],LINKED],
+        ['B·C RI 맞교환',[A,row('B','RI-260714-3','2','MB'),row('C','RI-260714-2','3','MC')],LINKED],
+        ['동일 RI·품번 2건',[A,B,C,row('B','RI-260714-2','4','MD')],RELINK],
+        ['순번·도면만 변경',[A,row('B','RI-260714-2','7','MZ'),C],LINKED]]) {
         const f=concurrentSyncFixture({main:true,ledger:ledgerCSV([A,B,C])});
         f.state.extraMeas=['RI-260714-2,P,Synthetic,target,수치,10,1,-1,10'];
         assert.equal((await f.request()).statusCode,200,name);
@@ -603,7 +606,6 @@ test('예림 r4 사례: 누락 표시 뒤 이번 판에 돌아오는 측정도 �
         Object.assign(target,{missing_since:new Date(Date.now()-3600e3).toISOString(),missing_seen:1});   // 직전 판에 빠졌다가
         const before=structuredClone(f.db.inspections);
         f.state.ledger=ledgerCSV(next);const r=await f.request();                                          // 이번 판에 돌아온다
-        if (ok) { assert.equal(r.statusCode,200,name);assert.equal(target.missing_since,null,name); }
-        else { assert.equal(r.statusCode,500,name);assert.match(r.body.error,/기존 측정 연결 변경/,name);assert.deepEqual(f.db.inspections,before,name); }
+        assert.equal(r.statusCode,500,name);assert.match(r.body.error,hold,name);assert.deepEqual(f.db.inspections,before,name);
     }
 });
