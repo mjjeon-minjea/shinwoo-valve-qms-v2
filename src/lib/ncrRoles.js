@@ -65,7 +65,7 @@ export const roleOf = (user, settings) => {
         isQaHead: isQa && isDirector,
         isQaDeputy: isQa && canDeputize,
         isQaApprover: isQa && (isDirector || canDeputize),
-        isQaStaff: isQa && isEmployee,
+        isQaStaff: isQa && (isEmployee || isManager),   // 261216 품질보증부도 차석(작성·승인·대결) — 08-25 설계 「차석 = 실무 전부 + 대결」, 11-23 「전 부서 공통」에서 빠졌던 곳
         isTechStaff: isTech && (isEmployee || isManager),   // 261123 차석(작성·승인·대결) — 차석도 회신 작성
         isTechHead: isTech && isDirector,
         isTechDeputy: isTech && canDeputize,

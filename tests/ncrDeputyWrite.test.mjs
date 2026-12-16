@@ -63,3 +63,8 @@ test('기술 차석 2명 — 차석이 쓴 기술 회신은 다른 차석도 확
     const own = { status: '기술문의', flow_ver: 'v10.1', reviews: { 응용기술팀: { state: 'staffDone', staff_email: 'td@x', staff_role: 'manager' } } };
     assert.equal(myTurnV101(td2, own, on), false);
 });
+
+test('261216 품질 차석도 특채판단·종합검토·완료확인 차례 (08-25 설계 · 11-23 전 부서 공통)', () => {
+    const qd = { email: 'qd@x', company: '품질보증부', role: 'manager' };
+    for (const status of ['특채판단', '종합검토', '처리중']) assert.equal(myTurnV101(qd, { status, flow_ver: 'v10.1', reviews: {} }, on), true);
+});

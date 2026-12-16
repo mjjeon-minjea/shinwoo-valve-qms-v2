@@ -426,7 +426,14 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     const qaGate = () => {
         if (ro.isQaHead) return { ok: true, deputy: false };
         if (!settings) return { ok: false, msg: '결재 설정을 불러오는 중입니다 — 잠시 후 다시 시도해 주십시오.' };
-        if (ro.isQaDeputy) return { ok: true, deputy: true };
+        if (ro.isQaDeputy) {
+            /* 261216 본인이 상신한 단계는 차석이 대결하지 못한다(11-23 회신 규칙과 같음) — 상신 = 지금 상태로 올린 마지막 이력 행.
+               shortcut: 이력에 이메일이 없어 이름+부서로 대조한다 — 동명이인이 생기면 이력에 actor_email을 남겨 그걸로 바꾼다. */
+            const last = history?.[history.length - 1];
+            if (!last) return { ok: false, msg: '처리 이력을 불러오는 중입니다 — 잠시 후 다시 시도해 주십시오.' };
+            if (last.actor_name === user?.name && last.actor_company === user?.company) return { ok: false, msg: '본인이 상신한 건은 차석 대결로 결재할 수 없습니다 — 품질부서장이 결재합니다.' };
+            return { ok: true, deputy: true };
+        }
         return { ok: false, msg: '품질 결재 권한이 없습니다 — 이 시스템은 차석 대결을 허용하지 않도록 설정돼 있습니다.' };
     };
     const dTag = (deputy) => (deputy ? ' (차석 대결)' : '');
