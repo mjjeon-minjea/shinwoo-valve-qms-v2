@@ -125,7 +125,7 @@ const A1Summary = ({ tv, S, B, MPPM, P, Cc, basis, group }) => {
             <KpiTile delay={0.25} label="합격률" value={S.passRate} unit="%" dec={2} tone={C.ok}
                 spark={B.map((x) => x.passCount)} sparkKeys={keys} sparkUnit="건" sparkGroup={group} sparkColor={C.ok2}
                 delta={<DeltaChip cur={Cc.passCount} prev={P.passCount} goodDown={false} label={basis.label} />}
-                footnote={`합격 ${fmt(S.passCount)}건 / ${fmt(S.count)}건`} />
+                footnote={`합격 ${fmt(S.passCount)}건 / ${fmt(S.count)}건${S.pendingCount ? ` · 판정 보류 ${fmt(S.pendingCount)}건` : ''}`} />
         </div>
     );
 };

@@ -25,7 +25,7 @@
                    작은 %는 소수점 뒤에서 판이 갈려 눈으로 못 읽는다. 그래서 화면은
                    불량률이 나오는 자리마다 **% 와 PPM 을 함께** 적는다(fmtRate()).
      검사율      = 검사 수량 / 입고 수량 × 100      (%)  ← 이건 그대로다. 얼마나 봤나.
-     합격률      = (입고 건수 − 부적합 건수) / 입고 건수 × 100  (%)  ★ 이쪽은 '건수' 기준
+     합격률      = (입고 건수 − 부적합 건수 − 판정 보류) / 입고 건수 × 100  (%)  ★ 이쪽은 '건수' 기준
      검사 건수   = inspectionReportNo 가 있고 '-'/'없음' 이 아닌 행 수 (성적서 발급 기준)
 
    분모가 0이면 비율은 null 이다. 0 으로 적으면 "불량 없음"으로 잘못 읽힌다.
@@ -97,20 +97,21 @@ export function filterByPeriod(rows, key, today) {
 /* ── 합계 ─────────────────────────────────────────────────────────────────── */
 /**
  * @returns {{count:number,inQty:number,inspQty:number,ngCount:number,ngQty:number,
- *            reportCount:number,passCount:number,defectRate:number|null,passRate:number|null}}
+ *            reportCount:number,pendingCount:number,passCount:number,defectRate:number|null,passRate:number|null}}
  */
 export function summarize(rows) {
-    const s = { count: 0, inQty: 0, inspQty: 0, ngCount: 0, ngQty: 0, reportCount: 0 };
+    const s = { count: 0, inQty: 0, inspQty: 0, ngCount: 0, ngQty: 0, reportCount: 0, pendingCount: 0 };
     for (const r of rows || []) {
         s.count += 1;
         s.inQty += n0(r.totalQuantity);
         s.inspQty += n0(r.inspectionQuantity);
         s.ngQty += n0(r.defectQuantity);
         if (r.result === '불합격') s.ngCount += 1;
+        if (r.result === '판정 보류') s.pendingCount += 1;
         const no = r.inspectionReportNo;
         if (no && no !== '-' && no !== '없음') s.reportCount += 1;
     }
-    s.passCount = s.count - s.ngCount;
+    s.passCount = s.count - s.ngCount - s.pendingCount;
     s.defectRate = pct(s.ngQty, s.inQty);       // 부적합 수량 ÷ 입고 수량 (r3)
     s.ppm = ppm(s.ngQty, s.inQty);              // 같은 분자·분모의 PPM (r8)
     s.passRate = pct(s.passCount, s.count);     // 건수 기준
@@ -663,17 +664,18 @@ export function bucketBy(rows, group) {
         const d = ymd(r && r.date);
         if (!d) continue;
         const k = d.slice(0, cut);
-        if (!m.has(k)) m.set(k, { key: k, count: 0, inQty: 0, inspQty: 0, ngCount: 0, ngQty: 0 });
+        if (!m.has(k)) m.set(k, { key: k, count: 0, inQty: 0, inspQty: 0, ngCount: 0, ngQty: 0, pendingCount: 0 });
         const o = m.get(k);
         o.count += 1;
         o.inQty += n0(r.totalQuantity);
         o.inspQty += n0(r.inspectionQuantity);
         o.ngQty += n0(r.defectQuantity);
         if (r.result === '불합격') o.ngCount += 1;
+        if (r.result === '판정 보류') o.pendingCount += 1;
     }
     const out = Array.from(m.values()).sort((a, b) => (a.key < b.key ? -1 : 1));
     out.forEach((o) => {
-        o.passCount = o.count - o.ngCount;
+        o.passCount = o.count - o.ngCount - o.pendingCount;
         o.defectRate = pct(o.ngQty, o.inQty);
         o.ppm = ppm(o.ngQty, o.inQty);
     });
@@ -1175,7 +1177,7 @@ export function recentRows(rows, n) {
                 itemName: String(r.itemName || '').trim() || '—',
                 inQty: n0(r.totalQuantity),
                 inspQty: n0(r.inspectionQuantity),
-                ngQty: n0(r.defectQuantity),
+                ngQty: r.result === '판정 보류' ? null : n0(r.defectQuantity),
                 result: String(r.result || '').trim() || '—',
                 reportNo: (raw === '' || raw === '-' || raw === '없음') ? '없음' : raw,
             };

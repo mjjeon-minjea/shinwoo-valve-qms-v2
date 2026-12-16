@@ -26,8 +26,8 @@
      3) x1..x5 중 null·빈칸·비수치는 **빼고** 담는다. 0 으로 바꾸지 않는다(0 은 실측값이다).
         남은 xs 가 비면 그 행은 버린다.
      4) usl = T + max(tol_upper, tol_lower),  lsl = T + min(tol_upper, tol_lower)
-     5) vendor 는 inspections 대장에서 inspectionReportNo → supplier 로 찾는다.
-        대장에 없으면 '(대장미연결)', 대장엔 있는데 업체명이 비었으면 '(미상)'.
+     5) RI + 품번으로 대장 한 행만 찾을 때 그 업체를 쓴다.
+        미기재·없음·여러 행이면 '(대장미연결)', 연결된 행의 업체명이 비었으면 '(미상)'.
 
    행 순서: source_row 오름차순. api.fetch 는 id 내림차순으로 받아오므로 반드시 되돌려야
    원본(엑셀) 순서가 되고, 같은 RI 안의 로트 순서가 P2 대조표와 어긋나지 않는다.
@@ -126,16 +126,18 @@ function num(v) {
     return Number.isFinite(f) ? f : null;
 }
 
-/** inspections 대장 → { 성적서번호: 업체명 } */
-export function vendorMap(inspections) {
-    const m = new Map();
-    for (const r of inspections || []) {
-        const no = r && r.inspectionReportNo;
-        if (!no || no === '-') continue;
-        const sup = String(r.supplier || '').trim();
-        m.set(String(no), sup || '(미상)');
+/** 원본을 변경하지 않고 RI와 품번이 한 입고행을 가리킬 때만 연결한다. */
+export function measurementLedgerLookup(inspections) {
+    const key = (ri, part) => {
+        const pair = [String(ri ?? '').trim(), String(part ?? '').trim()];
+        return pair.some(v => !v || v === '-' || v === '없음') ? null : JSON.stringify(pair);
+    };
+    const unique = new Map();
+    for (const row of inspections || []) {
+        const id = key(row?.inspectionReportNo, row?.item_code);
+        if (id) unique.set(id, unique.has(id) ? null : row);
     }
-    return m;
+    return measurement => unique.get(key(measurement.ri_no, measurement.part_no)) ?? null;
 }
 
 /**
@@ -143,7 +145,7 @@ export function vendorMap(inspections) {
  * @returns {{rows: Array, stat: {read:number, used:number, dropKind:number, dropSpec:number, dropX:number, unlinked:number}}}
  */
 export function buildRows(measurements, inspections) {
-    const vmap = vendorMap(inspections);
+    const lookup = measurementLedgerLookup(inspections);
     const stat = { read: 0, used: 0, dropKind: 0, dropSpec: 0, dropX: 0, dropMissing: 0, unlinked: 0 };
     /* (r3) '지금'을 여기서 읽던 줄을 없앴다 — 제외 판정이 시각 계산을 하지 않고
        missing_confirmed_at 이 **있는지만** 보므로 더 이상 필요 없다. */
@@ -171,8 +173,9 @@ export function buildRows(measurements, inspections) {
         if (xs.length === 0) { stat.dropX++; continue; }
 
         const ri = String(r.ri_no || '');
-        let vendor = vmap.get(ri);
-        if (vendor === undefined) { vendor = '(대장미연결)'; stat.unlinked++; }  // 규칙 5
+        const receipt = lookup(r);
+        const vendor = receipt ? (String(receipt.supplier || '').trim() || '(미상)') : '(대장미연결)';
+        if (!receipt) stat.unlinked++;
 
         rows.push({
             ri,
@@ -188,6 +191,7 @@ export function buildRows(measurements, inspections) {
             lsl: T + Math.min(tu, tl),
             xs,
             vendor,
+            linkedDate: receipt ? ymd(receipt.date) : '',
             judg: r.judgment,
         });
         stat.used++;
@@ -288,6 +292,7 @@ export function partGrades(rows) {
    대장에는 검사일이 있다. 그러니 **RI → 검사일**로 이어 붙이면 측정값 한 줄 한 줄에
    날짜가 생기고, 기간 필터를 그대로 걸 수 있다.
 
+     현재 측정행: 한 입고가 확정되면 그 날짜, 미연결이면 날짜 없음. 아래는 linkedDate 없는 구형 행에만 적용.
      1순위 : 대장에서 찾은 검사일           (RI-260901-21 → 대장의 date)
      2순위 : RI 번호에 박힌 날짜            (RI-**260901**-21 → 2026-09-01)
              — 대장에 그 성적서가 없을 때만 쓴다. RI 번호 규칙은 spcCore.riDate 와 같다.
@@ -322,6 +327,8 @@ export function reportDateMap(inspections) {
 
 /** 측정값 rows 한 줄의 날짜 (대장 우선 · RI 번호 차선). 없으면 '' */
 export function rowDate(row, dmap) {
+    // 미연결 행에 RI의 숫자나 다른 품번의 입고일을 대신 붙이지 않는다.
+    if (row && 'linkedDate' in row) return row.linkedDate;
     const ri = String((row && row.ri) || '');
     const got = dmap ? dmap.get(ri) : undefined;
     return got || riYmd(ri);
@@ -371,7 +378,7 @@ export function gradeCounts(list) {
 }
 
 export default {
-    loadInboundSpc, clearInboundSpcCache, buildRows, vendorMap, gradeOf, colorOf,
+    loadInboundSpc, clearInboundSpcCache, buildRows, measurementLedgerLookup, gradeOf, colorOf,
     partGrades, gradeCounts, GRADE_COLOR, GRADE_ORDER, GRADE_BOUND, PPK_DOMAIN,
     riYmd, reportDateMap, rowDate, rowsInRange,
 };

@@ -157,7 +157,7 @@ const TickRow = ({ r, bad }) => (
     <div className="ib-tkrow">
         <span className="d tabular-nums">{r.date.slice(5)}</span>
         <span className="s" title={`${r.supplier} · ${r.itemName}`}>{r.supplier} · {r.itemName}</span>
-        <span className="r" style={{ color: bad ? 'var(--ib-bad)' : 'var(--ib-ok)' }}>{r.result}</span>
+        <span className="r" style={{ color: r.result === '판정 보류' ? 'var(--ib-warn)' : bad ? 'var(--ib-bad)' : 'var(--ib-ok)' }}>{r.result}</span>
     </div>
 );
 
