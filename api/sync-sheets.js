@@ -226,25 +226,47 @@ export function buildLedgerRecord(row, index, categories = {}) {
     receiptOrder: row.receiptOrder, drawingMark: row.drawingMark };
 }
 
+// 검사원이 입력 직후 고친 최근 줄(입고일·RI 날짜가 KST 오늘 ±7일, 10행 이하)만 HOLD 없이 교체한다.
+const RECENT_EDIT_DAYS = 7, RECENT_EDIT_MAX = 10;
+const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+// 달력에 있는 YYYY-MM-DD 만 참(Date.parse 는 2/31 을 3/3 으로 보정하므로 왕복 비교).
+const isIsoDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+const isRecentDate = (date, today) => isIsoDate(date) && Math.abs(Date.parse(today) - Date.parse(date)) <= RECENT_EDIT_DAYS * 864e5;
+
+// src/lib/inboundSpc.js measurementLedgerLookup 과 같은 규칙(화면 연결 규칙). 서버는 그 파일을 import 못 한다
+// (확장자 없는 import · 브라우저 supabase 의존). 규칙이 바뀌면 둘 다 고친다 — 시험이 둘의 결과를 대조한다.
+function ledgerLookup(inspections) {
+  const key = (ri, part) => {
+    const pair = [String(ri ?? '').trim(), String(part ?? '').trim()];
+    return pair.some(v => !v || v === '-' || v === '없음') ? null : JSON.stringify(pair);
+  };
+  const unique = new Map();
+  for (const row of inspections || []) {
+    const id = key(row?.inspectionReportNo, row?.item_code);
+    if (id) unique.set(id, unique.has(id) ? null : row);
+  }
+  return measurement => unique.get(key(measurement.ri_no, measurement.part_no)) ?? null;
+}
+
 export function splitLedgerRows(rows, main = false) {
-  const ready = [], pending = [];
+  const ready = [], pending = [], undated = [];
   rows.forEach((row, index) => {
     const date = (row['입고일'] || '').trim();
     const source_row = row.__source_row ?? index + 2;
     if (main && !date) {
       pending.push({source_row, reason:'입고일 공란'});
+      undated.push({row, index});
       return;
     }
-    if (main && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
-        new Date(date).toISOString().slice(0, 10) !== date || !row['업체명']?.trim() || !row['제품명']?.trim())) {
+    if (main && (!isIsoDate(date) || !row['업체명']?.trim() || !row['제품명']?.trim())) {
       throw new Error(`대장 ${source_row}행 입고일·업체·품명 형식 오류: HOLD`);
     }
     ready.push({row, index});
   });
-  return {ready, pending};
+  return {ready, pending, undated};
 }
 
-export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', cachedMap = {}) {
+export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', cachedMap = {}, undated = [], today = kstToday()) {
   if (!['legacy','source'].includes(mode)) throw new Error('explicit ledger identity mode required');
   const url = new URL(sourceUrl);
   const source = `${url.origin}${url.pathname}?gid=${url.searchParams.get('gid') || ''}`;
@@ -264,6 +286,7 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
   }
   for (const row of existing) { const key=body(row); matches.set(key,[...(matches.get(key)||[]),row.id]); }
   const seen = new Map(), used = new Set();
+  let partFixes = 0;
   const planned = records.map(({receiptOrder = '', drawingMark = '', ...row}) => {
     // M/O는 식별 전용이다. 입고수량·시트 행번호는 키에 넣지 않고, DB에 별도 열을 쓰지 않는다.
     const fields = [row.date, row.supplier, row.itemName, row.inspectionReportNo];
@@ -277,7 +300,8 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
       if (before.has(row.id)) { if (body(before.get(row.id))!==body(row)) fail(); id=row.id; }
       else if (matches.has(body(row))) { const candidates=matches.get(body(row)).filter(x=>!used.has(x)); if(candidates.length!==1) fail(); id=candidates[0]; }
     }
-    if (before.has(id) && (mode === 'legacy' ? body(before.get(id))!==body(row) : before.get(id).item_code !== row.item_code)) fail();
+    if (before.has(id) && (mode === 'legacy' ? body(before.get(id))!==body(row)
+      : before.get(id).item_code !== row.item_code && (!isRecentDate(row.date, today) || ++partFixes > RECENT_EDIT_MAX))) fail();
     if (used.has(id)) fail(); used.add(id);
     if (row.result === '판정 보류') return {...row,id};
     if (mode === 'source') {
@@ -291,11 +315,17 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
     }
     return {...row,id};
   });
-  // ponytail: one approved source, no immutable row ID; missing keys HOLD, never guess a replacement.
-  if (mode === 'source' && existing.some(row => row.id.startsWith('sheet_') && !used.has(row.id))) {
-    const e = new Error('source identity change/deletion: HOLD'); e.code = 'LEDGER_SOURCE_HOLD'; throw e;
+  // shortcut: no immutable sheet row ID — only recent sheet_ rows (≤10) may vanish and be deleted; older/larger loss HOLDs, history_ never.
+  const gone = mode === 'source' ? existing.filter(row => row.id.startsWith('sheet_') && !used.has(row.id)) : [];
+  // 입고일 공란(입력 중) 줄과 업체·품명·RI 가 같은 옛 행이 사라졌으면 판 전체 HOLD — 날짜를 다시 채우면 원래 id 로 맞아 풀린다.
+  const undatedKey = r => JSON.stringify([r.supplier, r.itemName, r.inspectionReportNo]);
+  const undatedKeys = new Set(undated.map(undatedKey));
+  const overlap = gone.some(row => undatedKeys.has(undatedKey(row)));
+  if (overlap || gone.length > RECENT_EDIT_MAX || gone.some(row => !isRecentDate(row.date, today))) {
+    const e = new Error(`source identity change/deletion${overlap ? ' (입고일 공란 줄과 겹침)' : ''}: HOLD`); e.code = 'LEDGER_SOURCE_HOLD'; throw e;
   }
-  return planned;
+  // upsert 본문(JSON)에는 배열 원소만 실린다. removed = upsert 뒤 지울 옛 sheet_ id.
+  return Object.assign(planned, {removed: gone.map(row => row.id)});
 }
 
 async function loadLedgerSnapshot() {
@@ -412,7 +442,7 @@ export default async function handler(req, res) {
         error_message:message, upsert_count:0}, log);
       return res.status(200).json({success:false, skipped:true, reason:'EMPTY_SOURCE', message, logs});
     }
-    const {ready, pending} = splitLedgerRows(rows, main);
+    const {ready, pending, undated} = splitLedgerRows(rows, main);
     if (!ready.length) throw new Error(`유효 대장 0행: HOLD ${JSON.stringify({pending})}`);
     rows = ready.map(({row})=>row);
     log(`Original ledger ready=${ready.length}, pending=${pending.length}; ${JSON.stringify(pending)}`);
@@ -441,13 +471,20 @@ export default async function handler(req, res) {
     const ruleResult = classifyMissingTermsByRule([...missingTerms], termMap, log);
     const categories = expandToOriginalMap(termMap, cachedMap, {...ruleResult.categories, ...historical});
     const ledgerPlan = planLedgerSync(ready.map(({row,index}) => buildLedgerRecord(row,index,categories)),
-      existing, sheetUrl, main ? 'source' : 'legacy', cachedMap);
+      existing, sheetUrl, main ? 'source' : 'legacy', cachedMap, undated.map(({row,index}) => buildLedgerRecord(row,index)));
     if (main) {
       const snapshot = await loadMeasurementSnapshot(log);
       const existingKeys = new Set(snapshot.rows.map(r=>`${r.ri_no} ${r.seq}`));
       const preview = buildMeasurementRecords(parseMeasurementCSV(measurementCsv),measLogId,snapshot,true);
       if (preview.records.some(r=>!existingKeys.has(`${r.ri_no} ${r.seq}`) && ledgerPlan.filter(l=>l.inspectionReportNo===r.ri_no && l.item_code===r.part_no).length!==1)) {
         throw new Error('new measurement RI/part target absent/ambiguous: HOLD');
+      }
+      // 이번 판에도 남는 활성 측정이 반영 전 대장 한 행에 연결됐으면, 반영 뒤에도 같은 업체 한 행이어야 한다.
+      const kept = new Set([...preview.records, ...preview.specReview.map(v => ({ri_no: v.ri, seq: v.seq}))].map(r=>`${r.ri_no} ${r.seq}`));
+      const was = ledgerLookup(existing);
+      const will = ledgerLookup([...new Map([...existing, ...ledgerPlan].map(r => [r.id, r])).values()].filter(r => !ledgerPlan.removed.includes(r.id)));
+      if (snapshot.rows.some(r => { const b = !r.missing_since && !r.missing_confirmed_at && kept.has(`${r.ri_no} ${r.seq}`) && was(r); return b && will(r)?.supplier !== b.supplier; })) {
+        throw new Error('기존 측정 연결 변경(대장 정정으로 미연결·복수 후보·업체 변경): HOLD');
       }
     }
     const rawTerms = [...new Set(rows.map(r => (r['부적합 유형'] || '').trim()).filter(Boolean))];
@@ -495,6 +532,12 @@ export default async function handler(req, res) {
     } else {
       log('Supabase batch Upsert successfully completed.');
     }
+    // 최근 정정으로 바뀐 옛 sheet_ id만 지운다(planLedgerSync 가 10행·7일 이내만 통과시킨다). 다음 판에 다시 계산되므로 멱등.
+    if (ledgerPlan.removed.length) {
+      const { error: removeError } = await writeWhileLocked(supabase.from('inspections').delete().in('id', ledgerPlan.removed));
+      if (removeError) throwWriteFailure(removeError, `대장 최근 정정 옛 id 삭제(${ledgerPlan.removed.length}행)`, 'inspections · id in removed');
+      log(`Recent ledger edits: deleted old ids ${JSON.stringify(ledgerPlan.removed)}`);
+    }
 
     // 대장 저장과 측정 저장은 별개다. 측정 결과가 결정될 때까지 대장 잠금을 유지한다.
     try {
@@ -504,12 +547,14 @@ export default async function handler(req, res) {
       measResult = { status: 'failed', error: measFatal.message };
     }
     const measured = measResult?.status === 'success';
+    const recent = {...(ledgerPlan.removed.length && {removed: ledgerPlan.removed.length}),
+      ...(measured && measResult.recentMissing && {recentMissing: measResult.recentMissing})};
     const logged = await finalizeSyncLog(syncLogId, {
       status: measured ? 'success' : 'failed',
       finished_at: new Date().toISOString(),
       processed_rows: rows.length,
-      error_message: measured && !pending.length ? null : JSON.stringify({
-        pending, ...(!measured && { failure: '대장 저장 후 측정 실패 또는 미확인', measurement: measLogId })
+      error_message: measured && !pending.length && !Object.keys(recent).length ? null : JSON.stringify({
+        pending, ...recent, ...(!measured && { failure: '대장 저장 후 측정 실패 또는 미확인', measurement: measLogId })
       }),
       nonempty_defect_rows: nonemptyDefectRows,
       unique_raw_terms: rawTerms.length,
@@ -1150,7 +1195,7 @@ function measReviewText(v) {
    시트 순서대로 1,2,3… 이 되어 예전과 같다.
    content_hash 는 기존 986행과 **같은 계산식**을 쓴다
    (base64(`RI|품번|검사포인트`) 앞 24자 + '_' + 시트행번호 — 986행 전부 재현 확인). */
-function buildMeasurementRecords(rows, batchId, existing, preserveActive = false) {
+function buildMeasurementRecords(rows, batchId, existing, preserveActive = false, today = kstToday()) {
   const byKey = new Map();
   const priorByKey = new Map((existing?.rows || []).map(r => [`${r.ri_no} ${r.seq}`,r]));
   let duplicateKeys = 0;
@@ -1387,12 +1432,16 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
     byKey.set(key, record);
   }
 
+  let recentMissing = 0;
   if (preserveActive) {
     const retained = new Set([...byKey.keys(), ...specReview.map(r => `${r.ri} ${r.seq}`)]);
-    // ponytail: no upstream immutable ID; review is not replacement authority, unexplained non-missing loss HOLDs.
-    if (existing.rows.some(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`))) {
+    const gone = existing.rows.filter(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`));
+    // shortcut: no upstream immutable ID — recent RI (RI-YYMMDD, ≤10 rows) goes to the existing missing marker (never deleted); otherwise HOLD.
+    const riDate = ri => { const m = /^RI-(\d{2})(\d{2})(\d{2})-\d+$/.exec(String(ri ?? '')); return m ? `20${m[1]}-${m[2]}-${m[3]}` : ''; };
+    if (gone.length > RECENT_EDIT_MAX || gone.some(r => !isRecentDate(riDate(r.ri_no), today))) {
       throw new Error('active measurement identity change/deletion: HOLD');
     }
+    recentMissing = gone.length;
   }
 
   return {
@@ -1402,7 +1451,8 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
     seqFilledPlaceholder,  // 그중 「기준·공차가 비어 있던 미완성 자리」를 채운 줄 수
     seqNew,            // 새로 seq 를 받은 줄 수
     ambiguousRows,     // 같은 RI 안에 내용이 똑같은 줄이 여럿이라 선착순으로 가른 줄 수
-    specReview         // (r3 ③) 기준치수·공차만 달라져 「정정 확인 대상」으로 뺀 건
+    specReview,        // (r3 ③) 기준치수·공차만 달라져 「정정 확인 대상」으로 뺀 건
+    recentMissing      // 최근 RI 라 HOLD 대신 누락 표시 경로로 넘긴 활성 줄 수
   };
 }
 
@@ -1904,6 +1954,7 @@ async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, mai
     result.seqNew = built.seqNew;
     result.seqAmbiguous = built.ambiguousRows;
     result.seqFilledPlaceholder = built.seqFilledPlaceholder;
+    result.recentMissing = built.recentMissing;
 
     /* ── (r3 ③) 「정정 확인 대상」 — 새 행을 만들지 않았고 옛 행도 안 건드렸다 ── */
     result.specReview = built.specReview.length;
