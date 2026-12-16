@@ -58,10 +58,11 @@ test('manual sync unit path: explicit token POST, confirmed failure propagates (
     let calls=0;const s=stats({},async(url,opts)=>{calls++;assert.equal(url,'/api/sync-sheets');assert.equal(opts.method,'POST');assert.equal(opts.headers.Authorization,'Bearer offline-fixture');return {ok:false,status:401};});
     await assert.rejects(s.runSheetSync({timeoutMs:1000}));assert.equal(calls,1);
 });
-test('selected routes only and sync mock fallback absent; cron disabled',()=>{
+test('selected routes only and sync mock fallback absent; only ten-minute inbound cron',()=>{
     const d=source('src/components/Dashboard.jsx');for(const name of ['inbound_overview','inbound_suppliers','inbound_items','inbound_records'])assert.match(d,new RegExp(`case '${name}'`));
     assert.match(d,/case 'inbound_status': return <InboundItems initialTab="ncr"/);assert.doesNotMatch(d,/NcrInbox|NcrRecords|NcrDetail|qms_test_account/);
-    assert.doesNotMatch(source('api/sync-sheets.js'),/MOCK_CSV|가상 Mock/);assert.equal(JSON.parse(source('vercel.json')).crons,undefined);
+    assert.doesNotMatch(source('api/sync-sheets.js'),/MOCK_CSV|가상 Mock/);
+    assert.deepEqual(JSON.parse(source('vercel.json')).crons,[{path:'/api/sync-sheets',schedule:'*/10 * * * *'}]);
 });
 const ledgerUrl='https://docs.google.com/spreadsheets/d/offline-old/export?gid=0&format=csv';
 const rawRow=(date='2026-07-13')=>({'업체명':'동일업체접두길게-가상','제품명':'Synthetic','입고일':date,'입고':'100','검사(함수)':'5','부적합':'0','인수검사 보고서 번호':`RI-${date.replaceAll('-','').slice(2)}-1`});
