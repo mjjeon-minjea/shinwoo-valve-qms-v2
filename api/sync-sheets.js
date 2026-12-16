@@ -479,11 +479,13 @@ export default async function handler(req, res) {
       if (preview.records.some(r=>!existingKeys.has(`${r.ri_no} ${r.seq}`) && ledgerPlan.filter(l=>l.inspectionReportNo===r.ri_no && l.item_code===r.part_no).length!==1)) {
         throw new Error('new measurement RI/part target absent/ambiguous: HOLD');
       }
-      // 이번 판에도 남는 활성 측정이 반영 전 대장 한 행에 연결됐으면, 반영 뒤에도 같은 업체 한 행이어야 한다.
-      const kept = new Set([...preview.records, ...preview.specReview.map(v => ({ri_no: v.ri, seq: v.seq}))].map(r=>`${r.ri_no} ${r.seq}`));
+      // 이번 판 뒤 활성일 기존 측정이 반영 전 대장 한 행에 연결됐으면, 반영 뒤에도 같은 업체 한 행이어야 한다.
+      // 대상 = reconcileMeasurementMissing 이 활성으로 두는 집합: 이번 시트 줄 전부(누락 표시 해제) + 확정 안 된 정정 확인 대상(부재 시계 초기화).
+      const back = new Set(preview.records.map(r=>`${r.ri_no} ${r.seq}`)), held = new Set(preview.specReview.map(v=>`${v.ri} ${v.seq}`));
       const was = ledgerLookup(existing);
       const will = ledgerLookup([...new Map([...existing, ...ledgerPlan].map(r => [r.id, r])).values()].filter(r => !ledgerPlan.removed.includes(r.id)));
-      if (snapshot.rows.some(r => { const b = !r.missing_since && !r.missing_confirmed_at && kept.has(`${r.ri_no} ${r.seq}`) && was(r); return b && will(r)?.supplier !== b.supplier; })) {
+      if (snapshot.rows.some(r => { const k = `${r.ri_no} ${r.seq}`;
+        const b = (back.has(k) || (held.has(k) && !r.missing_confirmed_at)) && was(r); return b && will(r)?.supplier !== b.supplier; })) {
         throw new Error('기존 측정 연결 변경(대장 정정으로 미연결·복수 후보·업체 변경): HOLD');
       }
     }

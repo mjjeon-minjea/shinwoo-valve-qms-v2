@@ -243,7 +243,7 @@ function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,
         state.measurementReads++;if(db.sync_logs.some(r=>r.sheet_gid==='40080222'&&r.status==='running'))state.lockedReads++;
         return {ok:!measurementMissing,status:measurementMissing?400:200,text:async()=>{
             if(emptyMeasurements)return '';
-            const records=Array.from({length:800},(_,i)=>`RI-260714-1,P,Synthetic,point${i},수치,10,1,-1,${state.value}`);
+            const records=Array.from({length:800},(_,i)=>`RI-260714-1,P,Synthetic,point${i},수치,10,1,-1,${state.value}`).concat(state.extraMeas||[]);
             return ',품번,제품명,검사포인트,측정유형,기준치수,공차상,공차하,X1\n'+(state.reverse?records.reverse():records).join('\n');
         }};
     };
@@ -583,6 +583,27 @@ test('예림 r3 사례: 대장 정정이 기존 측정 연결을 끊거나 업�
         const before=structuredClone(f.db.inspections);
         f.state.ledger=ledgerCSV(next);const r=await f.request();
         if (ok) { assert.equal(r.statusCode,200,name);assert.equal(f.db.inspections.length,2,name); }
+        else { assert.equal(r.statusCode,500,name);assert.match(r.body.error,/기존 측정 연결 변경/,name);assert.deepEqual(f.db.inspections,before,name); }
+    }
+});
+
+test('예림 r4 사례: 누락 표시 뒤 이번 판에 돌아오는 측정도 연결 보호 대상(HOLD), 순번·도면만 바뀌면 통과',async()=>{
+    const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+    const row=(sup,ri,o,m,part='P')=>{const r=withRi(inbound(o,m,1,today),ri);r[3]=sup;r[0]=part;return r;};
+    const A=row('A','RI-260714-1','1','MA'), B=row('B','RI-260714-2','2','MB'), C=row('C','RI-260714-3','3','MC');
+    for (const [name,next,ok] of [
+        ['품번 P→Q',[A,row('B','RI-260714-2','2','MB','Q'),C],false],
+        ['B·C RI 맞교환',[A,row('B','RI-260714-3','2','MB'),row('C','RI-260714-2','3','MC')],false],
+        ['동일 RI·품번 2건',[A,B,C,row('B','RI-260714-2','4','MD')],false],
+        ['순번·도면만 변경',[A,row('B','RI-260714-2','7','MZ'),C],true]]) {
+        const f=concurrentSyncFixture({main:true,ledger:ledgerCSV([A,B,C])});
+        f.state.extraMeas=['RI-260714-2,P,Synthetic,target,수치,10,1,-1,10'];
+        assert.equal((await f.request()).statusCode,200,name);
+        const target=f.db.inspection_measurements.find(m=>m.inspect_point==='target');
+        Object.assign(target,{missing_since:new Date(Date.now()-3600e3).toISOString(),missing_seen:1});   // 직전 판에 빠졌다가
+        const before=structuredClone(f.db.inspections);
+        f.state.ledger=ledgerCSV(next);const r=await f.request();                                          // 이번 판에 돌아온다
+        if (ok) { assert.equal(r.statusCode,200,name);assert.equal(target.missing_since,null,name); }
         else { assert.equal(r.statusCode,500,name);assert.match(r.body.error,/기존 측정 연결 변경/,name);assert.deepEqual(f.db.inspections,before,name); }
     }
 });
