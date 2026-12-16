@@ -1184,7 +1184,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                 <div key={dept} className="rounded-[6px] border border-[#fde68a] bg-[#fffbeb] p-3 space-y-1.5">
                     <div className="text-sm font-semibold text-[#92400e]">⚠ 처분방안 변경 요청 — {dept} {req.by}</div>
                     <div className="text-sm font-semibold text-[#0a0a0a]">{dispositionLabel(report.disposition) || '—'}&nbsp; → &nbsp;{dispositionLabel(req.to)}</div>
-                    <div className="text-sm text-[#3d3d3d]">&ldquo;{req.note}&rdquo;</div>
+                    <div className="text-sm text-[#3d3d3d] whitespace-pre-wrap">&ldquo;{req.note}&rdquo;</div>
                     <div className="flex gap-5 text-sm pt-0.5">
                         {['수락', '거절', '반송'].map(v => (
                             <label key={v} className="flex items-center gap-1.5">
@@ -1327,7 +1327,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <div className="text-sm px-4 py-3 rounded-[8px] bg-white border border-[#e6e6e6]">
                             <div className="text-xs font-semibold text-[#0a0a0a] mb-1">특채 판단 상신 내용</div>
                             <div className="text-[#0a0a0a]">{report.judge_plan.kind === 'special' ? `특채(Concession)로 진행${report.judge_plan.conc ? ` — ${report.judge_plan.conc}` : ''}` : `일반 처리로 전환 — ${dispositionLabel(report.judge_plan.disp)}`} · 본회람: {(report.judge_plan.depts || []).join('·')}</div>
-                            <div className="text-[#3d3d3d] mt-1">&ldquo;{report.judge_plan.note}&rdquo;</div>
+                            <div className="text-[#3d3d3d] mt-1 whitespace-pre-wrap">&ldquo;{report.judge_plan.note}&rdquo;</div>
                         </div>
                     )}
 
@@ -1373,14 +1373,14 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                                     <span className="w-20 shrink-0 font-semibold text-[#636363] whitespace-nowrap">{rv.staff_name || '담당'}</span>
                                                     <div className="flex-1 min-w-0 text-[#0a0a0a] leading-relaxed">
                                                         {rv.staff_at ? (<>
-                                                            {techSummary && rv.staff_cmt === techSummary ? <span className="text-[#3d3d3d]">{TECH_REF}</span> : rv.staff_cmt}
+                                                            {techSummary && rv.staff_cmt === techSummary ? <span className="text-[#3d3d3d]">{TECH_REF}</span> : <span className="whitespace-pre-wrap">{rv.staff_cmt}</span>}
                                                             {/* 11-17 ⑤ 「특채 요청서 첨부」 글에 실제 첨부 링크 — 올린 담당이 맞는 것 우선, 없으면 전부 */}
                                                             {rv.disp_req?.to === CONCESSION && reqDocs.length > 0 && (
                                                                 <span className="block mt-1">{(reqDocs.some(a => a.by === rv.staff_name) ? reqDocs.filter(a => a.by === rv.staff_name) : reqDocs).map((a, i) => (
                                                                     <a key={a.id ?? i} href={attUrl(a)} target="_blank" rel="noreferrer" onClick={viewClick(a, reqDocs)} className="inline-flex items-center mr-2 text-xs text-[#1d5fbf] hover:underline tabular-nums"><FileIcon className="w-3 h-3 mr-0.5" />{a.name}</a>
                                                                 ))}</span>
                                                             )}
-                                                            {rv.remand_note ? <span className="text-[#92400e] ml-1">({remandLabel(rv.remand_note)}: {remandBody(rv.remand_note)})</span> : null}
+                                                            {rv.remand_note ? <span className="text-[#92400e] ml-1 whitespace-pre-wrap">({remandLabel(rv.remand_note)}: {remandBody(rv.remand_note)})</span> : null}
                                                             {/* 09-04 059 B-12 — 이전 처분방안 변경 요청(disp_req_prev)도 보이게 한다. 08-22부터 데이터는 보존돼 있었고 표시만 없었다(057 B-12) */}
                                                             {Array.isArray(rv.disp_req_prev) && rv.disp_req_prev.length > 0 && (
                                                                 <span className="block mt-1 text-xs text-[#636363]">
@@ -1396,14 +1396,14 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                                                     <b className="text-[#3d3d3d]">소계 {fmtWon(sumCosts(rv.cost_items))}</b><RecoveryTag n={costSum(rv.cost_items).recovery} />
                                                                 </span>
                                                             )}
-                                                        </>) : rv.remand_note ? <span className="text-[#92400e]">{remandLabel(rv.remand_note)} — {remandBody(rv.remand_note)}</span>
+                                                        </>) : rv.remand_note ? <span className="text-[#92400e] whitespace-pre-wrap">{remandLabel(rv.remand_note)} — {remandBody(rv.remand_note)}</span>
                                                                 : <span className="text-[#636363]">미회신</span>}
                                                     </div>
                                                 </div>
                                                 <div className="flex gap-2">
                                                     <span className="w-20 shrink-0 font-semibold text-[#636363] whitespace-nowrap">부서장</span>
                                                     <div className="flex-1 min-w-0 leading-relaxed">
-                                                        {rv.state === 'done' ? <span className="text-[#1d5fbf] font-semibold">{rv.head_name}{rv.deputy ? ' (대결)' : ''} · {rv.head_cmt}</span>
+                                                        {rv.state === 'done' ? <span className="text-[#1d5fbf] font-semibold whitespace-pre-wrap">{rv.head_name}{rv.deputy ? ' (대결)' : ''} · {rv.head_cmt}</span>
                                                             : <span className="text-[#636363]">{report.status === '무효' ? '미결재' : '대기'}</span>}
                                                     </div>
                                                 </div>
@@ -1441,7 +1441,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                     {newFlow && report.closed && (
                         <div className="text-sm px-4 py-3 rounded-[8px] bg-white border border-[#e6e6e6]">
                             <div className="text-xs font-semibold text-[#0a0a0a] mb-1 flex items-center"><Coins className="w-3.5 h-3.5 mr-1" /> 처리 완료확인 · 품질비용</div>
-                            <div className="text-[#0a0a0a]">{isClosedDone ? <span className="text-[#636363]">종결 내용은 위 「결론 요약」 참조</span> : report.closed.note}</div>
+                            <div className="text-[#0a0a0a] whitespace-pre-wrap">{isClosedDone ? <span className="text-[#636363]">종결 내용은 위 「결론 요약」 참조</span> : report.closed.note}</div>
                             <div className="mt-1 text-[#3d3d3d]">
                                 {(report.closed.cost_items || []).map((c, i) => (
                                     <span key={i} className="mr-3">
@@ -1497,7 +1497,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                     <li key={i} className="ml-4">
                                         <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${ACTION_DOT[h.action] || F.dot}`} />
                                         <div className="text-sm"><b className="text-[#0a0a0a]">{h.action}</b> <span className="text-[#636363]">{h.actor_name} ({h.actor_company})</span></div>
-                                        {h.comment && <div className="text-xs text-[#3d3d3d] mt-0.5">“{shortTech(h.comment)}”</div>}
+                                        {h.comment && <div className="text-xs text-[#3d3d3d] mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">“{shortTech(h.comment)}”</div>}
                                         <div className="text-xs text-[#636363] mt-0.5">{fmtDT(h.at)}</div>
                                     </li>
                                 ))}
@@ -1565,7 +1565,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             <div className="flex gap-4 text-sm">{['approve', 'reject'].map(o => (
                                 <label key={o} className="flex items-center gap-1.5"><input type="radio" name="opn2" checked={opinion === o} onChange={() => setOpinion(o)} />{o === 'approve' ? '승인 의견' : '반려 의견'}</label>
                             ))}</div>
-                            {reviews[ro.company]?.remand_note && <div className="text-xs text-[#92400e]">{remandLabel(reviews[ro.company].remand_note)}: {remandBody(reviews[ro.company].remand_note)}</div>}
+                            {reviews[ro.company]?.remand_note && <div className="text-xs text-[#92400e] whitespace-pre-wrap">{remandLabel(reviews[ro.company].remand_note)}: {remandBody(reviews[ro.company].remand_note)}</div>}
                         </Panel> :
                         mode === 'deptHead' ? <Panel {...panelBase} title={`${ro.company} 부서장 결재 — 승인${ro.isDeptDeputy(ro.company) && !ro.isDeptHead(ro.company) ? ' (차석 대결)' : ''}`} onSubmit={doDeptHead} submitLabel="부서 승인 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]">
                             {reviews[ro.company]?.opinion === 'reject' && <div className="text-xs text-[#c4242a]">⚠ 담당자가 반려 의견입니다 — 검토 후 결정하세요 (승인 시 의견 기각으로 기록됩니다)</div>}
