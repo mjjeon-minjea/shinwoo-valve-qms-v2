@@ -679,12 +679,12 @@ const Body = ({ st, reload }) => {
                                                             <td className="whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink3)' }}>{r.itemType || '—'}</td>
                                                             <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: 'var(--ib-ink2)' }}>{fmt(Number(r.totalQuantity) || 0)}</td>
                                                             <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: 'var(--ib-ink2)' }}>{fmt(Number(r.inspectionQuantity) || 0)}</td>
-                                                            <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: Number(r.defectQuantity) ? C.bad : 'var(--ib-ink2)' }}>{fmt(Number(r.defectQuantity) || 0)}</td>
+                                                            <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: Number(r.defectQuantity) ? C.bad : 'var(--ib-ink2)' }}>{r.result === '판정 보류' ? '-' : fmt(Number(r.defectQuantity) || 0)}</td>
                                                             <td className="whitespace-nowrap" style={{ padding: '7px 12px' }}>
                                                                 <span className="rounded-full" style={{
                                                                     padding: '3px 9px', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 800,
-                                                                    background: r.result === '불합격' ? 'rgba(244,63,94,.13)' : 'rgba(14,165,233,.13)',
-                                                                    color: r.result === '불합격' ? C.bad : C.pri,
+                                                                    background: r.result === '판정 보류' ? 'rgba(245,158,11,.14)' : r.result === '불합격' ? 'rgba(244,63,94,.13)' : 'rgba(14,165,233,.13)',
+                                                                    color: r.result === '판정 보류' ? C.warn : r.result === '불합격' ? C.bad : C.pri,
                                                                 }}>{r.result || '—'}</span>
                                                             </td>
                                                             <td className="tabular-nums whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink4)' }}>{r.inspectionReportNo || '없음'}</td>
