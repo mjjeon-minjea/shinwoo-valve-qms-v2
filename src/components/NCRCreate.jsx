@@ -532,6 +532,8 @@ const NCRCreate = ({ user }) => {
         if (issuing && !form.defect_desc.trim()) return '발행승인을 요청하려면 부적합 내용을 입력하세요.';
         /* v10.1: 회람 대상 1곳 이상 (기술트랙은 특채판단 단계에서 지정 — 검사 제외) */
         if (issuing && !form.tech_flag && form.routing_depts.length === 0) return '회람 대상 부서를 1곳 이상 선택하세요.';
+        /* 261216 처리방안은 발행 필수(기술트랙 제외 — 특채판단 단계에서 확정) — 미정 발행 문서는 회람 뒤 정할 칸이 없어 빈 채 종결됐다(26-083). */
+        if (issuing && !form.tech_flag && !form.disposition) return '처리방안을 선택하세요.';
         /* 처리방안 마련자는 발행 필수 — 회람 부서가 문의할 상대가 없으면 회신이 겉돈다. */
         if (issuing && !String(form.disposition_by || '').trim()) return '처리방안 마련자를 지정하세요 (품질보증부).';
         return null;
@@ -942,9 +944,9 @@ const NCRCreate = ({ user }) => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className={F.label}>처리방안 (결재 과정에서 확정 가능)</label>
+                        <label className={F.label}>처리방안{!form.tech_flag && ' *'}</label>
                         <select className={inputCls} value={form.disposition} onChange={e => onDispChange(e.target.value)}>
-                            <option value="">— 미정 —</option>
+                            <option value="">— 선택 —</option>
                             {/* G-⑤ 설정 목록 밖 값(구용어 등)은 라벨을 달아 맨 앞에 계속 노출 — 바꿔도 되돌릴 수 있다 */}
                             {outOfListDisps.map(d => <option key={d} value={d}>{dispositionLabel(d)} (설정 외 · 저장값 유지)</option>)}
                             {dispList.map(d => <option key={d} value={d}>{d}</option>)}
