@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, CheckCircle2, XCircle, Printer, Undo2, Stamp, FlaskConical, Users, ClipboardCheck, Ban, Coins, Plus, Trash2, File as FileIcon } from 'lucide-react';
 import { api, supabase } from '../lib/api';
-import { activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, isLegacyFlow, isProvisionalDisp, isNewFlow, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
+import { activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, isLegacyFlow, isProvisionalDisp, isNewFlow, lastSubmitRow, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
 import { roleOf, canApprove, techApprovalDecision, myTurnV101, filterNcrCandidates } from '../lib/ncrRoles';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { loadReplyDraft, saveReplyDraft, clearReplyDrafts } from '../lib/ncrReplyDraft';
@@ -429,7 +429,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
         if (ro.isQaDeputy) {
             /* 261216 본인이 상신한 단계는 차석이 대결하지 못한다(11-23 회신 규칙과 같음) — 상신 = 지금 상태로 올린 마지막 이력 행.
                shortcut: 이력에 이메일이 없어 이름+부서로 대조한다 — 동명이인이 생기면 이력에 actor_email을 남겨 그걸로 바꾼다. */
-            const last = history?.[history.length - 1];
+            const last = lastSubmitRow(history);   // 261217 덧붙임 이력('처분방안 변경')은 상신자가 아니다
             if (!last) return { ok: false, msg: '처리 이력을 불러오는 중입니다 — 잠시 후 다시 시도해 주십시오.' };
             if (last.actor_name === user?.name && last.actor_company === user?.company) return { ok: false, msg: '본인이 상신한 건은 차석 대결로 결재할 수 없습니다 — 품질부서장이 결재합니다.' };
             return { ok: true, deputy: true };

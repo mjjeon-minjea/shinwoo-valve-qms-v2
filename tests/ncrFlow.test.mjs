@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
+import { costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
 
 test('회람 차수 — 시작 때 찍은 처리방안이 보존 차수에 그대로 남는다', () => {
     const r1 = { 생산부: { state: 'done', staff_name: '갑', opinion: 'approve' } };             // 작성 화면이 만든 1차(disp 없음)
@@ -60,4 +60,12 @@ test('261217 기술문의 잠정 처리방안 — 특채승인 전은 (잠정), 
     assert.equal(dispositionShown({ tech_flag: true, status: '발행승인 대기', disposition: '특채(Concession)' }), '특채(Concession) (잠정)');
     assert.equal(dispositionShown({ tech_flag: true, status: '발행승인 대기', disposition: '' }), '기술 회신 후 결정');
     assert.equal(dispositionShown({ tech_flag: false, status: '회람중', disposition: '폐기' }), '폐기');
+});
+
+test('261217 상신자 판단 — 덧붙임 이력(처분방안 변경)은 건너뛴다', () => {
+    const h = [{ action: '발행요청', actor_name: '황희찬' }, { action: '처분방안 변경', actor_name: '전민재' }];
+    assert.equal(lastSubmitRow(h).actor_name, '황희찬');
+    assert.equal(lastSubmitRow([{ action: '발행요청', actor_name: '전민재' }]).actor_name, '전민재');
+    assert.equal(lastSubmitRow([]), undefined);
+    assert.equal(lastSubmitRow(null), undefined);
 });

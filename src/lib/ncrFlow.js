@@ -71,6 +71,9 @@ export const dispositionShown = (r) => {
     return d ? `${d} (잠정)` : '기술 회신 후 결정';
 };
 
+/* 261217 상신자 = 지금 상태로 올린 마지막 이력 행. '처분방안 변경'은 상태를 올리지 않는 덧붙임 이력(B-20 수락 · 데이터 정정)이라 뺀다 */
+export const lastSubmitRow = (history) => [...(history || [])].reverse().find(h => h.action !== '처분방안 변경');
+
 const blankReview = (roundNo, history, state, plan) => ({
     round_no: roundNo,
     ...(history.length ? { review_rounds: history } : {}),

@@ -64,7 +64,7 @@ test('작성·상세·대장·인쇄는 처리방안 표시 정본 함수를 공
     assert.match(detail, /dispositionLabel\(q\.to\)/);
     assert.match(detail, /\['수락', '거절', '반송'\]/);
     assert.match(detail, /act\('요청 반송'/);
-    assert.match(ledger, /const dispCell = \(r\) => dispositionLabel\(r\.disposition\)/);
+    assert.match(ledger, /const dispCell = \(r\) => dispositionShown\(r\)/);   // 261217 잠정 표시 — dispositionShown 안에서 dispositionLabel을 쓴다
     assert.match(print, /const dispoText = dispositionLabel\(/);
     assert.match(print, /const judgePendingText[\s\S]{0,160}dispositionLabel\(judge\.disp\)/);
     assert.match(print, /처분방안 변경 요청 → \{dispositionLabel\(r\.disp_req\.to\)\}/);
