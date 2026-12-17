@@ -615,8 +615,9 @@ const NCRCreate = ({ user }) => {
                 ...formCols,
                 qty_total: form.qty_unknown ? null : Number(form.qty_total),
                 qty_defect: Number(form.qty_defect),
-                /* v9.3 규칙: 기술트랙이면 처리방안은 특채판단 단계에서 확정 → 저장 시 초기화 */
-                disposition: form.tech_flag ? '' : form.disposition,
+                /* 261217 작성자가 고른 처리방안은 기술트랙이어도 그대로 저장한다(비우면 상세에 빈칸이 떠 발행 반려가 반복됨 — NCR 26-086).
+                   최종 처리방안·특채 유형은 여전히 특채판단 → 특채승인이 덮어써 확정한다. */
+                disposition: form.disposition,
                 concession_type: form.tech_flag ? '' : (form.disposition === CONCESSION ? form.concession_type : ''),
                 code: form.code || '',
                 tech_flag: !!form.tech_flag,
@@ -951,7 +952,7 @@ const NCRCreate = ({ user }) => {
                             {outOfListDisps.map(d => <option key={d} value={d}>{dispositionLabel(d)} (설정 외 · 저장값 유지)</option>)}
                             {dispList.map(d => <option key={d} value={d}>{d}</option>)}
                         </select>
-                        {form.tech_flag && <p className="mt-1 text-xs text-[#1d5fbf]">기술트랙 — 처리방안과 특채 유형은 특채판단 단계에서 확정됩니다(저장 시 미정으로 기록).</p>}
+                        {form.tech_flag && <p className="mt-1 text-xs text-[#1d5fbf]">기술트랙 — 고른 처리방안은 그대로 저장되며, 최종 처리방안과 특채 유형은 기술 회신 뒤 특채판단 단계에서 확정됩니다.</p>}
                     </div>
                     <div>
                         <label className={F.label}>주관 처리부서 <span className={F.opt}>(선택 — 미지정 시 첫 회람부서)</span></label>
@@ -1133,7 +1134,7 @@ const NCRCreate = ({ user }) => {
                                         ['품명', form.item_name || '—'],
                                         ['부적합수량 / 전체', `${form.qty_defect || '—'} / ${form.qty_unknown ? '파악중' : (form.qty_total || '—')}`],
                                         ['처리방안', form.tech_flag
-                                            ? '기술 문의 필요 — 특채판단 단계에서 확정'
+                                            ? `${dispositionLabel(form.disposition) || '미지정'} — 기술 회신 뒤 특채판단에서 확정`
                                             : (dispositionLabel(form.disposition) || '미지정') + (form.disposition === CONCESSION && form.concession_type ? ` · ${form.concession_type}` : '')],
                                         ['회람 대상 부서', form.tech_flag
                                             ? '응용기술팀 (단독 선행회람)'
