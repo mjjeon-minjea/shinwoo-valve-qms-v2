@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, CheckCircle2, XCircle, Printer, Undo2, Stamp, FlaskConical, Users, ClipboardCheck, Ban, Coins, Plus, Trash2, File as FileIcon } from 'lucide-react';
 import { api, supabase } from '../lib/api';
-import { activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, isLegacyFlow, isNewFlow, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
+import { activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, isLegacyFlow, isProvisionalDisp, isNewFlow, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
 import { roleOf, canApprove, techApprovalDecision, myTurnV101, filterNcrCandidates } from '../lib/ncrRoles';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { loadReplyDraft, saveReplyDraft, clearReplyDrafts } from '../lib/ncrReplyDraft';
@@ -1244,7 +1244,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <span className={`${STATUS_BADGE[report.status] || STATUS_BADGE['작성중']}`}>{statusLabel(report.status)}</span>
                         {report.tech_flag && <span className={F.pillHue}>기술문의</span>}
                         {report.status === '무효승인 대기' && report.void_req && <span className={F.pillNeu}>무효 상신 · {report.void_req.kind}</span>}
-                        {(report.disposition || '').startsWith('특채') && <span className={F.pillHue}>특채</span>}
+                        {(report.disposition || '').startsWith('특채') && !isProvisionalDisp(report) && <span className={F.pillHue}>특채</span>}
                         {!newFlow && <span className={F.pillMuted}>구 흐름 문서</span>}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -1275,7 +1275,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <div className="col-span-2"><div className={F.k}>품명</div><div className={F.v}>{report.item_name}{report.item_code ? <span className="ml-1 text-[11px] tabular-nums text-[#636363]">{report.item_code}</span> : null}</div></div>
                         <div><div className={F.k}>수량 (부적합/전체)</div><div className="text-sm text-[#0a0a0a] tabular-nums"><span className="text-[#c4242a] font-semibold">{report.qty_defect}</span> / {report.qty_unknown ? '파악중' : report.qty_total}</div></div>
                         <div><div className={F.k}>부적합 코드</div><div className={F.v}>{report.code ? `${report.code} — ${settings?.codes?.[report.code] || ''}` : '—'}</div></div>
-                        <div><div className={F.k}>처리방안</div><div className={F.v}>{dispositionLabel(report.disposition) || (report.tech_flag ? '기술 회신 후 결정' : '—')}{report.concession_type ? ` (${report.concession_type})` : ''}{hasDispChange(report) ? <span className="ml-1 text-xs font-normal text-[#636363]">({dispPrevLabel(report)}에서 변경)</span> : null}</div></div>
+                        <div><div className={F.k}>처리방안</div><div className={F.v}>{dispositionShown(report) || '—'}{report.concession_type ? ` (${report.concession_type})` : ''}{hasDispChange(report) ? <span className="ml-1 text-xs font-normal text-[#636363]">({dispPrevLabel(report)}에서 변경)</span> : null}</div></div>
                         {/* 933-07 Recommended by — 회람 부서가 처리방안을 문의할 상대 */}
                         <div><div className={F.k}>처리방안 마련자</div><div className={F.v}>{report.disposition_by || '— 미지정 —'}<span className="ml-1 text-xs font-normal text-[#636363]">(품질보증부)</span></div></div>
                         <div><div className={F.k}>작성자</div><div className={F.v}>{report.author_name} ({report.author_company})</div></div>

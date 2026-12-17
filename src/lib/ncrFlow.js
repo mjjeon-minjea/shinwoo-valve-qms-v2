@@ -60,6 +60,17 @@ export const dispositionLabel = (value) => {
     return LEGACY_DISPOSITION_LABELS.has(s) ? '불채용(반송)' : s;
 };
 
+/* 261217 기술문의 건은 특채승인 전까지 처리방안이 작성자가 고른 잠정값이다(확정 = 특채승인이 덮어씀).
+   화면 · 인쇄물 · 현황판 · 대장에서 확정값과 섞지 않는다. */
+const PROVISIONAL_STATUSES = ['작성중', '발행승인 대기', '기술문의', '특채판단', '특채승인 대기'];
+export const isProvisionalDisp = (r) => !!r?.tech_flag && PROVISIONAL_STATUSES.includes(r?.status || '');
+/* 보여 줄 처리방안 — 잠정이면 「(잠정)」, 기술문의 빈칸은 「기술 회신 후 결정」, 그 밖 빈칸은 '' */
+export const dispositionShown = (r) => {
+    const d = dispositionLabel(r?.disposition);
+    if (!isProvisionalDisp(r)) return d;
+    return d ? `${d} (잠정)` : '기술 회신 후 결정';
+};
+
 const blankReview = (roundNo, history, state, plan) => ({
     round_no: roundNo,
     ...(history.length ? { review_rounds: history } : {}),

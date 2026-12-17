@@ -5,7 +5,7 @@ import NCRDetail, { fetchNcrSettings, myTurnV101 } from './NCRDetail';
 import { LegacyDetail } from './NCRLegacy';
 import { pageList } from './inbound/ui.jsx';
 import { mergeLedger, isPaper, inPeriod, ledgerYear } from '../lib/ncrLegacy';
-import { concessionTypeLabel, costTotals, dispositionLabel, statusLabel } from '../lib/ncrFlow';
+import { concessionTypeLabel, costTotals, dispositionLabel, dispositionShown, statusLabel } from '../lib/ncrFlow';
 import { isNcrFinished, isNcrRelatedToUser, isViewer } from '../lib/ncrRoles';
 import * as XLSX from 'xlsx';
 import { S } from './ncrSkin';
@@ -72,7 +72,7 @@ const NCRLedger = ({ user, onProcess }) => {
 
     /* B-20 — 처리방안이 폐기 ↔ 불채용(반송)으로 바뀐 문서는 대장에도 변경 전 값을 병기한다.
        단, 한 칸에 합쳐 넣으면 피벗·필터가 오염되므로 「처리방안변경」을 별도 열로 뺀다(값의 원자성 유지). */
-    const dispCell = (r) => dispositionLabel(r.disposition);
+    const dispCell = (r) => dispositionShown(r);   // 261217 잠정은 「(잠정)」 · 기술문의 빈칸은 「기술 회신 후 결정」
     const dispChgCell = (r) => (r.disposition_prev ? `${dispositionLabel(r.disposition_prev)} → ${dispCell(r)}` : '');
     /* B-21 — 품질비용을 1차(처리방안 확정분)·2차(실제 처리 중 추가 발생분)로 나눠 함께 내보낸다.
        종결 전이라도 1차가 확정(cost_stage1)됐으면 대장에 나와야 한다 — 「최종승인 대기」·「처리중」 문서 누락 방지. */
@@ -164,7 +164,7 @@ const NCRLedger = ({ user, onProcess }) => {
                                 <td className={S.tdText}>{r.item_name}</td>
                                 <td className={S.tdText} title={codeName(r.code)}>{r.code ? <><span className={`${S.num} font-medium`}>{r.code}</span> <span className={S.note}>{settings?.codes?.[r.code] || ''}</span></> : '—'}</td>
                                 <td className={`${S.tdText} ${S.num}`}><span className="font-semibold">{r.qty_defect}</span><span className={S.muted}> / {r.qty_total == null ? (isPaper(r) ? '—' : '파악중') : r.qty_total}</span></td>
-                                <td className={S.tdText} title={isPaper(r) ? `종이 원문: ${r.paper_disposition || '—'}` : undefined}>{dispCell(r).replace(/\(Concession\)$/, '') || '—'}{r.concession_type ? <span className={S.hue}>({r.concession_type}{r.paper_repair ? '·종이' : ''})</span> : null}</td>
+                                <td className={S.tdText} title={isPaper(r) ? `종이 원문: ${r.paper_disposition || '—'}` : undefined}>{dispCell(r).replace(/\(Concession\)/, '') || '—'}{r.concession_type ? <span className={S.hue}>({r.concession_type}{r.paper_repair ? '·종이' : ''})</span> : null}</td>
                                 <td className={`${S.tdText} ${S.note}`}>{dispChgCell(r).replace(/\(Concession\)/g, '') || '—'}</td>
                                 <td className={`${S.td} ${S.num} text-right`}>{(v => (v === '' ? '—' : Number(v).toLocaleString('ko-KR')))(costCells(r)[0])}</td>
                                 <td className={S.tdText}><span className={S.statusPill(r.status)}>{statusLabel(r.status)}</span>{(() => { try { return !isPaper(r) && myTurnV101 && myTurnV101(user, r, settings) ? <span className={`ml-1.5 ${S.pillMine}`}>내 차례</span> : null; } catch { return null; } })()}</td>

@@ -1,7 +1,7 @@
 /* 부적합 현황판 R3 — 실제 부적합 문서(ncr_reports + 결재 이력 ncr_approvals)를 현황판 행 모양으로 바꾸고,
    주간 보고 「원본 같이 인쇄」 묶음(발생 · 진행 중 · 종결)을 고른다. 집계는 ncrDashboardDummy.js 의 summarize 를 그대로 쓴다.
    QMS 에 칸이 없는 항목(생산부 특채 공수 · 재평가 · 페널티 · 시정조치 회신 상태)은 null 로 두고 지어내지 않는다. */
-import { dispositionLabel } from '../lib/ncrFlow.js';
+import { dispositionLabel, isProvisionalDisp } from '../lib/ncrFlow.js';
 
 const kstDay = (iso) => (iso ? new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }) : '');
 const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
@@ -35,7 +35,7 @@ export const toDashRow = (r, hist, codes, today) => {
         supplier: r.supplier || '(업체 미기재)', item_name: r.item_name || '',
         defect: r.code ? (codes?.[r.code] ? `${r.code} ${codes[r.code]}` : r.code) : '유형 미기재',
         source: r.found_place || '발견장소 미기재',
-        disposition: d.startsWith('특채') ? '특채' : d || '미정',
+        disposition: isProvisionalDisp(r) || !d ? '확정 전' : d.startsWith('특채') ? '특채' : d,   // 261217 기술문의 잠정값 · 빈칸은 특채로 세지 않는다
         qty_defect: Number(r.qty_defect) || 0,
         hours: null,                                        // 생산부 특채 공수 — 입력하는 칸 없음
         cost_total: cost,

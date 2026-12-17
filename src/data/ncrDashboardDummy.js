@@ -214,7 +214,7 @@ export const summarize = (period, src = DUMMY) => {
         prev, yoy,
         trend: trend.map(({ rows: _, ...b }) => b),
         suppliers,
-        dispositions: countBy(rows, 'disposition', src.dummy ? DISPOSITIONS : [...DISPOSITIONS, '미정']),
+        dispositions: countBy(rows, 'disposition', src.dummy ? DISPOSITIONS : [...DISPOSITIONS, '확정 전']),
         defects: countBy(rows, 'defect').sort((a, b) => b.count - a.count),
         sources: src.dummy ? countBy(rows, 'source', ['인수검사', '공정검사', '최종검사']) : countBy(rows, 'source').sort((a, b) => b.count - a.count),
         actions: acts,
