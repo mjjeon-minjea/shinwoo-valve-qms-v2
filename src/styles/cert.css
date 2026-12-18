@@ -1,0 +1,236 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Terrazzo (by request)
+ * nav: the QMS shell, left menu 성적서 관리 > Aalberts · signature: the four-step progress band on every certificate row, opened in full below the table · states: loading, empty, no match, error, full · terrazzo: QMS colourway (slate paper, sky signal, emerald/amber/rose verdicts), square plates with ink borders, 2px ink rule
+ * axes: light/geometric-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: V, the screen follows the 인수검사 협력업체 composition on purpose so the two read as one product */
+/* waive 1: Inter is the QMS house face, fixed by the owner (2026-11-26 「우리꺼랑 기본 색 맞춰서」) */
+/* waive 74: slate and sky are the project's own Tailwind palette, found at pre-flight (tailwind.config.js primary) */
+/* answered 34: html and body belong to the shared shell (index.css is not this screen's to edit); the screen clips itself below */
+
+/* 성적서 관리 화면 전용 — 모든 선택자는 .cert 아래. index.css · tailwind.config.js 는 건드리지 않는다(전사 공용).
+   값은 인수검사 11-26 OK판 색 정의(tokens.css)와 같다: 바탕·글자 slate · 강조 sky · 판정 emerald/amber/rose · 글꼴 Inter.
+   모양도 인수검사 「협력업체」를 따른다: 회색 틀 안에 먹선 두른 각진 흰 판, 탭 밑 2px 먹선, 검은 선택 단추. */
+.cert {
+  --color-paper: #f1f5f9; --color-paper-2: #e2e8f0; --color-paper-3: #cbd5e1;
+  --color-plate: #ffffff;
+  --color-ink: #0f172a; --color-ink-2: #1e293b; --color-ink-3: #334155; --color-muted: #475569;
+  --color-rule: #cbd5e1;
+  --color-accent: #0369a1; --color-focus: #0284c7;
+  --color-ok: #047857; --color-ok-mark: #059669; --color-ok-soft: #d1fae5;
+  --color-warn: #b45309; --color-warn-mark: #f59e0b; --color-warn-soft: #fef3c7;
+  --color-rest: #475569; --color-rest-mark: #94a3b8; --color-rest-soft: #e2e8f0;
+  --color-bad: #be123c;
+  --font-body: Inter, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-md: 0.875rem; --text-2xl: 1.424rem; --text-kpi: 2rem;
+  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px;
+  --rule-hair: 1px; --rule-bar: 2px; --band: 4px; --ctl: 36px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, .06);
+  --dur-micro: 120ms; --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  container-type: inline-size; overflow-x: clip; margin-bottom: 64px; /* 오른쪽 아래 채팅 버튼에 마지막 줄이 가리지 않게 */
+  padding: 20px var(--space-lg) var(--space-lg); background: var(--color-paper); border: var(--rule-hair) solid var(--color-rule);
+  font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.5; color: var(--color-ink); word-break: keep-all;
+}
+.cert * { box-sizing: border-box; }
+.cert .num { font-variant-numeric: tabular-nums; }
+.cert .nowrap { white-space: nowrap; }
+.cert .sub { font-size: var(--text-xs); line-height: 1.45; color: var(--color-muted); }
+.cert .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cert .print-only { display: none; }
+.cert .grow { flex: 1; }
+.cert :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.cert .plate { background: var(--color-plate); border: var(--rule-hair) solid var(--color-ink); box-shadow: var(--shadow-card); }
+
+/* 제목 줄 — 제목 · 용어 풀이 한 줄 · 오른쪽 단추 */
+.cert-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-sm) var(--space-md); margin-bottom: 18px; }
+.cert h1 { margin: 0; font-size: var(--text-2xl); line-height: 1.15; font-weight: 700; color: var(--color-ink); overflow-wrap: break-word; min-width: 0; }
+.cert .meta { display: flex; flex-wrap: wrap; gap: var(--space-2xs) 20px; margin-top: 6px; font-size: var(--text-xs); color: var(--color-ink-3); }
+.cert .acts { display: flex; gap: var(--space-xs); }
+
+/* 단추 — 흰 바탕에 먹선 */
+.cert .btn { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl); padding: 0 14px; font: inherit; font-size: var(--text-xs); font-weight: 500; color: var(--color-ink); background: var(--color-plate); border: var(--rule-hair) solid var(--color-ink); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.cert .btn:hover { background: var(--color-paper-2); }
+.cert .btn:active { background: var(--color-paper-3); }
+.cert .btn:disabled { opacity: .55; cursor: not-allowed; }
+.cert .btn svg { width: 14px; height: 14px; }
+
+/* 화면 안 탭 — 밑에 2px 먹선, 고른 탭은 검은 판 */
+.cert .tabs { display: flex; flex-wrap: wrap; margin-bottom: 10px; border-bottom: var(--rule-bar) solid var(--color-ink); }
+.cert .tabs button { min-height: var(--ctl); padding: 0 var(--space-md); font: inherit; font-weight: 500; color: var(--color-ink-3); background: transparent; border: 0; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.cert .tabs button:hover { background: var(--color-paper-2); color: var(--color-ink); }
+.cert .tabs button[aria-selected="true"] { background: var(--color-ink); color: var(--color-paper); font-weight: 700; }
+.cert .tabs button:focus-visible { outline-offset: -2px; }
+
+/* 빠른기간 줄 */
+.cert .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); margin-bottom: 14px; padding: 10px var(--space-md); }
+.cert .seg { display: inline-flex; gap: 6px; }
+.cert .seg button, .cert .bar select { min-height: 32px; padding: 0 var(--space-sm); font: inherit; font-size: var(--text-xs); font-weight: 500; color: var(--color-ink); background: var(--color-plate); border: var(--rule-hair) solid var(--color-ink); border-radius: 0; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.cert .seg button:hover { background: var(--color-paper-2); }
+.cert .seg button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); font-weight: 700; }
+.cert .picked { font-size: var(--text-xs); color: var(--color-muted); }
+.cert .picked b { margin: 0 var(--space-xs) 0 var(--space-2xs); color: var(--color-ink); }
+.cert .search { flex: 0 1 260px; min-width: 0; margin-left: auto; }
+.cert .search input { width: 100%; min-height: 32px; padding: 0 var(--space-sm); font: inherit; font-size: var(--text-xs); color: var(--color-ink); background: var(--color-plate); border: var(--rule-hair) solid var(--color-ink); border-radius: 0; }
+.cert .search input::placeholder { color: var(--color-muted); }
+.cert .search input:focus-visible, .cert .bar select:focus-visible, .cert .seg button:focus-visible { outline-offset: -2px; }
+
+/* 숫자 4칸 — 칸마다 판 하나, 숫자 색에 뜻이 있다 */
+.cert .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 14px; }
+.cert .kpis > div { padding: var(--space-md); min-width: 0; }
+.cert .kpis dt { font-size: var(--text-xs); font-weight: 500; color: var(--color-ink-3); }
+.cert .kpis dd { margin: var(--space-xs) 0 0; font-size: var(--text-kpi); line-height: 1.05; font-weight: 500; letter-spacing: -.04em; white-space: nowrap; }
+.cert .kpis dd.ok { color: var(--color-ok); }
+.cert .kpis dd.warn { color: var(--color-warn); }
+.cert .kpis small { margin-left: var(--space-2xs); font-size: .42em; letter-spacing: 0; color: var(--color-ink-3); }
+.cert .kpis p { margin: var(--space-xs) 0 0; font-size: var(--text-xs); color: var(--color-ink-3); }
+
+/* 표 판 머리 — 제목 · 쓰는 법 한 줄 · 오른쪽에 고른 줄과 단추 */
+.cert .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-md); padding: 14px var(--space-md) 10px; }
+.cert h2 { display: inline; margin: 0 var(--space-xs) 0 0; font-size: var(--text-md); font-weight: 700; }
+.cert .hint { font-size: var(--text-xs); color: var(--color-muted); }
+.cert .picked-box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.cert .chip { padding: var(--space-2xs) var(--space-xs); font-size: var(--text-xs); background: var(--color-paper-2); border-left: 3px solid var(--color-ink); white-space: nowrap; }
+
+/* 표 — 머리 밑 2px 먹선, 줄은 가는 선, 고른 줄은 회색 바탕에 왼쪽 먹 띠 */
+.cert .tbl-wrap { overflow-x: auto; }
+.cert .tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
+.cert .tbl th { padding: var(--space-xs) 10px; font-size: var(--text-xs); font-weight: 500; color: var(--color-muted); text-align: left; white-space: nowrap; border-bottom: var(--rule-bar) solid var(--color-ink); }
+.cert .tbl th button { display: inline-flex; align-items: center; gap: var(--space-2xs); padding: 0; font: inherit; color: var(--color-ink-2); background: none; border: 0; cursor: pointer; }
+.cert .tbl th button svg { width: 12px; height: 12px; color: var(--color-rest-mark); }
+.cert .tbl th button.on svg { color: var(--color-ink); }
+.cert .tbl th button:hover { color: var(--color-accent); }
+.cert .tbl td { padding: 10px; vertical-align: middle; border-bottom: var(--rule-hair) solid var(--color-rule); min-width: 0; }
+.cert .tbl .r { text-align: right; }
+.cert .tbl tbody tr { cursor: pointer; }
+.cert .tbl tbody tr:hover td { background: var(--color-paper); }
+.cert .tbl tbody tr[data-on] td { background: var(--color-paper-2); }
+.cert .tbl tbody tr[data-on] td:first-child { box-shadow: inset 3px 0 0 var(--color-ink); }
+.cert .pick { padding: 0; font: inherit; font-weight: 700; color: var(--color-ink); background: none; border: 0; cursor: pointer; }
+.cert .rev { margin-left: var(--space-xs); padding: 0 var(--space-2xs); font-size: var(--text-xs); color: var(--color-muted); border: var(--rule-hair) solid var(--color-rule); }
+.cert .ref { margin-left: var(--space-xs); font-size: var(--text-xs); font-weight: 400; color: var(--color-ink-3); }
+.cert .tag { display: inline-block; padding: 3px var(--space-xs); font-size: var(--text-xs); font-weight: 700; white-space: nowrap; border-left: 3px solid; }
+.cert .tag.ok { background: var(--color-ok-soft); color: var(--color-ok); border-color: var(--color-ok-mark); }
+.cert .tag.warn { background: var(--color-warn-soft); color: var(--color-warn); border-color: var(--color-warn-mark); }
+.cert .tag.rest { background: var(--color-rest-soft); color: var(--color-rest); border-color: var(--color-rest-mark); }
+
+/* 진행 4단계 띠 — 칸 하나가 단계 하나 */
+.cert .steps4 { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.cert .steps4 i { width: 16px; height: 10px; background: var(--color-paper-3); }
+.cert .steps4 i.ok { background: var(--color-ok-mark); }
+.cert .steps4 i.warn { background: var(--color-warn-mark); }
+.cert .steps4 span { margin-left: 6px; font-size: var(--text-xs); color: var(--color-muted); }
+
+/* 쪽 넘김 · 표 밑 주석 */
+.cert .pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); padding: 10px var(--space-md); font-size: var(--text-xs); color: var(--color-muted); }
+.cert .pager button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 0 var(--space-xs); font: inherit; font-weight: 500; color: var(--color-ink-2); background: var(--color-plate); border: var(--rule-hair) solid var(--color-ink); cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.cert .pager button:hover:not(:disabled):not([aria-current]) { background: var(--color-paper-2); }
+.cert .pager button[aria-current] { background: var(--color-ink); color: var(--color-paper); font-weight: 700; }
+.cert .pager button:disabled { opacity: .45; cursor: not-allowed; }
+.cert .pager svg { width: 14px; height: 14px; }
+/* 진행 4단계 읽는 법 — 표 맨 아래 한 줄. 띠와 같은 칸 · 같은 색이고 인쇄본에도 찍힌다 */
+.cert .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); padding: 10px var(--space-md) var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-ink-2); }
+.cert .legend div, .cert .legend ol, .cert .legend ul, .cert .legend li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.cert .legend div > span { color: var(--color-muted); }
+.cert .legend li { flex-wrap: nowrap; gap: var(--space-2xs); white-space: nowrap; }
+.cert .legend i { display: grid; place-items: center; width: 16px; height: 16px; font-style: normal; font-weight: 700; line-height: 1; color: var(--color-ink); background: var(--color-paper-3); }
+.cert .legend ul i { height: 10px; }   /* 색 보기는 띠의 칸과 같은 크기 */
+.cert .legend i.ok { background: var(--color-ok-mark); }
+.cert .legend i.warn { background: var(--color-warn-mark); }
+.cert .note { margin: 0; padding: var(--space-2xs) var(--space-md) 14px; font-size: var(--text-xs); color: var(--color-ink-3); }
+
+/* 대시보드 — 숫자 4칸 아래에 판 셋: 지금 어디에 몇 건 · 최근 발급 · 월별 발급 */
+.cert .dash { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+.cert .dash .wide { grid-column: 1 / -1; }
+.cert .stages, .cert .recent, .cert .months { list-style: none; margin: 0; padding: 0; }
+.cert .stages button, .cert .recent button { display: grid; align-items: center; gap: var(--space-sm); width: 100%; min-height: var(--ctl); padding: 0 var(--space-md); font: inherit; color: var(--color-ink-3); text-align: left; background: none; border: 0; border-top: var(--rule-hair) solid var(--color-rule); cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.cert .stages button { grid-template-columns: 9.5em minmax(0, 1fr) 3em; }
+.cert .recent button { grid-template-columns: 3.5em minmax(0, 1fr) auto; font-size: var(--text-xs); }
+.cert .stages button:hover:not(:disabled), .cert .recent button:hover { background: var(--color-paper); }
+.cert .stages button:disabled { color: var(--color-muted); cursor: default; }
+.cert .stages button:focus-visible, .cert .recent button:focus-visible { outline-offset: -2px; }
+.cert .stages .track { height: 10px; background: var(--color-paper-2); }
+.cert .stages .track i { display: block; height: 100%; }
+.cert .stages i.ok { background: var(--color-ok-mark); }
+.cert .stages i.warn { background: var(--color-warn-mark); }
+.cert .stages b { font-size: var(--text-md); text-align: right; color: var(--color-muted); }
+.cert .stages b.ok { color: var(--color-ok); }
+.cert .stages b.warn { color: var(--color-warn); }
+.cert .recent b { color: var(--color-ink); }
+.cert .months { display: grid; gap: var(--space-sm); height: 168px; padding: var(--space-xs) var(--space-md) var(--space-md); }
+.cert .months li { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--space-2xs); min-width: 0; font-size: var(--text-xs); text-align: center; color: var(--color-ink-3); }
+.cert .months b { color: var(--color-ink); }
+.cert .months .barbox { display: flex; align-items: flex-end; justify-content: center; }
+.cert .months .barbox i { width: min(100%, 56px); min-height: 2px; background: var(--color-accent); }
+.cert .months .barbox i.zero { background: var(--color-paper-3); }
+.cert .chip .link { margin-left: var(--space-xs); padding: 0; }
+
+/* 상세 — 단계 칸마다 맨 위에 판정 띠(초록 마침 · 주황 반쯤 · 회색 아직) */
+.cert .detail { margin-top: 14px; }
+.cert .flow { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; }
+.cert .flow li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2xs); min-width: 0; padding: var(--space-sm) var(--space-md) var(--space-md); border-top: var(--band) solid var(--color-paper-3); font-size: var(--text-xs); color: var(--color-ink-3); }
+.cert .flow li + li { border-left: var(--rule-hair) solid var(--color-rule); }
+.cert .flow li.ok { border-top-color: var(--color-ok-mark); }
+.cert .flow li.warn { border-top-color: var(--color-warn-mark); }
+.cert .flow h3 { margin: 0; font-size: var(--text-xs); font-weight: 500; color: var(--color-ink-3); }
+.cert .flow b { font-size: var(--text-md); font-weight: 700; color: var(--color-ink); overflow-wrap: anywhere; }
+.cert .link { padding: var(--space-2xs) 0; font: inherit; font-weight: 500; color: var(--color-accent); background: none; border: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; cursor: pointer; }
+.cert .link:hover { color: var(--color-ink); }
+.cert .memo { margin: 0; padding: 10px var(--space-md) var(--space-sm); font-size: var(--text-xs); color: var(--color-ink-3); border-top: var(--rule-hair) solid var(--color-rule); }
+.cert .memo b { margin-right: var(--space-xs); color: var(--color-ink); }
+
+/* 상태 — 읽는 중 · 없음 · 실패 · 조건에 맞는 줄 없음 */
+.cert .state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); padding: var(--space-lg); background: var(--color-plate); border: var(--rule-hair) solid var(--color-ink); box-shadow: var(--shadow-card); }
+.cert .state.flat { border: 0; box-shadow: none; border-top: var(--rule-bar) solid var(--color-ink); }
+.cert .state p { margin: 0; color: var(--color-ink-3); }
+.cert .state[role="alert"] b { color: var(--color-bad); }
+.cert .skeleton { flex-direction: column; align-items: stretch; gap: var(--space-sm); }
+.cert .skeleton span { height: 20px; background: var(--color-paper-2); animation: cert-pulse 1.2s ease-in-out infinite; }
+.cert .skeleton span:nth-child(odd) { width: 92%; }
+@keyframes cert-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) {
+  .cert .skeleton span { animation: none; }
+  .cert .btn, .cert .tabs button, .cert .seg button, .cert .bar select, .cert .pager button, .cert .stages button, .cert .recent button { transition: none; }
+}
+
+/* 좁은 폭 — 숫자·단계는 2칸, 표는 줄마다 이름표 붙은 묶음으로, 누르는 자리는 44px */
+@container (max-width: 760px) {
+  .cert .kpis, .cert .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cert .dash { grid-template-columns: minmax(0, 1fr); }
+  .cert .stages button, .cert .recent button { min-height: 44px; }
+  .cert .flow li:nth-child(odd) { border-left: 0; }
+  .cert .search { flex-basis: 100%; margin-left: 0; }
+  .cert .tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cert .tbl, .cert .tbl tbody, .cert .tbl tr, .cert .tbl td { display: block; width: 100%; }
+  .cert .tbl tbody tr { padding: var(--space-xs) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .cert .tbl tbody tr[data-on] { background: var(--color-paper-2); box-shadow: inset 3px 0 0 var(--color-ink); }
+  .cert .tbl tbody tr[data-on] td:first-child { box-shadow: none; }
+  .cert .tbl td { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); column-gap: var(--space-xs); padding: 3px 0; border: 0; }
+  .cert .tbl td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 4; font-size: var(--text-xs); line-height: 1.75; color: var(--color-muted); }
+  .cert .tbl td > * { grid-column: 2; }   /* 두 줄짜리 칸도 이름표 오른쪽에 쌓이게 */
+  .cert .tbl .r { text-align: left; }
+  .cert .pick, .cert .link { min-height: 44px; }
+  .cert .btn, .cert .tabs button, .cert .seg button, .cert .bar select, .cert .search input, .cert .pager button { min-height: 44px; }
+  .cert .pager button { min-width: 44px; }
+}
+@container (max-width: 420px) {
+  .cert .flow { grid-template-columns: minmax(0, 1fr); }
+  .cert .flow li + li { border-left: 0; }
+}
+
+/* 인쇄 — 고객에게 드리는 판: 단추 · 탭 · 기간 줄 · 상세(사내 메모) · 쪽 넘김은 빠지고 조건 한 줄이 찍힌다 */
+@media print {
+  .cert { margin: 0; padding: 0; border: 0; background: var(--color-plate); font-size: 11px; overflow: visible; }
+  .cert .noprint { display: none !important; }
+  .cert .print-only { display: block; margin: var(--space-xs) 0; font-size: 10px; color: var(--color-muted); }
+  .cert .cond span { float: right; }
+  .cert .plate { box-shadow: none; }
+  .cert .tbl-wrap { overflow: visible; }
+  .cert .tbl tr { break-inside: avoid; }
+  .cert .tbl td { padding: 6px var(--space-xs); }
+  .cert .tbl tbody tr[data-on] td, .cert .tbl tbody tr[data-on] td:first-child { background: none; box-shadow: none; }
+  .cert .tbl th button svg { display: none; }
+  .cert .tbl th button { display: contents; }   /* 단추 모양째로는 둘째 쪽부터 되풀이되는 열 머리에 글자가 안 찍힌다(크롬) */
+  .cert .legend { border-top: 0; }   /* 쪽 넘김이 빠져 표 마지막 줄 선과 겹치므로 */
+  .cert .legend, .cert .note { font-size: 10px; break-inside: avoid; }
+  .cert .note { break-before: avoid; padding-bottom: var(--space-xs); }   /* 읽는 법과 뜻풀이가 쪽을 나눠 찍히지 않게 */
+  .cert .kpis dd { font-size: 1.5rem; }
+}
