@@ -43,6 +43,7 @@ import NCRInbox from './NCRInbox';
 import NCRLedger from './NCRLedger';
 import NCRLegacy from './NCRLegacy';
 import NCRDashboard from './NCRDashboard';
+import CertAalberts from './CertAalberts';
 import { myTurnV101 as ncrMyTurnCheck, fetchNcrSettings } from './NCRDetail';
 import { isViewer, isReader, roleOf } from '../lib/ncrRoles';
 
@@ -630,6 +631,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
     const [processExpanded, setProcessExpanded] = useState(true);
     const [adminExpanded, setAdminExpanded] = useState(true);
     const [ncrExpanded, setNcrExpanded] = useState(true);
+    const [certExpanded, setCertExpanded] = useState(true);
     const [showPopup, setShowPopup] = useState(false);
 
     /* NCR Phase 4: 결재함 사이드바 배지 — 내 차례 건수(결재 가능 + 내 반려 문서) */
@@ -754,6 +756,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'ncr_ledger': return <NCRLedger user={user} onProcess={openNcrInInbox} />;
             case 'ncr_legacy': return <NCRLegacy />;
             case 'ncr_dashboard': return <NCRDashboard />;   /* 261126 부적합 현황판(시안 · 더미 데이터 · 전 부서 보기) */
+            case 'cert_aalberts': return <CertAalberts />;   /* 261218 성적서 관리 > Aalberts 품질보증서 이력(보기 전용 · 품질보증부) */
             case 'dev_notes': return <DevNotes user={user} />;
             case 'suggestions': return <Suggestions user={user} />;
             case 'post_approval': return isAdmin ? <PostApproval user={user} /> : null;
@@ -1014,6 +1017,34 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                 </div>
                             )}
                         </div>
+
+                        {can('cert_aalberts') && (   /* 261218 성적서 관리 — 고객별 하위 탭(첫 탭 Aalberts). 품질보증부만 */
+                        <div>
+                            <button
+                                onClick={() => setCertExpanded(!certExpanded)}
+                                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors ${activeTab.startsWith('cert_')
+                                    ? 'bg-slate-800 text-white border-l-4 border-blue-500'
+                                    : 'text-slate-300 hover:bg-slate-800/60'
+                                    }`}
+                            >
+                                <div className="flex items-center">
+                                    <FileText className={`mr-3 h-5 w-5 ${activeTab.startsWith('cert_') ? 'text-blue-400' : 'text-slate-400'}`} />
+                                    성적서 관리
+                                </div>
+                                <ChevronDown className={`w-4 h-4 transition-transform ${certExpanded ? 'transform rotate-180' : ''} ${activeTab.startsWith('cert_') ? 'text-white' : 'text-slate-400'}`} />
+                            </button>
+                            {certExpanded && (
+                                <div className="mt-1.5 space-y-1.5 pl-6 border-l border-slate-700/50 ml-5">
+                                    <button
+                                        onClick={() => setActiveTab('cert_aalberts')}
+                                        className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-colors ${activeTab === 'cert_aalberts' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        Aalberts
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                        )}
 
                         {can('members') && (   /* 087 관리자 화면 3개는 같은 조건: 기존 isAdmin AND 품질보증부 */
                             <div>

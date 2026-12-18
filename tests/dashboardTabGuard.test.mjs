@@ -33,7 +33,7 @@ export function useEffect(fn) { const h = globalThis.__h; if (h) h.effects.push(
 const COMPONENTS = ['Chatbot', 'UserManagement', 'ProgressModal', 'NoticeBoard', 'DevNotes', 'Suggestions', 'PostApproval', 'ResourceRoom',
     'WeeklyReport', 'WeeklyStatus', 'CalendarView', 'ProcessInspectionDashboard', 'ProcessHistory', 'ProcessAnalysis', 'WorkplaceAnalysis',
     'EquipmentAnalysis', 'ModelCategoryAnalysis', 'InboundOverview', 'InboundSuppliers', 'InboundItems', 'InboundRecords',
-    'NCRCreate', 'NCRInbox', 'NCRLedger', 'NCRLegacy', 'NCRDashboard'];
+    'NCRCreate', 'NCRInbox', 'NCRLedger', 'NCRLegacy', 'NCRDashboard', 'CertAalberts'];
 const stubSource = (name) => {
     if (name === 'api') return 'export const api = { fetch: async () => ({ ok: true, json: async () => [] }) };';
     if (name === 'resourceFiles') return 'export const listCurrentResources = async () => [];';
@@ -102,7 +102,7 @@ const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox',
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
 const QA_TABS = ['home', 'notices', 'dev_notes', 'resources', 'suggestions', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records',
     'process_dashboard', 'process_by_process', 'process_by_workplace', 'process_by_equipment', 'process_by_model_category', 'process_history',
-    'final', 'ncr_create', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_report', 'weekly_status', 'schedule'];
+    'final', 'ncr_create', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_report', 'weekly_status', 'schedule', 'cert_aalberts'];
 const CONTENT_MARK = {
     home: '등록된 공지가 없습니다.', notices: 'STUB:NoticeBoard', resources: 'STUB:ResourceRoom', suggestions: 'STUB:Suggestions',
     ncr_inbox: 'STUB:NCRInbox', ncr_ledger: 'STUB:NCRLedger', ncr_legacy: 'STUB:NCRLegacy', ncr_dashboard: 'STUB:NCRDashboard', ncr_create: 'STUB:NCRCreate', dev_notes: 'STUB:DevNotes',
@@ -110,7 +110,7 @@ const CONTENT_MARK = {
     inbound_records: 'STUB:InboundRecords', process: 'STUB:ProcessInspectionDashboard', process_dashboard: 'STUB:ProcessInspectionDashboard',
     process_by_process: 'STUB:ProcessAnalysis', process_by_workplace: 'STUB:WorkplaceAnalysis', process_by_equipment: 'STUB:EquipmentAnalysis',
     process_by_model_category: 'STUB:ModelCategoryAnalysis', process_history: 'STUB:ProcessHistory', final: '최종검사 현황',
-    weekly_report: 'STUB:WeeklyReport', weekly_status: 'STUB:WeeklyStatus', schedule: 'STUB:CalendarView',
+    weekly_report: 'STUB:WeeklyReport', weekly_status: 'STUB:WeeklyStatus', schedule: 'STUB:CalendarView', cert_aalberts: 'STUB:CertAalberts',
     post_approval: 'STUB:PostApproval', members: 'STUB:UserManagement', settings_home: '설정을 불러오는 중...'   // HomepageSettings 첫 화면
 };
 const FORBIDDEN_FOR_NON_QA = Object.keys(CONTENT_MARK).filter(t => !NON_QA_TABS.includes(t));
