@@ -57,7 +57,8 @@ export const UserProvider = ({ children }) => {
                    is_admin 컬럼이 없는 DB(코드 선배포)에서도 undefined는 false로 떨어져 안전하다.
                    차장 확정(260830): 시스템 관리자는 is_admin 단독 판정 — role=admin(최고관리자 등급)도
                    업무 권한(주간보고 통합승인 등)만 가지며, 웹 관리자 화면은 is_admin 보유자만 연다. */
-                isAdmin: profile.is_admin === true
+                isAdmin: profile.is_admin === true,
+                company: typeof profile.company === 'string' ? profile.company.trim() : profile.company   // 261215 부서명 앞뒤 공백은 같은 부서로 본다(메인 DB 규칙 btrim 과 같은 기준)
             };
             setUser(finalUser);
         } catch (err) {

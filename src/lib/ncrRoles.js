@@ -29,7 +29,7 @@ export const isNcrTestAccount = (user) =>
     || NCR_OBT_TEST_AUTH_IDS.includes(String(user?.auth_id || '').trim().toLowerCase());
 
 export const filterNcrCandidates = (actor, users) => {
-    const list = Array.isArray(users) ? users.filter(u => !isViewer(u)) : [];
+    const list = Array.isArray(users) ? users.filter(u => !isViewer(u)).map(u => (typeof u.company === 'string' ? { ...u, company: u.company.trim() } : u)) : [];   // 261215 부서명 앞뒤 공백 무시
     return isNcrTestAccount(actor) ? list : list.filter(u => !isNcrTestAccount(u));
 };
 

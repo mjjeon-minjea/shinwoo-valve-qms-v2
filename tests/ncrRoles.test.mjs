@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
     canApprove,
+    filterNcrCandidates,
     isNcrRouteStaff,
     roleOf,
     techApprovalDecision
@@ -75,4 +76,10 @@ test('NCR 담당자 후보도 직급이 아니라 role로 — 실무자(employee
     assert.equal(isNcrRouteStaff(user('부서장', '자재부', '사원', 'director')), false);
     assert.equal(isNcrRouteStaff(user('차석', '자재부', '대리', 'manager')), true);
     assert.equal(isNcrRouteStaff(user('관리자', '자재부', '사원', 'admin')), false);
+});
+
+test('261218 후보 목록 — 부서 이름 앞뒤 공백은 지운다', () => {
+    const out = filterNcrCandidates({ email: 'a@x.com' }, [{ email: 'b@x.com', role: 'employee', company: ' 품질보증부 ' }, { email: 'c@x.com', role: 'employee', company: null }]);
+    assert.equal(out[0].company, '품질보증부');
+    assert.equal(out[1].company, null);
 });
