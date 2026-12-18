@@ -39,6 +39,7 @@ import InboundOverview from './InboundOverview';
 import InboundSuppliers from './InboundSuppliers';
 import InboundItems from './InboundItems';
 import InboundRecords from './InboundRecords';
+import CertAalberts from './CertAalberts';
 // --- Helper Functions ---
 
 // Helper: Convert Excel Serial Date to YYYY-MM-DD
@@ -594,6 +595,8 @@ const Home = ({ setActiveTab }) => {
 
 const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAddMember, onRefresh }) => {
     const canManagePosts = isFullOperator(user) || (user?.status === 'Active' && user?.legacy_post_manager === true);
+    /* 261218 성적서 관리 = 승인된 품질보증부만 — 자료실 관리 조건에서 운영 계정을 뺀 것 (DB 정책 cert_ledger_select_quality_active 와 같음) */
+    const canSeeCert = canManageResources(user) && !isFullOperator(user);
     // eslint-disable-next-line no-unused-vars
     const navigate = useNavigate();
     const getInitialTab = () => {
@@ -607,6 +610,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
     const [inboundExpanded, setInboundExpanded] = useState(true);
     const [processExpanded, setProcessExpanded] = useState(true);
     const [adminExpanded, setAdminExpanded] = useState(true);
+    const [certExpanded, setCertExpanded] = useState(true);
     const [showPopup, setShowPopup] = useState(false);
 
 
@@ -616,7 +620,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
     useEffect(() => {
         // [이중 잠금] 관리자도 아닌데 강제 상태 변조 시 홈으로 튕겨냄
         // v10.2(260830) — members·settings_home도 같은 잠금. 주소창 #members 직접 진입이 뚫려 있었다.
-        if ((['members', 'settings_home'].includes(activeTab) && !isAdmin) || (activeTab === 'post_approval' && !canManagePosts)) {
+        if ((['members', 'settings_home'].includes(activeTab) && !isAdmin) || (activeTab === 'post_approval' && !canManagePosts) || (activeTab === 'cert_aalberts' && !canSeeCert)) {
             console.warn(`Unauthorized access to ${activeTab} blocked.`);
             setActiveTab('home');
             return;
@@ -642,7 +646,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
 
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
-    }, [activeTab, isAdmin, canManagePosts]);
+    }, [activeTab, isAdmin, canManagePosts, canSeeCert]);
 
     useEffect(() => {
         const checkPopup = async () => {
@@ -688,6 +692,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'process_by_model_category': return <ModelCategoryAnalysis />;
             case 'process_history': return <ProcessHistory />;
             case 'final': return <PlaceholderView title="최종검사 현황" icon={CheckCircle} />;
+            case 'cert_aalberts': return canSeeCert ? <CertAalberts /> : null;   /* 261218 성적서 관리 > Aalberts 품질보증서 이력(보기 전용 · 품질보증부) */
             case 'dev_notes': return <DevNotes user={user} />;
             case 'suggestions': return <Suggestions user={user} />;
             case 'post_approval': return canManagePosts ? <PostApproval user={user} /> : null;
@@ -881,6 +886,34 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                 최종검사
                             </div>
                         </button>
+
+                        {canSeeCert && (   /* 261218 성적서 관리 — 고객별 하위 탭(첫 탭 Aalberts). 품질보증부만 */
+                        <div>
+                            <button
+                                onClick={() => setCertExpanded(!certExpanded)}
+                                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors ${activeTab.startsWith('cert_')
+                                    ? 'bg-slate-800 text-white border-l-4 border-blue-500'
+                                    : 'text-slate-300 hover:bg-slate-800/60'
+                                    }`}
+                            >
+                                <div className="flex items-center">
+                                    <FileText className={`mr-3 h-5 w-5 ${activeTab.startsWith('cert_') ? 'text-blue-400' : 'text-slate-400'}`} />
+                                    성적서 관리
+                                </div>
+                                <ChevronDown className={`w-4 h-4 transition-transform ${certExpanded ? 'transform rotate-180' : ''} ${activeTab.startsWith('cert_') ? 'text-white' : 'text-slate-400'}`} />
+                            </button>
+                            {certExpanded && (
+                                <div className="mt-1.5 space-y-1.5 pl-6 border-l border-slate-700/50 ml-5">
+                                    <button
+                                        onClick={() => setActiveTab('cert_aalberts')}
+                                        className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-colors ${activeTab === 'cert_aalberts' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        Aalberts
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                        )}
 
                         {isAdmin && (
                             <div>
