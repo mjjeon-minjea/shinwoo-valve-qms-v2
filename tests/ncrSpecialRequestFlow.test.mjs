@@ -164,3 +164,14 @@ test('회수는 회람 부서 지정(대상·제외)은 남기고 회신·결재
     const create = readFileSync(new URL('../src/components/NCRCreate.jsx', import.meta.url), 'utf8');
     assert.match(create, /\.filter\(\(\[, v\]\) => v && v\.state !== 'skip'\)/);   // 이어쓰기는 skip 아닌 행을 회람 지정으로 복원
 });
+
+test('261218 특채요청 결재는 확인 상자를 거친 뒤에만 저장한다(26-083 오선택)', () => {
+    const source = readFileSync(new URL('../src/components/NCRDetail.jsx', import.meta.url), 'utf8');
+    const start = source.indexOf('const doSpecialRequestDecision');
+    const body = source.slice(start, source.indexOf('const doRequery', start));
+    const guard = body.indexOf('if (confirmed !== true)');
+    assert.ok(guard > 0 && guard < body.indexOf("act('특채요청"));                      // 저장(act)보다 앞에서 멈춘다
+    assert.match(source, /onClick=\{\(\) => doSpecialRequestDecision\(true\)\}/);   // 저장은 상자 안 「이대로 확정」뿐
+    assert.match(source, /setReqDecision\(key\); setReqConfirm\(false\);/);            // 다시 고르면 확인부터 다시
+    assert.match(source, /if \(m === 'requestDecision'\) \{ setReqDecision\(''\); setReqConfirm\(false\); \}/);   // 패널을 새로 열면 초기화
+});

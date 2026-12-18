@@ -122,6 +122,14 @@ const fmtWon = (n) => '₩' + Number(n || 0).toLocaleString();
    수리·현상태 사용 등 「쓰는 처리」로는 기술 검토가 선행되어야 하므로 기존대로 회수 → 특채 트랙. */
 const UNUSED_DISPS = ['폐기', '불채용(반송)'];
 const CONCESSION = '특채(Concession)';
+/* 261218 특채요청 부서장 5갈래 — [키, 이름, 설명, 확인 상자에 보일 「다음 차례」] */
+const REQ_DECISIONS = [
+    ['tech', '채택 · 기술검토 필요', '응용기술팀 기술문의 후 기존 특채판단 경로', '문서가 응용기술팀으로 넘어가 기술검토를 받습니다.'],
+    ['quality', '채택 · 품질 판단', '담당자 유형을 확정하고 2차 회람', '기술검토 없이 특채로 정하고, 부서 회람을 한 번 더 돌립니다.'],
+    ['deny', '승인불가 · 원안 유지', '원 처리방안으로 종합검토 계속', '특채요청을 받아들이지 않고, 원래 처리방안대로 종합검토를 계속합니다.'],
+    ['qa_rework', '반려 · 담당자 재검토', '품질보증부 내부 검토로 복귀', '품질보증부 담당자에게 되돌려 다시 검토하게 합니다.'],
+    ['request_rework', '반려 · 요청 부서 보완', '요청 부서가 새 933-16을 첨부해 재회신', '요청 부서로 되돌려 특채 요청서(933-16)를 다시 받습니다.']
+];
 /* 특채 전환(차장 확정 260829) — 회수·재발행 없이 같은 문서에 이력으로 남긴다.
    위험이 큰 「쓰는 처리」이므로 안전장치를 둘로 둔다.
      ① 수락 시 특채 유형을 반드시 고른다 (절차서 5.3.4·5.3.7)
@@ -287,6 +295,8 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     const [dispDecisions, setDispDecisions] = useState({}); // 종합검토: { [부서]: '수락'|'거절'|'반송' }
     const [concPick, setConcPick] = useState('');          // 특채 수락 시 특채 유형
     const [reqDecision, setReqDecision] = useState(''); // 특채요청 부서장 5갈래 — 070 ⑦ 미리 선택 없음(고르지 않으면 확정 불가)
+    const [reqConfirm, setReqConfirm] = useState(false); // 261218 결재 확정 전 확인 상자 — 고른 결정과 다음 차례를 한 번 더 보여 준다(26-083 오선택)
+    const reqPick = REQ_DECISIONS.findIndex(([k]) => k === reqDecision);
     /* B-21 품질비용 2단 산출 */
     const [deptCostOn, setDeptCostOn] = useState(false);                       // 회람 담당: 품질비용 있음 체크
     const [deptCosts, setDeptCosts] = useState([{ label: '', amount: '' }]);   // 회람 담당 입력 항목
@@ -672,7 +682,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
         act('종합검토 상신', patch, comment, extra);
     };
 
-    const doSpecialRequestDecision = () => {
+    const doSpecialRequestDecision = (confirmed) => {
         const g = qaGate();
         if (!g.ok) return setErr(g.msg);
         if (!reqDecision) return setErr('5갈래 중 하나를 고르세요.');   // 070 ⑦
@@ -681,6 +691,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
         const types = [...new Set(requests.map(({ req }) => req.qa_review.concession_type))];
         if (types.length !== 1) return setErr('동시에 상신된 특채 유형이 서로 다릅니다 — 담당자 재검토가 필요합니다.');
         if (['deny', 'qa_rework', 'request_rework'].includes(reqDecision) && !comment.trim()) return setErr('불가·반려 사유는 필수입니다.');
+        if (confirmed !== true) { setErr(null); return setReqConfirm(true); }   // 261218 「결재 확정」은 확인 상자만 띄운다 · 저장은 상자 안 「이대로 확정」(자리가 달라 두 번 눌러도 저장 안 됨)
 
         const at = nowIso();
         const type = types[0];
@@ -1052,7 +1063,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
             setReqAtts([]); setReqErr(null); pz.setHover(null); pz.pin(null);
         }
         if (m === 'qaSubmit') { setDispDecisions({}); setConcPick(provisionalConc); setStage1Items(seedStage1()); setZeroWhy(report.cost_stage1?.zero_why || ''); }
-        if (m === 'requestDecision') setReqDecision('');
+        if (m === 'requestDecision') { setReqDecision(''); setReqConfirm(false); }
         /* H-③: 패널을 열 때 증빙 담아둔 것도 비운다 — 직전에 열었다 닫은 문서의 사진이 남아 잘못 올라가는 것 방지 */
         if (m === 'close') { setS1Edits({}); setCostItems([{ label: '', amount: '' }]); setZeroWhy(''); setClosedAtts([]); setAttErr(null); pz.setHover(null); pz.pin(null); }
     };
@@ -1580,7 +1591,19 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             needComment commentLabel={dispRemandOn ? '(반송 사유 — 필수)' : dispConcOn ? '(특채요청서 검토·유형 판단 사유 — 필수)' : '(부서 회신 요약 + 처리방안 확정 사유 — 필수)'}>{qaExtra}</Panel> :
                         mode === 'requestDecision' ? <Panel {...panelBase}
                             title={`특채요청서 결재 — 품질부서장 5갈래${ro.isQaDeputy && !ro.isQaHead ? ' (차석 대결)' : ''}`}
-                            onSubmit={doSpecialRequestDecision} submitLabel="결재 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]"
+                            onSubmit={doSpecialRequestDecision}
+                            submitLabel={reqConfirm ? '위 상자에서 확인' : '결재 확정'}
+                            color={reqConfirm ? 'text-[#8a8a8a] bg-[#f5f5f5] border-[#e6e6e6]' : 'text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]'}
+                            footer={reqConfirm && reqPick >= 0 && (
+                                <div role="alert" className="rounded-[6px] border-2 border-[#1d1f20] bg-[#fffbeb] p-3 text-sm">
+                                    <div className="font-semibold text-[#0a0a0a]">이대로 결재할까요? — {'①②③④⑤'[reqPick]} {REQ_DECISIONS[reqPick][1]}</div>
+                                    <div className="mt-1 text-[#0a0a0a]">→ {REQ_DECISIONS[reqPick][3]}</div>
+                                    <div className="mt-2 flex items-center gap-2">
+                                        <button type="button" onClick={() => doSpecialRequestDecision(true)} disabled={saving} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>이대로 확정</button>
+                                        <button type="button" onClick={() => setReqConfirm(false)} disabled={saving} className={btnO}>다시 선택</button>
+                                    </div>
+                                </div>
+                            )}
                             commentLabel="(채택은 선택 · 승인불가/반려는 필수)">
                             <div className="space-y-3 text-sm">
                                 {pendingConcReqs.map(({ dept, req }) => (
@@ -1590,15 +1613,9 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                     </div>
                                 ))}
                                 <div className="space-y-2">
-                                    {[
-                                        ['tech', '채택 · 기술검토 필요', '응용기술팀 기술문의 후 기존 특채판단 경로'],
-                                        ['quality', '채택 · 품질 판단', '담당자 유형을 확정하고 2차 회람'],
-                                        ['deny', '승인불가 · 원안 유지', '원 처리방안으로 종합검토 계속'],
-                                        ['qa_rework', '반려 · 담당자 재검토', '품질보증부 내부 검토로 복귀'],
-                                        ['request_rework', '반려 · 요청 부서 보완', '요청 부서가 새 933-16을 첨부해 재회신']
-                                    ].map(([key, label, help]) => (
+                                    {REQ_DECISIONS.map(([key, label, help], i) => (
                                         <label key={key} className={`block rounded-[6px] border p-3 cursor-pointer ${reqDecision === key ? 'border-[#fde68a] bg-[#fffbeb]' : 'border-[#e6e6e6] bg-white'}`}>
-                                            <span className="flex items-center gap-2 font-semibold text-[#0a0a0a]"><input type="radio" name="req-decision" checked={reqDecision === key} onChange={() => setReqDecision(key)} />{label}</span>
+                                            <span className="flex items-center gap-2 font-semibold text-[#0a0a0a]"><input type="radio" name="req-decision" checked={reqDecision === key} onChange={() => { setReqDecision(key); setReqConfirm(false); }} />{'①②③④⑤'[i]} {label}</span>
                                             <span className="block ml-5 mt-1 text-xs text-[#636363]">{help}</span>
                                         </label>
                                     ))}
