@@ -421,7 +421,7 @@ const CertAalberts = () => {
                                 {rsel && (
                                     <div className="picked-box noprint">
                                         <span className="chip">선택 <b className="num">{rsel.no}</b></span>
-                                        <button type="button" className="btn" onClick={first(() => { setQ(rsel.no); setTab('coc'); })}>쓰인 보증서 보기</button>
+                                        <button type="button" className="btn" onClick={first(() => { setStage(0); setQ(rsel.no); setTab('coc'); })}>쓰인 보증서 보기</button>
                                         {rsel.file && <button type="button" className="btn" onClick={() => openFile(rsel.file)}>성적서 원본</button>}
                                     </div>
                                 )}
