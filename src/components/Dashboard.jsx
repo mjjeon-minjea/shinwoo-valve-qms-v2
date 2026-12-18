@@ -39,6 +39,21 @@ import InboundOverview from './InboundOverview';
 import InboundSuppliers from './InboundSuppliers';
 import InboundItems from './InboundItems';
 import InboundRecords from './InboundRecords';
+import NCRCreate from './NCRCreate';
+import NCRInbox from './NCRInbox';
+import NCRLedger from './NCRLedger';
+import NCRLegacy from './NCRLegacy';
+import NCRDashboard from './NCRDashboard';
+import { myTurnV101 as ncrMyTurnCheck, fetchNcrSettings } from './NCRDetail';
+import { isViewer } from '../lib/ncrRoles';
+
+/* 261210 부서별 · 열람 메뉴(테스트웹 087 · 261201 규칙을 메인에 맞춤). 사이드바 · 본문 · 주소창(#) 직접 진입이 모두 이 판정 하나를 쓴다.
+   품질보증부 · 운영 계정(isFullOperator) · 관리자(is_admin)는 지금처럼 전부. 관리자 화면 3개는 메인 기존 판정(isAdmin · canManagePosts)이 그대로 정한다. */
+const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
+const READER_TABS = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];
+const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
+const canOpenTab = (tab, fullMenu, reader) =>
+    reader ? READER_TABS.includes(tab) : (fullMenu || NON_QA_TABS.includes(tab) || ADMIN_TABS.includes(tab));
 import CertAalberts from './CertAalberts';
 // --- Helper Functions ---
 
@@ -595,6 +610,10 @@ const Home = ({ setActiveTab }) => {
 
 const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAddMember, onRefresh }) => {
     const canManagePosts = isFullOperator(user) || (user?.status === 'Active' && user?.legacy_post_manager === true);
+    const reader = isViewer(user);   // 261210 차장 결정 — 경영진(viewer)도 메인에서는 열람(reader)과 같은 6개 메뉴
+    const isQa = String(user?.company ?? '').trim() === '품질보증부';   // DB 규칙처럼 앞뒤 공백을 떼고 비교
+    const fullMenu = isQa || isFullOperator(user) || isAdmin === true;
+    const can = (tab) => canOpenTab(tab, fullMenu, reader);
     /* 261218 성적서 관리 = 승인된 품질보증부만 — 자료실 관리 조건에서 운영 계정을 뺀 것 (DB 정책 cert_ledger_select_quality_active 와 같음) */
     const canSeeCert = canManageResources(user) && !isFullOperator(user);
     // eslint-disable-next-line no-unused-vars
@@ -604,15 +623,38 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
         return hash ? hash : 'home';
     };
     const [activeTab, setActiveTab] = useState(getInitialTab); // Default to home (or current hash)
+    const [ncrInboxTarget, setNcrInboxTarget] = useState(null);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     useEffect(() => { setIsMenuOpen(false); }, [activeTab]);   // 070 N6 폰에서 메뉴를 고르면 닫힘(데스크톱 aside는 늘 lg:block이라 영향 없음)
     const [mainExpanded, setMainExpanded] = useState(true);
     const [inboundExpanded, setInboundExpanded] = useState(true);
     const [processExpanded, setProcessExpanded] = useState(true);
     const [adminExpanded, setAdminExpanded] = useState(true);
+    const [ncrExpanded, setNcrExpanded] = useState(true);
     const [certExpanded, setCertExpanded] = useState(true);
     const [showPopup, setShowPopup] = useState(false);
 
+    /* NCR Phase 4: 결재함 사이드바 배지 — 내 차례 건수(결재 가능 + 내 반려 문서) */
+    const [ncrSettings, setNcrSettings] = useState(null); // 없어도 canApprove가 기본 true로 간주
+    const [ncrMyTurn, setNcrMyTurn] = useState(0);
+
+    useEffect(() => { fetchNcrSettings().then(setNcrSettings).catch(() => {}); }, []);
+
+    useEffect(() => {
+        let alive = true;
+        const refresh = () => {
+            api.fetch('/ncr_reports')
+                .then(r => r.json())
+                .then(rows => {
+                    if (!alive) return;
+                    setNcrMyTurn((rows || []).filter(r => ncrMyTurnCheck(user, r, ncrSettings)).length);
+                })
+                .catch(() => {});
+        };
+        refresh(); // mount + activeTab 변경 시
+        const timer = setInterval(refresh, 60000); // 60초 폴링
+        return () => { alive = false; clearInterval(timer); };
+    }, [activeTab, user, ncrSettings]);
 
     // [QA 적용본] 이탈 방지용 깃발 및 히스토리 제어 로직 
     const isPopStateRef = useRef(false);
@@ -623,6 +665,12 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
         if ((['members', 'settings_home'].includes(activeTab) && !isAdmin) || (activeTab === 'post_approval' && !canManagePosts) || (activeTab === 'cert_aalberts' && !canSeeCert)) {
             console.warn(`Unauthorized access to ${activeTab} blocked.`);
             setActiveTab('home');
+            return;
+        }
+        // 261210 — 사이드바 · 본문과 같은 판정. 숨긴 화면은 홈으로, 작성 화면은 결재함으로(열람은 홈).
+        if (!canOpenTab(activeTab, fullMenu, reader)) {
+            console.warn(`Unauthorized access to ${activeTab} blocked.`);
+            setActiveTab(!reader && activeTab === 'ncr_create' ? 'ncr_inbox' : 'home');
             return;
         }
 
@@ -646,7 +694,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
 
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
-    }, [activeTab, isAdmin, canManagePosts, canSeeCert]);
+    }, [activeTab, isAdmin, canManagePosts, canSeeCert].concat(fullMenu, reader));   // 261219 앞 4개는 메인 성적서 잠금 시험(certAalbertsGate)이 글자 그대로 대조한다 — 부적합 메뉴 판정 2개는 뒤에 붙인다
 
     useEffect(() => {
         const checkPopup = async () => {
@@ -671,7 +719,13 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
         checkPopup();
     }, []);
 
+    const openNcrInInbox = (reportId) => {
+        setNcrInboxTarget(reportId);
+        setActiveTab('ncr_inbox');
+    };
+
     const renderContent = () => {
+        if (!can(activeTab)) return null;   // 261210 — 주소창 직접 진입도 그리기 전에 같은 판정으로 막는다
         switch (activeTab) {
             case 'home': return <Home setActiveTab={setActiveTab} />;
             case 'notices': return <NoticeBoard />;
@@ -692,6 +746,11 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'process_by_model_category': return <ModelCategoryAnalysis />;
             case 'process_history': return <ProcessHistory />;
             case 'final': return <PlaceholderView title="최종검사 현황" icon={CheckCircle} />;
+            case 'ncr_create': return isQa ? <NCRCreate user={user} /> : <NCRInbox user={user} />;
+            case 'ncr_inbox': return <NCRInbox user={user} targetReportId={ncrInboxTarget} onTargetConsumed={() => setNcrInboxTarget(null)} />;
+            case 'ncr_ledger': return <NCRLedger user={user} onProcess={openNcrInInbox} />;
+            case 'ncr_legacy': return <NCRLegacy />;
+            case 'ncr_dashboard': return <NCRDashboard />;   /* 261126 부적합 현황판(시안 · 더미 데이터 · 전 부서 보기) */
             case 'cert_aalberts': return canSeeCert ? <CertAalberts /> : null;   /* 261218 성적서 관리 > Aalberts 품질보증서 이력(보기 전용 · 품질보증부) */
             case 'dev_notes': return <DevNotes user={user} />;
             case 'suggestions': return <Suggestions user={user} />;
@@ -754,29 +813,34 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                     >
                                         공지사항
                                     </button>
+                                    {can('dev_notes') && (
                                     <button
                                         onClick={() => setActiveTab('dev_notes')}
                                         className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'dev_notes' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
                                     >
                                         개발자 노트
                                     </button>
+                                    )}
                                     <button
                                         onClick={() => setActiveTab('resources')}
                                         className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'resources' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
                                     >
                                         자료실
                                     </button>
+                                    {can('suggestions') && (
                                     <button
                                         onClick={() => setActiveTab('suggestions')}
                                         className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'suggestions' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
                                     >
                                         건의사항
                                     </button>
+                                    )}
                                 </div>
                             )}
                         </div>
 
                         {/* Inbound Inspection Menu Group */}
+                        {can('inbound_overview') && (
                         <div>
                             <button
                                 onClick={() => setInboundExpanded(!inboundExpanded)}
@@ -818,8 +882,10 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                 </div>
                             )}
                         </div>
+                        )}
 
                         {/* Process Inspection Menu Group */}
+                        {can('process_dashboard') && (
                         <div>
                             <button
                                 onClick={() => setProcessExpanded(!processExpanded)}
@@ -873,7 +939,9 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                 </div>
                             )}
                         </div>
+                        )}
 
+                        {can('final') && (
                         <button
                             onClick={() => setActiveTab('final')}
                             className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${activeTab === 'final'
@@ -886,6 +954,68 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                 최종검사
                             </div>
                         </button>
+                        )}
+
+                        {/* NCR (부적합 관리) Menu Group */}
+                        <div>
+                            <button
+                                onClick={() => setNcrExpanded(!ncrExpanded)}
+                                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${activeTab.startsWith('ncr_')
+                                    ? 'bg-slate-800 text-white border-l-4 border-blue-500'
+                                    : 'text-slate-300 hover:bg-slate-800/60'
+                                    }`}
+                            >
+                                <div className="flex items-center">
+                                    <AlertTriangle className={`mr-3 h-5 w-5 ${activeTab.startsWith('ncr_') ? 'text-blue-400' : 'text-slate-400'}`} />
+                                    부적합 관리
+                                </div>
+                                <ChevronDown className={`w-4 h-4 transition-transform ${ncrExpanded ? 'transform rotate-180' : ''} ${activeTab.startsWith('ncr_') ? 'text-white' : 'text-slate-400'}`} />
+                            </button>
+
+                            {ncrExpanded && (
+                                <div className="mt-1.5 space-y-1.5 pl-6 border-l border-slate-700/50 ml-5">
+                                    <button
+                                        onClick={() => setActiveTab('ncr_dashboard')}
+                                        className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ncr_dashboard' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        부적합 현황판
+                                    </button>
+                                    {can('ncr_create') && isQa && (   /* 작성은 품질보증부만 — 아래 renderContent 의 ncr_create 판정과 같다 */
+                                        <button
+                                            onClick={() => setActiveTab('ncr_create')}
+                                            className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ncr_create' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                        >
+                                            보고서 작성
+                                        </button>
+                                    )}
+                                    {can('ncr_inbox') && (
+                                    <button
+                                        onClick={() => { setActiveTab('ncr_inbox'); setIsMenuOpen(false); }}
+                                        className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ncr_inbox' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        결재함
+                                        {ncrMyTurn > 0 && (
+                                            <span className="ml-auto min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center text-[10px] font-bold rounded-full bg-red-500 text-white">
+                                                {ncrMyTurn}
+                                            </span>
+                                        )}
+                                    </button>
+                                    )}
+                                    <button
+                                        onClick={() => setActiveTab('ncr_ledger')}
+                                        className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ncr_ledger' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        부적합 대장
+                                    </button>
+                                    <button
+                                        onClick={() => setActiveTab('ncr_legacy')}
+                                        className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ncr_legacy' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        과거 부적합 조회
+                                    </button>
+                                </div>
+                            )}
+                        </div>
 
                         {canSeeCert && (   /* 261218 성적서 관리 — 고객별 하위 탭(첫 탭 Aalberts). 품질보증부만 */
                         <div>
@@ -915,7 +1045,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                         </div>
                         )}
 
-                        {isAdmin && (
+                        {isAdmin && can('members') && (
                             <div>
                                 <button
                                     onClick={() => setAdminExpanded(!adminExpanded)}
@@ -957,6 +1087,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                             </div>
                         )}
 
+                        {can('weekly_report') && (
                         <div className="pt-4 mt-4 border-t border-slate-700/50">
                             <h3 className="px-3 text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">
                                 업무 관리
@@ -998,9 +1129,11 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                 </div>
                             </button>
                         </div>
+                        )}
                     </nav>
 
                     {/* Additional Menu Section Mockup */}
+                    {fullMenu && (   /* 261210 리포트 관리(목업)도 다른 부서 · 열람에는 숨긴다 */
                     <div className="mt-8">
                         <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">
                             Settings
@@ -1012,6 +1145,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                             </button>
                         </nav>
                     </div>
+                    )}
                 </div>
             </aside>
 

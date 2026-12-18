@@ -46,7 +46,8 @@ export const UserProvider = ({ children }) => {
                 ...profile,
                 id: authUser.id, // 진짜 Auth UUID 부여
                 profileId: profile.id,
-                isAdmin: profile.is_admin === true
+                isAdmin: profile.is_admin === true,
+                company: typeof profile.company === 'string' ? profile.company.trim() : profile.company   // 261215 부서명 앞뒤 공백은 같은 부서로 본다(메인 DB 규칙 btrim 과 같은 기준)
             };
             setUser(finalUser);
         } catch (err) {

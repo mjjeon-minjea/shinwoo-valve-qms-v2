@@ -85,7 +85,7 @@ test('source integration: shared local/serverless handler and no users raw CRUD/
     assert.match(server,/legacy_post_manager/);assert.match(server,/users/);
     const ctx=source('src/contexts/UserContext.jsx');assert.doesNotMatch(ctx,/check_legacy_password|migrateUser|\.select\(['"]\*['"]\)/);
     assert.match(ctx,/profileId: profile.id/);assert.match(ctx,/profile.status !== 'Active'/);
-    const dashboard=source('src/components/Dashboard.jsx');assert.doesNotMatch(dashboard,/NcrInbox|NcrDetail|qms_test_account|ncr_inbox|ncr_records/);
+    const dashboard=source('src/components/Dashboard.jsx');assert.doesNotMatch(dashboard,/qms_test_account/);
 });
 test('real in-memory json-server: canonical paths, raw DB/nested/expansion denial, safe reads and frozen manager',async()=>{
     const fn=source('server.js').match(/export async function localIdentityBoundary[\s\S]*?(?=\nserver.use\(localIdentityBoundary\))/)[0]
@@ -128,4 +128,13 @@ test('real in-memory json-server: canonical paths, raw DB/nested/expansion denia
         assert.equal(router.db.get('dev_notes').find({id:'d1'}).value().status,'published');
         assert.deepEqual((await request('/tasks/t1')).body,{id:'t1',userId:'u1'});
     } finally { await new Promise(resolve=>server.close(resolve)); }
+});
+test('261210 경영진(viewer)·열람(reader) 역할은 회원관리 저장 때 그대로 유지된다(관리자 체크는 여전히 못 바꿈)',async()=>{
+    for(const role of ['viewer','reader']){
+        const f=fixture();assert.equal((await f.request({auth_id:uuid(2),role,name:'Before',rank:'사원',company:'생산부',status:'Active',password:''})).statusCode,200);
+        assert.equal(f.rows[1].role,role);assert.equal(f.rows[1].is_admin,false);assert.equal(f.calls.auth,0);
+    }
+    const ui=source('src/components/UserManagement.jsx');
+    for(const role of ['viewer','reader']) assert.equal(ui.split(`<option value="${role}">`).length-1,2,role);
+    assert.match(ui,/member\.role === 'viewer' \? '경영진\(보기 전용\)'/);assert.match(ui,/member\.role === 'reader' \? '열람\(보기 전용\)'/);
 });

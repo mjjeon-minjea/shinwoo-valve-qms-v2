@@ -119,7 +119,9 @@ const UserManagement = ({ members, onDeleteMember, onEditMember, onAddMember, on
                                     }`}>
                                         {member.role === 'admin' ? '최고 관리자 (통합 승인)' : 
                                          member.role === 'director' ? '작성+검토+승인' : 
-                                         member.role === 'manager' ? '작성+검토' : '작성'}
+                                         member.role === 'manager' ? '작성+검토' :
+                                         member.role === 'viewer' ? '경영진(보기 전용)' :
+                                         member.role === 'reader' ? '열람(보기 전용)' : '작성'}
                                     </span>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap">
@@ -197,6 +199,8 @@ const UserManagement = ({ members, onDeleteMember, onEditMember, onAddMember, on
                                     <option value="employee">작성</option>
                                     <option value="manager">작성+검토</option>
                                     <option value="director">작성+검토+승인</option>
+                                    <option value="viewer">경영진(보기 전용)</option>
+                                    <option value="reader">열람(보기 전용)</option>
                                     {editingUser.role === 'admin' && <option value="admin">최고 관리자 (통합 승인)</option>}
                                 </select>
                             </div>
@@ -257,6 +261,8 @@ const UserManagement = ({ members, onDeleteMember, onEditMember, onAddMember, on
                                     <option value="employee">작성</option>
                                     <option value="manager">작성+검토</option>
                                     <option value="director">작성+검토+승인</option>
+                                    <option value="viewer">경영진(보기 전용)</option>
+                                    <option value="reader">열람(보기 전용)</option>
                                 </select>
                             </div>
                             <div>

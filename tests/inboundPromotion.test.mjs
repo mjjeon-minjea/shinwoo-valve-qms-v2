@@ -60,7 +60,7 @@ test('manual sync unit path: explicit token POST, confirmed failure propagates (
 });
 test('selected routes only and sync mock fallback absent; only ten-minute inbound cron',()=>{
     const d=source('src/components/Dashboard.jsx');for(const name of ['inbound_overview','inbound_suppliers','inbound_items','inbound_records'])assert.match(d,new RegExp(`case '${name}'`));
-    assert.match(d,/case 'inbound_status': return <InboundItems initialTab="ncr"/);assert.doesNotMatch(d,/NcrInbox|NcrRecords|NcrDetail|qms_test_account/);
+    assert.match(d,/case 'inbound_status': return <InboundItems initialTab="ncr"/);assert.doesNotMatch(d,/qms_test_account/);
     assert.doesNotMatch(source('api/sync-sheets.js'),/MOCK_CSV|가상 Mock/);
     assert.deepEqual(JSON.parse(source('vercel.json')).crons,[{path:'/api/sync-sheets',schedule:'*/10 * * * *'}]);
 });

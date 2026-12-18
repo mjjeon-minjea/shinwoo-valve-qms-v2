@@ -202,6 +202,17 @@ server.post('/api/sync-sheets', async (req, res) => {
     }
 });
 
+// POST /api/ncr-notify — 발행승인 요청 알림 메일 (Vercel 함수 호출 대행, 261015)
+server.post('/api/ncr-notify', async (req, res) => {
+    try {
+        const notify = await import('./api/ncr-notify.js');
+        await notify.default(req, res);
+    } catch (error) {
+        console.error('[Local Notify Route Error]', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // raw json-server의 신원 변경/비공개 노트 우회는 router 전에 거부한다.
 export async function localIdentityBoundary(req, res, next) {
     let parts;

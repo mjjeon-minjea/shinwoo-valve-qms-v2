@@ -30,7 +30,7 @@ export default async function handler(req, res) {
         if (!body || Array.isArray(body) || Object.keys(body).some(k => !['auth_id', 'password', ...fields].includes(k))
             || typeof body.auth_id !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.auth_id)
             || fields.some(k => k in body && (typeof body[k] !== 'string' || body[k].length > 200))
-            || ('role' in body && !['employee', 'manager', 'director', 'admin'].includes(body.role))
+            || ('role' in body && !['employee', 'manager', 'director', 'admin', 'viewer', 'reader'].includes(body.role))
             || ('status' in body && !['Active', 'Pending', 'Inactive'].includes(body.status))
             || ('password' in body && (typeof body.password !== 'string' || (body.password.trim() && body.password.length < 6)))) {
             return res.status(400).json({ error: '허용 필드/값 또는 대상 Auth 식별자 오류' });

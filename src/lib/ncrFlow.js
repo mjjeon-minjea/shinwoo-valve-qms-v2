@@ -1,0 +1,224 @@
+/* NCR 결재 흐름 세대 판정 — 단일 정의점 (v10.2 G-⑦)
+   배경: `flow_ver === 'v10.1'` 정확일치가 NCRDetail·NCRPrint 두 곳에 독립 중복돼 있었다.
+   F영역 회귀 실측(08-22, #44)에서 정상 문서의 flow_ver를 'v10.2'로 바꾸자
+   ─ 상세: 「구 흐름 문서」로 재분류 → 5단계 게이트·부서 회람표·종합검토 블록 소실
+   ─ 인쇄: 결재란 5칸 → 2칸, 「부적합 코드」 행 소실
+   이 재현됐다. 즉 버전을 올리는 순간 정상 문서가 통째로 레거시로 떨어진다.
+
+   그래서 판정 기준을 뒤집는다 — 「새 흐름을 열거」하지 않고 「레거시를 열거」한다.
+   레거시 = flow_ver가 'v10.0' 이거나 값이 없는 문서(그 시절 문서는 값 자체가 없다).
+   그 외(v10.1 · v10.2 · 앞으로 나올 v10.3 · v11 …)는 전부 새 흐름이다.
+   앞으로 버전이 올라가도 이 파일을 고칠 필요가 없다.
+
+   위치: NCRDetail은 NCRPrint를 import하므로(NCRDetail.jsx:4) 판정 함수를 NCRDetail에 두면
+   NCRDetail↔NCRPrint 순환 import가 된다 — 이 코드베이스가 fetchPrintSettings에서
+   이미 같은 이유로 피한 구조다(NCRPrint.jsx 주석). 그래서 의존이 없는 lib에 둔다.
+   기존 호출 관례(`from './NCRDetail'`)를 위해 NCRDetail이 그대로 re-export한다. */
+
+/* 레거시 흐름(v10.0 단선 결재) 문서인가 */
+export const isLegacyFlow = (r) => {
+    const v = String(r?.flow_ver ?? '').trim();
+    return v === '' || v === 'v10.0';
+};
+
+/* 새 흐름(v10.1 이후 5단계 결재) 문서인가 */
+export const isNewFlow = (r) => !isLegacyFlow(r);
+
+/* ── v10.2 I-① 상태 이름표 (절차서 용어) ──
+   차장 요청(08-23): 화면·인쇄물·대장·CSV에 절차서 용어가 보여야 한다.
+   그런데 status 문자열은 NCRDetail·NCRPrint·NCRInbox·NCRLedger·NCRCreate 5개 파일에서
+   60군데 넘게 === / includes() / switch-case로 비교된다(myTurnV101의 case 문이 대표적).
+   저장값을 바꾸면 그 중 하나만 놓쳐도 그 문서는 「내 차례」에서 사라지고 결재 버튼이 영영 안 뜬다.
+   → 저장값(status)은 그대로 두고 「보여줄 이름」만 이 표에서 갈아끼운다.
+     비교·분기 로직은 저장값을 그대로 쓰므로 한 글자도 건드리지 않는다.
+
+   배지 색상 맵(STATUS_BADGE)의 키도 저장값 그대로 둔다 — 색은 안 바뀌고 라벨만 바뀐다.
+
+   ⚠ 이 표에 없는 값은 입력값을 그대로 돌려준다(폴백).
+     새 상태가 생겨도, 레거시 값('발행'·'특채 판단')이 와도 화면이 비지 않는다. */
+export const STATUS_LABEL = {
+    '회람중': '처리방안-회람중',
+    '종합검토': '처리방안-회신완료',
+    '특채요청 결재 대기': '처리방안-특채요청결재대기',
+    '특채판단': '처리방안-특채판단',
+    '특채승인 대기': '처리방안-특채승인대기',
+    '최종승인 대기': '처리방안-최종승인대기',
+    '처리중': '처리확인',                    // 절차서 5.5.1 「처리확인·부서장 승인」
+    '종결승인 대기': '처리확인-종결승인대기'
+};
+
+/* 저장값 → 보여줄 이름. 표에 없으면 입력값 그대로(폴백) */
+export const statusLabel = (status) => {
+    const s = status == null ? '' : String(status);
+    return STATUS_LABEL[s] || s;
+};
+
+/* 처리방안 구용어는 저장값을 바꾸지 않고 화면·인쇄·CSV에서만 절차서 정본으로 표시한다. */
+const LEGACY_DISPOSITION_LABELS = new Set(['반송', '불채용', '반품']);
+export const dispositionLabel = (value) => {
+    const s = value == null ? '' : String(value);
+    return LEGACY_DISPOSITION_LABELS.has(s) ? '불채용(반송)' : s;
+};
+
+/* 261217 기술문의 건은 특채승인 전까지 처리방안이 작성자가 고른 잠정값이다(확정 = 특채승인이 덮어씀).
+   화면 · 인쇄물 · 현황판 · 대장에서 확정값과 섞지 않는다. */
+const PROVISIONAL_STATUSES = ['작성중', '발행승인 대기', '기술문의', '특채판단', '특채승인 대기'];
+export const isProvisionalDisp = (r) => !!r?.tech_flag && PROVISIONAL_STATUSES.includes(r?.status || '');
+/* 보여 줄 처리방안 — 잠정이면 「(잠정)」, 기술문의 빈칸은 「기술 회신 후 결정」, 그 밖 빈칸은 '' */
+export const dispositionShown = (r) => {
+    const d = dispositionLabel(r?.disposition);
+    if (!isProvisionalDisp(r)) return d;
+    return d ? `${d} (잠정)` : '기술 회신 후 결정';
+};
+
+/* 261217 상신자 = 지금 상태로 올린 마지막 이력 행. '처분방안 변경'은 상태를 올리지 않는 덧붙임 이력(B-20 수락 · 데이터 정정)이라 뺀다 */
+export const lastSubmitRow = (history) => [...(history || [])].reverse().find(h => h.action !== '처분방안 변경');
+
+const blankReview = (roundNo, history, state, plan) => ({
+    round_no: roundNo,
+    ...(history.length ? { review_rounds: history } : {}),
+    /* 이 차수가 검토하는 처리방안 — 차수가 보존(review_rounds)되면 「몇 차가 어느 안에 대한 의견인지」의 근거.
+       시작 시점에 찍는 이유: 보존 시점의 report.disposition은 경로마다 이미 바뀌었거나(기술트랙) 아직 안 바뀌어(품질판단) 믿을 수 없다. */
+    ...(plan?.disp != null ? { disp: plan.disp } : {}),
+    ...(plan?.conc ? { conc: plan.conc } : {}),
+    state,
+    staff_email: null,
+    staff_name: null,
+    opinion: null,
+    staff_cmt: '',
+    staff_at: null,
+    head_name: null,
+    head_cmt: '',
+    head_at: null,
+    deputy: false,
+    remand_note: ''
+});
+
+/* 기존 회신을 부서 row 안에 보존하고 다음 회차만 비운다.
+   기술문의 row는 본회람이 아니므로 그대로 둔다. */
+export const startNextReviewRound = (reviews, selectedDepartments, allDepartments = [], plan = null) => {
+    const src = reviews || {};
+    const selected = new Set(selectedDepartments || []);
+    const depts = new Set([
+        ...Object.keys(src).filter(d => d !== '응용기술팀'),
+        ...(allDepartments || []),
+        ...selected
+    ]);
+    const next = {};
+
+    if (src['응용기술팀']) next['응용기술팀'] = src['응용기술팀'];
+
+    depts.forEach(dept => {
+        const row = src[dept] || {};
+        const history = Array.isArray(row.review_rounds) ? [...row.review_rounds] : [];
+        const storedRound = row.round_no;
+        const snapshot = { ...row };
+        delete snapshot.review_rounds;
+        delete snapshot.round_no;
+        const hasRound = Object.keys(snapshot).length > 0;
+        const roundNo = hasRound ? Number(storedRound || 1) : 0;
+        if (hasRound) history.push({ round_no: roundNo, ...snapshot });
+        next[dept] = blankReview(roundNo + 1, history, selected.has(dept) ? 'wait' : 'skip', plan);
+    });
+
+    return next;
+};
+
+/* 지난 회람 차수가 검토한 처리방안 이름.
+   차수 시작 때 찍은 disp가 없으면(작성 화면이 만드는 1차 · 이 기능 전 문서) 문서의 첫 처리방안으로 폴백 —
+   disposition_prev가 있으면 그것(값이 ''여도 「미정」), 없으면 disposition. */
+export const reviewedDispLabel = (row, report) => {
+    const stamped = row?.disp !== undefined && row?.disp !== null;
+    const prev = report?.disposition_prev;
+    const disp = stamped ? row.disp : (prev !== undefined && prev !== null ? prev : report?.disposition);
+    const label = dispositionLabel(disp) || '미정';
+    return stamped && row.conc ? `${label} · ${row.conc}` : label;
+};
+
+/* 품질비용 줄 합계 — 회수(recovery: 업체 감액·청구로 돌려받는 돈)는 비용이 아니므로 따로 센다 */
+export const costTotals = (items) => (items || []).reduce((t, c) => {
+    const n = Number(String(c?.amount ?? '').replace(/[^0-9]/g, '')) || 0;
+    if (c?.recovery) t.recovery += n; else t.cost += n;
+    return t;
+}, { cost: 0, recovery: 0 });
+/* 저장된 비용 줄 → 입력칸 줄(금액은 글자). 회수 표시를 버리면 회수가 비용으로 둔갑한다(부서 재회신 결함) */
+export const costRowsForEdit = (items) => (items || []).map(c => ({ label: c?.label || '', amount: String(c?.amount ?? ''), ...(c?.recovery ? { recovery: true } : {}) }));
+
+/* 최종반려 때 최신 보존 회차의 처리방안 요청을 다시 미해결로 연다. */
+export const reopenLatestDispositionRequests = (reviews) => {
+    const next = { ...(reviews || {}) };
+    let count = 0;
+
+    Object.entries(next).forEach(([dept, row]) => {
+        if (dept === '응용기술팀' || row?.disp_req) return;
+        const history = Array.isArray(row?.review_rounds) ? row.review_rounds : [];
+        const archived = [...history].reverse().find(x => x?.disp_req?.resolved);
+        if (!archived) return;
+        const request = { ...archived.disp_req };
+        delete request.resolved;
+        delete request.resolved_by;
+        delete request.resolved_at;
+        next[dept] = { ...row, disp_req: request };
+        count += 1;
+    });
+
+    return { reviews: next, count };
+};
+
+const SPECIAL_REQUEST_DECISIONS = new Set([
+    '특채요청 채택·기술검토',
+    '특채요청 채택·품질판단',
+    '특채요청 승인불가',
+    '특채요청 반려·담당자 재검토',
+    '특채요청 반려·요청부서 보완'
+]);
+
+/* 마지막 담당자 상신 뒤의 결재만 같은 회차 결재로 본다. */
+export const latestSpecialRequestApprovalCycle = (history) => {
+    const rows = Array.isArray(history) ? history : [];
+    let submitIndex = -1;
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+        if (rows[i]?.action === '특채요청 검토 상신') { submitIndex = i; break; }
+    }
+    if (submitIndex < 0) return { submit: null, decision: null };
+    let decision = null;
+    for (let i = rows.length - 1; i > submitIndex; i -= 1) {
+        if (SPECIAL_REQUEST_DECISIONS.has(rows[i]?.action)) { decision = rows[i]; break; }
+    }
+    return { submit: rows[submitIndex], decision };
+};
+
+/* 비관리 사용자에게 /users 목록이 비어도 기존 회람 부서를 잃지 않는다. */
+export const reviewDepartmentOptions = (reviews, knownDepartments = []) => [...new Set([
+    ...(knownDepartments || []),
+    ...Object.keys(reviews || {}).filter(dept => dept !== '응용기술팀')
+])].sort();
+
+export const activeReviewDepartments = (reviews, options) => (options || [])
+    .filter(dept => reviews?.[dept] && reviews[dept].state !== 'skip');
+
+/* 저장값은 유지하고 사용자에게 보이는 특채 하위유형만 구분한다. */
+export const concessionTypeLabel = (value) => value === '수리' ? '특채-수리' : (value || '');
+
+/* 073 — 회수: 회람 부서 지정(대상·제외)은 남기고 회신·결재 기록은 비운다.
+   작성 화면 임시저장(buildReviews)과 같은 모양이라 이어쓰기가 부서 지정을 그대로 복원한다(기본 3부서로 덮지 않음 — 069 W3-D3).
+   담당자 칸은 그 부서의 마지막 기록 — 회신이 있었으면 회신자(회신 때 덮어씀). 처음 지정자는 따로 보관하지 않음 · 이어쓰기에서 확인·변경.
+   기술트랙은 본회람을 특채판단 때 정하므로 빈 객체(작성 화면 buildReviews와 같음). */
+export const recallReviews = (report) => (report?.tech_flag ? {} : Object.fromEntries(
+    Object.entries(report?.reviews || {}).map(([dept, row]) => [dept, {
+        state: row?.state === 'skip' ? 'skip' : 'wait',
+        staff_email: row?.staff_email || null,
+        staff_name: row?.staff_name || null,
+        opinion: null, staff_cmt: '', staff_at: null,
+        head_name: null, head_cmt: '', head_at: null,
+        deputy: false, remand_note: ''
+    }])
+));
+
+/* 현상태 무효(12-04 · NCR 26-079) — 회수 없이 무효 상신할 수 있는 상태.
+   회수는 기술 회신·회람 회신을 지우므로, 회람 중인 문서는 지금 모습 그대로 무효로 남길 수 있게 한다. */
+export const VOIDABLE_STATUSES = ['작성중', '회람중'];
+/* 무효 반려 때 돌아갈 상태 = 상신 때 적어 둔 상태(void_req.from). 이 기능 전 상신(from 없음)은 종전대로 작성중 */
+export const voidReturnStatus = (report) => (VOIDABLE_STATUSES.includes(report?.void_req?.from) ? report.void_req.from : '작성중');
+/* 진행 중에 무효가 된 문서 — 회신이 남아 있으므로 인쇄물이 2~5번 칸·별지를 그대로 찍는다 */
+export const voidKeepsBody = (report) => report?.status === '무효' && voidReturnStatus(report) !== '작성중';
