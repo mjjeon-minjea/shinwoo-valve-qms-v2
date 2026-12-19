@@ -766,7 +766,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'weekly_report': return <WeeklyReport user={user} />;
             case 'weekly_status': return <WeeklyStatus />;
             case 'schedule': return <CalendarView user={user} />;
-            default: return <InboundOverview setActiveTab={setActiveTab} />;
+            default: return <InboundOverview setActiveTab={setActiveTab} readOnly={viewer} />;
         }
     };
 

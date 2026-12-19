@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import fetch from 'node-fetch';
 import { createClient } from '@supabase/supabase-js';
+import { createHash } from 'node:crypto';
 import { isViewer } from '../src/lib/ncrRoles.js';
 
 // Node.js 환경변수 로드
@@ -156,14 +157,7 @@ const STANDARD_CATEGORIES = new Set([
 // Supabase 클라이언트 생성. RLS-enabled cache/log tables require service_role access.
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// 로컬 검증 단계(STAGE 1)용 가상 Mock CSV 데이터 (구글 시트가 없을 때의 폴백)
-const MOCK_CSV = `품목번호,제품명,입고일,업체명,입고,검사(함수),부적합,인수검사 보고서 번호,업태(함수),부적합 유형
-ITEM-SW-V01,게이트밸브 100A,2026-05-29,강남금속,150,150,2,SR-20260529-001,외주가공,주물치수부적합
-ITEM-SW-V02,글로브밸브 50A,2026-05-29,신우산업,80,80,0,SR-20260529-002,주물류,
-ITEM-SW-V03,체크밸브 80A,2026-05-29,한성정밀,120,120,5,SR-20260529-003,외주가공,흠집 및 도장 불량
-ITEM-SW-V04,스트레이너 65A,2026-05-29,삼영금속,200,200,3,SR-20260529-004,주물류,주물부적합
-ITEM-SW-V05,감압밸브 40A,2026-05-29,신우정밀,50,50,1,SR-20260529-005,외주가공,나사산 가공 오류
-ITEM-SW-V06,버터플라이밸브 150A,2026-05-29,동양금속,90,90,4,SR-20260529-006,외주가공,조립 뻑뻑함`;
+
 
 /* ── 042 P8 : 호출 인증 ────────────────────────────────────────────────────────
    이 함수는 그전까지 **아무나 부를 수 있었다**. 인증 코드가 한 줄도 없었고,
@@ -199,6 +193,7 @@ async function authorize(req) {
         });
         const { data, error } = await authClient.auth.getUser(token);
         if (!error && data?.user) {
+          // 보기 전용(경영진·열람)은 동기화를 못 한다 — 테스트웹 12-01분(2f9d22c·1a3ca2a)과 같은 줄.
           const { data: profile, error: profileError } = await supabase.from('users').select('role').eq('auth_id', data.user.id).maybeSingle();
           if (profileError) throw profileError;
           if (isViewer(profile)) return { ok: false, viewer: true };
@@ -215,6 +210,145 @@ async function authorize(req) {
 }
 
 // Vercel Serverless Function 핸들러
+export function buildLedgerRecord(row, index, categories = {}) {
+  const supplier = (row['업체명'] || '').trim();
+  const itemName = (row['제품명'] || '').trim();
+  const date = (row['입고일'] || '').trim();
+  const number = key => parseInt((row[key] || '0').replace(/,/g, ''), 10) || 0;
+  const totalQuantity = number('입고');
+  const defectQuantity = String(row['부적합'] ?? '').trim() === '-' ? null : number('부적합');
+  const result = defectQuantity === null ? '판정 보류' : defectQuantity > 0 ? '불합격' : '합격';
+  const defectType = (row['부적합 유형'] || '').trim();
+  const legacy = Buffer.from(`${supplier}_${itemName}_${date}_${totalQuantity}`).toString('base64').replace(/[^a-zA-Z0-9]/g, '').substring(0, 20);
+  return { id: `${legacy}_${index}`, date: date || new Date().toISOString().split('T')[0],
+    supplier: supplier || '미지정업체', itemName: itemName || '미지정제품', totalQuantity,
+    inspectionQuantity: number('검사(함수)'), defectQuantity,
+    result,
+    defectType: defectType ? `[${result === '판정 보류' ? result : categories[defectType] || '합격'}] ${defectType}` : '',
+    inspectionReportNo: (row['인수검사 보고서 번호'] || '없음').trim() || '없음',
+    itemType: (row['업태(함수)'] || '외주가공').trim(), item_code: (row['품목번호'] || '').trim(),
+    receiptOrder: row.receiptOrder, drawingMark: row.drawingMark };
+}
+
+// 검사원이 입력 직후 고친 최근 줄(입고일이 KST 오늘 ±7일, 10행 이하, 측정 미연결)만 HOLD 없이 교체한다.
+const RECENT_EDIT_DAYS = 7, RECENT_EDIT_MAX = 10;
+const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+// 달력에 있는 YYYY-MM-DD 만 참(Date.parse 는 2/31 을 3/3 으로 보정하므로 왕복 비교).
+const isIsoDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+const isRecentDate = (date, today) => isIsoDate(date) && Math.abs(Date.parse(today) - Date.parse(date)) <= RECENT_EDIT_DAYS * 864e5;
+
+// src/lib/inboundSpc.js measurementLedgerLookup 과 같은 규칙(화면 연결 규칙). 서버는 그 파일을 import 못 한다
+// (확장자 없는 import · 브라우저 supabase 의존). 규칙이 바뀌면 둘 다 고친다 — 시험이 둘의 결과를 대조한다.
+function ledgerLookup(inspections) {
+  const key = (ri, part) => {
+    const pair = [String(ri ?? '').trim(), String(part ?? '').trim()];
+    return pair.some(v => !v || v === '-' || v === '없음') ? null : JSON.stringify(pair);
+  };
+  const unique = new Map();
+  for (const row of inspections || []) {
+    const id = key(row?.inspectionReportNo, row?.item_code);
+    if (id) unique.set(id, unique.has(id) ? null : row);
+  }
+  return measurement => unique.get(key(measurement.ri_no, measurement.part_no)) ?? null;
+}
+
+export function splitLedgerRows(rows, main = false) {
+  const ready = [], pending = [], undated = [];
+  rows.forEach((row, index) => {
+    const date = (row['입고일'] || '').trim();
+    const source_row = row.__source_row ?? index + 2;
+    if (main && !date) {
+      pending.push({source_row, reason:'입고일 공란'});
+      undated.push({row, index});
+      return;
+    }
+    if (main && (!isIsoDate(date) || !row['업체명']?.trim() || !row['제품명']?.trim())) {
+      throw new Error(`대장 ${source_row}행 입고일·업체·품명 형식 오류: HOLD`);
+    }
+    ready.push({row, index});
+  });
+  return {ready, pending, undated};
+}
+
+export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', cachedMap = {}, undated = [], today = kstToday()) {
+  if (!['legacy','source'].includes(mode)) throw new Error('explicit ledger identity mode required');
+  const url = new URL(sourceUrl);
+  const source = `${url.origin}${url.pathname}?gid=${url.searchParams.get('gid') || ''}`;
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  const body = row => JSON.stringify(['date','supplier','itemName','inspectionReportNo','itemType','result','item_code'].map(k => String(row[k] ?? ''))
+    .concat(['totalQuantity','inspectionQuantity','defectQuantity'].map(k => Number(row[k] || 0)), String(row.defectType || '').replace(/^\[[^\]]*\]\s*/, '')));
+  const before = new Map(existing.map(row => [row.id,row]));
+  const matches = new Map();
+  // ponytail: one approved MAIN ledger; scope category seeds per source if multiple ledgers are approved.
+  const sourceCategories = new Map();
+  if (mode === 'source') for (const row of existing) {
+    if (row.result === '판정 보류') continue;
+    const match = String(row.defectType || '').match(/^\[([^\]]+)\]\s*(.+)$/);
+    if (!row.id.startsWith('sheet_') || !match) continue;
+    const term = match[2].trim(), category = normalizeStandardCategory(match[1]);
+    sourceCategories.set(term, sourceCategories.has(term) && sourceCategories.get(term) !== category ? null : category);
+  }
+  for (const row of existing) { const key=body(row); matches.set(key,[...(matches.get(key)||[]),row.id]); }
+  const seen = new Map(), used = new Set();
+  let partFixes = 0;
+  const planned = records.map(({receiptOrder = '', drawingMark = '', ...row}) => {
+    // M/O는 식별 전용이다. 입고수량·시트 행번호는 키에 넣지 않고, DB에 별도 열을 쓰지 않는다.
+    const fields = [row.date, row.supplier, row.itemName, row.inspectionReportNo];
+    if (mode === 'source') fields.push(receiptOrder, drawingMark);
+    const key = JSON.stringify(fields.map(v => String(v ?? '')));
+    const occurrence = seen.get(key) || 0; seen.set(key,occurrence+1);
+    if (mode === 'source' && occurrence) throw new Error('duplicate source business key: HOLD');
+    let id = `sheet_${hash(JSON.stringify([source,key,occurrence]))}`;
+    const fail = () => { const e=new Error('대장 source/내용 충돌 또는 미승인 정정: 쓰기 전 HOLD'); e.code='LEDGER_SOURCE_HOLD'; throw e; };
+    if (mode === 'legacy') {
+      if (before.has(row.id)) { if (body(before.get(row.id))!==body(row)) fail(); id=row.id; }
+      else if (matches.has(body(row))) { const candidates=matches.get(body(row)).filter(x=>!used.has(x)); if(candidates.length!==1) fail(); id=candidates[0]; }
+    }
+    if (before.has(id) && (mode === 'legacy' ? body(before.get(id))!==body(row)
+      : before.get(id).item_code !== row.item_code && (!isRecentDate(row.date, today) || ++partFixes > RECENT_EDIT_MAX))) fail();
+    if (used.has(id)) fail(); used.add(id);
+    if (row.result === '판정 보류') return {...row,id};
+    if (mode === 'source') {
+      const term = String(row.defectType || '').replace(/^\[[^\]]*\]\s*/, '');
+      const old = before.get(id);
+      const oldTerm = String(old?.defectType || '').replace(/^\[[^\]]*\]\s*/, '');
+      const reuseCategory = old && old.result !== '판정 보류' && oldTerm === term;
+      if (!reuseCategory && sourceCategories.get(term) === null) fail();
+      return {...row,id,defectType:reuseCategory ? old.defectType
+        : term ? `[${cachedMap[normalizeDefectTerm(term)]?.standardCategory || sourceCategories.get(term) || classifyDefectTypeByRule(term)}] ${term}` : ''};
+    }
+    return {...row,id};
+  });
+  // shortcut: no immutable sheet row ID — only recent sheet_ rows (≤10) may vanish and be deleted; older/larger loss HOLDs, history_ never.
+  const gone = mode === 'source' ? existing.filter(row => row.id.startsWith('sheet_') && !used.has(row.id)) : [];
+  // 입고일 공란(입력 중) 줄과 업체·품명·RI 가 같은 옛 행이 사라졌으면 판 전체 HOLD — 날짜를 다시 채우면 원래 id 로 맞아 풀린다.
+  const undatedKey = r => JSON.stringify([r.supplier, r.itemName, r.inspectionReportNo]);
+  const undatedKeys = new Set(undated.map(undatedKey));
+  const overlap = gone.some(row => undatedKeys.has(undatedKey(row)));
+  if (overlap || gone.length > RECENT_EDIT_MAX || gone.some(row => !isRecentDate(row.date, today))) {
+    const e = new Error(`source identity change/deletion${overlap ? ' (입고일 공란 줄과 겹침)' : ''}: HOLD`); e.code = 'LEDGER_SOURCE_HOLD'; throw e;
+  }
+  // upsert 본문(JSON)에는 배열 원소만 실린다. removed = upsert 뒤 지울 옛 sheet_ id.
+  return Object.assign(planned, {removed: gone.map(row => row.id)});
+}
+
+async function loadLedgerSnapshot() {
+  const all=[];
+  for(let from=0;;from+=1000) {
+    const {data,error}=await supabase.from('inspections').select('id,date,supplier,itemName,totalQuantity,inspectionQuantity,defectQuantity,result,defectType,inspectionReportNo,itemType,item_code').order('id').range(from,from+999);
+    if(error || !Array.isArray(data)) throw new Error('대장 before 조회 실패: 쓰기 전 HOLD');
+    all.push(...data); if(data.length<1000) return all;
+  }
+}
+
+export async function prepareMeasurementSnapshot(sheetUrl) {
+  const response = await fetch(buildMeasurementCsvUrl(sheetUrl));
+  if (!response.ok) throw new Error(`측정값 source 부재/접근 실패(${response.status}): 대장 쓰기 전 HOLD`);
+  const csv = await response.text();
+  if (parseMeasurementCSV(csv).length === 0) throw new Error('측정값 유효 source 0행: 대장 쓰기 전 HOLD');
+  return csv;
+}
+
 export default async function handler(req, res) {
   // CORS 헤더 설정
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -224,6 +358,13 @@ export default async function handler(req, res) {
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+  const main = new URL(SUPABASE_URL).hostname === 'zuahpjdsypovxdplxryw.supabase.co';
+  if (main && process.env.QMS_SYNC_MAINTENANCE !== 'off') return res.status(503).json({success:false,error:'MAIN sync writes paused'});
+  const sourceUrl = process.env.GOOGLE_SHEETS_CSV_URL;
+  if (main && (!sourceUrl || createHash('sha256').update(sourceUrl).digest('hex') !== '09169ad3228d39fc1d61ae4f677a472a204b2c3fdbd9afe9db7b70bebc4dd998'
+      || createHash('sha256').update(buildMeasurementCsvUrl(sourceUrl)).digest('hex') !== '361e7277e4abd35f83a1715a1563fb5dd5c022afd15b6331537b6370f869bb75')) {
+    return res.status(503).json({success:false,error:'MAIN original source binding mismatch: HOLD'});
   }
 
   // 042 P8 — 인증 게이트. 통과하지 못하면 시트도 읽지 않고 즉시 끝낸다.
@@ -240,6 +381,7 @@ export default async function handler(req, res) {
   console.log(`[Sync Engine] Starting Google Sheets Synchronization... (via ${auth.via})`);
   const logs = [];
   let syncLogId = null;
+  let measLogId = null;
   // 042 P8d — 측정값 덩이 결과. 대장 결과와 섞이지 않게 따로 담는다.
   let measResult = null;
 
@@ -291,95 +433,87 @@ export default async function handler(req, res) {
       csvData = await response.text();
       log(`Remote CSV load success. Byte size: ${csvData.length}`);
     } else {
-      log('[WARNING] GOOGLE_SHEETS_CSV_URL is empty! Falling back to Local Mock CSV for simulation.');
-      csvData = MOCK_CSV;
+      throw new Error('승인된 Sheets 원본이 없습니다. 쓰기 없이 중단합니다.');
     }
 
     // 간단하고 강력한 CSV 파서 구현 (따옴표 내 쉼표 보존)
-    const rows = parseCSV(csvData);
+    let rows = parseCSV(csvData, main);
     log(`Parsed ${rows.length} rows from CSV.`);
 
     if (rows.length === 0) {
-      /* (r12) 잠금이 이제 이 앞에 있으므로 **여기서 반드시 닫는다.** 안 닫으면
-         빈 CSV 한 번에 다음 판들이 영영 막힌다. 쓴 것이 없으니 미확인이 아니다. */
-      await finalizeSyncLog(syncLogId, {
-        status: 'failed',
-        finished_at: new Date().toISOString(),
-        error_message: 'CSV에 데이터가 존재하지 않습니다.',
-        upsert_count: 0
-      }, log);
-      return res.status(200).json({ success: true, message: 'CSV에 데이터가 존재하지 않습니다.', logs });
+      const message = '대장 원본 0행: HOLD';
+      if (main) throw new Error(message);
+      await finalizeSyncLog(syncLogId, {status:'failed', finished_at:new Date().toISOString(),
+        error_message:message, upsert_count:0}, log);
+      return res.status(200).json({success:false, skipped:true, reason:'EMPTY_SOURCE', message, logs});
     }
+    const {ready, pending, undated} = splitLedgerRows(rows, main);
+    if (!ready.length) throw new Error(`유효 대장 0행: HOLD ${JSON.stringify({pending})}`);
+    rows = ready.map(({row})=>row);
+    log(`Original ledger ready=${ready.length}, pending=${pending.length}; ${JSON.stringify(pending)}`);
 
+    // Approved original→MAIN only; STG is not a continuing data proxy.
+    // Hold the measurement source lock from observation through syncMeasurements' final decision.
+    measLogId = await createSyncLog({status:'running',sheet_url:buildMeasurementCsvUrl(sheetUrl),sheet_gid:MEAS_SHEET_GID,processed_rows:0}, log);
+    const measurementCsv = await prepareMeasurementSnapshot(sheetUrl);
     const termMap = buildNormalizedTermMap(rows);
+    const cachedMap = await loadCachedCategories([...termMap.keys()]);
+    const existing = await loadLedgerSnapshot();
+    const missingTerms = new Set([...termMap.keys()].filter(key => !Object.hasOwn(cachedMap, key)));
+    const historical = Object.create(null);
+    if (!main && missingTerms.size) {
+      for (const row of existing) {
+        if (row.result === '판정 보류') continue;
+        const match = String(row.defectType || '').match(/^\[([^\]]+)\]\s*(.+)$/);
+        if (!match) continue;
+        const term = normalizeDefectTerm(match[2]);
+        if (!missingTerms.delete(term)) continue;
+        historical[term] = {standardCategory: normalizeStandardCategory(match[1])};
+        if (!missingTerms.size) break;
+      }
+    }
+    // 참조표는 조회 전용. 새 분류는 이번 수집에서만 사용한다.
+    const ruleResult = classifyMissingTermsByRule([...missingTerms], termMap, log);
+    const categories = expandToOriginalMap(termMap, cachedMap, {...ruleResult.categories, ...historical});
+    const ledgerPlan = planLedgerSync(ready.map(({row,index}) => buildLedgerRecord(row,index,categories)),
+      existing, sheetUrl, main ? 'source' : 'legacy', cachedMap, undated.map(({row,index}) => buildLedgerRecord(row,index)));
+    if (main) {
+      const snapshot = await loadMeasurementSnapshot(log);
+      const existingKeys = new Set(snapshot.rows.map(r=>`${r.ri_no} ${r.seq}`));
+      const preview = buildMeasurementRecords(parseMeasurementCSV(measurementCsv),measLogId,snapshot,true);
+      if (preview.records.some(r=>!existingKeys.has(`${r.ri_no} ${r.seq}`) && ledgerPlan.filter(l=>l.inspectionReportNo===r.ri_no && l.item_code===r.part_no).length!==1)) {
+        throw new Error('new measurement RI/part target absent/ambiguous: HOLD');
+      }
+      // 이번 판 뒤 활성일 기존 측정이 반영 전 대장 한 행에 연결됐으면, 반영 뒤에도 같은 업체 한 행이어야 한다.
+      // 대상 = reconcileMeasurementMissing 이 활성으로 두는 집합: 이번 시트 줄 전부(누락 표시 해제) + 확정 안 된 정정 확인 대상(부재 시계 초기화).
+      const back = new Set(preview.records.map(r=>`${r.ri_no} ${r.seq}`)), held = new Set(preview.specReview.map(v=>`${v.ri} ${v.seq}`));
+      const was = ledgerLookup(existing);
+      // 측정이 연결된(화면 규칙) 옛 대장 행은 자동 정정 대상이 아니다: 지우거나 품번을 바꾸면 쓰기 전 HOLD.
+      const linked = new Set(snapshot.rows.map(was).filter(Boolean).map(r => r.id));
+      const oldPart = new Map(existing.map(r => [r.id, r.item_code]));
+      if (ledgerPlan.removed.some(id => linked.has(id)) || ledgerPlan.some(r => linked.has(r.id) && oldPart.get(r.id) !== r.item_code)) {
+        throw new Error('측정이 연결된 대장 행 정정(삭제·품번 변경): HOLD');
+      }
+      const will = ledgerLookup([...new Map([...existing, ...ledgerPlan].map(r => [r.id, r])).values()].filter(r => !ledgerPlan.removed.includes(r.id)));
+      if (snapshot.rows.some(r => { const k = `${r.ri_no} ${r.seq}`;
+        const b = (back.has(k) || (held.has(k) && !r.missing_confirmed_at)) && was(r); return b && will(r)?.supplier !== b.supplier; })) {
+        throw new Error('기존 측정 연결 변경(대장 정정으로 미연결·복수 후보·업체 변경): HOLD');
+      }
+    }
     const rawTerms = [...new Set(rows.map(r => (r['부적합 유형'] || '').trim()).filter(Boolean))];
     const nonemptyDefectRows = rows.filter(r => (r['부적합 유형'] || '').trim()).length;
 
-    const cachedMap = await loadCachedCategories([...termMap.keys()]);
-    await touchCacheHits(cachedMap, log);
-
-    let missingTerms = [...termMap.keys()].filter(key => !cachedMap[key]);
-    const seededMap = await seedCachedCategoriesFromExistingInspections(missingTerms, termMap, log);
-    Object.assign(cachedMap, seededMap);
-    missingTerms = [...termMap.keys()].filter(key => !cachedMap[key]);
-
-    /* 042 P8 — 캐시에도 없고 기존 inspections 에도 없는 말은 **규칙표**로 분류한다.
-       이 규칙표는 예전에도 있었다(외부 분류가 실패했을 때의 되돌림 자리).
-       이제는 그것이 유일한 분류기다. 규칙은 결정적이라 같은 말은 늘 같은 값이 되고,
-       계산이 공짜라 **캐시에 적어 두지 않는다** — 규칙이 틀렸을 때 그 오답이
-       표에 굳어 버리는 편이 훨씬 나쁘다. defect_category_map 에는 예전처럼
-       '기존 inspections 에서 되찾은 값'만 쌓인다. */
-    const ruleResult = classifyMissingTermsByRule(missingTerms, termMap, log);
-
-    const defectCategoryMap = {
-      '': '합격',
-      ...expandToOriginalMap(termMap, cachedMap, ruleResult.categories)
-    };
-
-    log(`Defect category resolve: total=${termMap.size}, cacheHit=${Object.keys(cachedMap).length}, ruleClassified=${missingTerms.length}`);
+    log(`Defect category resolve: total=${termMap.size}, cacheHit=${Object.keys(cachedMap).length}, ruleClassified=${missingTerms.size}`);
 
     // 2단계: 데이터 가공 및 Supabase Upsert 리스트 생성
-    const inspectionsToUpsert = rows.map((row, index) => {
-      const supplier = (row['업체명'] || '').trim();
-      const itemName = (row['제품명'] || '').trim();
-      const date = (row['입고일'] || '').trim();
-      const totalQuantity = parseInt((row['입고'] || '0').replace(/,/g, ''), 10);
-      const inspectionQuantity = parseInt((row['검사(함수)'] || '0').replace(/,/g, ''), 10);
-      const defectQuantity = parseInt((row['부적합'] || '0').replace(/,/g, ''), 10);
-      const inspectionReportNo = (row['인수검사 보고서 번호'] || '없음').trim();
-      const itemType = (row['업태(함수)'] || '외주가공').trim();
-      const originalDefectType = (row['부적합 유형'] || '').trim();
-      const itemCode = (row['품목번호'] || '').trim();
-
-      const rawId = `${supplier}_${itemName}_${date}_${totalQuantity}`;
-      const hashPart = Buffer.from(rawId).toString('base64').replace(/[^a-zA-Z0-9]/g, '').substring(0, 20);
-      const safeId = `${hashPart}_${index}`;
-
-      // 분류 맵에서 카테고리 획득
-      const defectCategory = defectCategoryMap[originalDefectType] || '합격';
-
-      return {
-        id: safeId,
-        date: date || new Date().toISOString().split('T')[0],
-        supplier: supplier || '미지정업체',
-        itemName: itemName || '미지정제품',
-        totalQuantity: isNaN(totalQuantity) ? 0 : totalQuantity,
-        inspectionQuantity: isNaN(inspectionQuantity) ? 0 : inspectionQuantity,
-        defectQuantity: isNaN(defectQuantity) ? 0 : defectQuantity,
-        result: defectQuantity > 0 ? '불합격' : '합격',
-        defectType: originalDefectType ? `[${defectCategory}] ${originalDefectType}` : '',
-        inspectionReportNo: inspectionReportNo || '없음',
-        itemType: itemType || '외주가공',
-        item_code: itemCode // 추가된 신규 컬럼 (차장님 DDL 마이그레이션 필요)
-      };
-    });
+    const inspectionsToUpsert = ledgerPlan;
 
     log(`Upserting ${inspectionsToUpsert.length} records into Supabase "inspections" table...`);
 
     // Supabase Upsert 쿼리 가동 (중복 키는 UPDATE 처리)
-    const { error } = await supabase
+    const { error } = await writeWhileLocked(supabase
       .from('inspections')
-      .upsert(inspectionsToUpsert, { onConflict: 'id' });
+      .upsert(inspectionsToUpsert, { onConflict: 'id' }));
 
     if (error) {
       // 만약 'item_code' 컬럼이 DB 스키마에 없어서 42703 에러가 날 경우,
@@ -396,9 +530,9 @@ export default async function handler(req, res) {
           return cleanItem;
         });
 
-        const { error: fallbackError } = await supabase
+        const { error: fallbackError } = await writeWhileLocked(supabase
           .from('inspections')
-          .upsert(fallbackInspections, { onConflict: 'id' });
+          .upsert(fallbackInspections, { onConflict: 'id' }));
 
         if (fallbackError) {
           throwWriteFailure(fallbackError, `대장 fallback upsert(${fallbackInspections.length}행)`, 'inspections · onConflict id');
@@ -411,43 +545,48 @@ export default async function handler(req, res) {
     } else {
       log('Supabase batch Upsert successfully completed.');
     }
+    // 최근 정정으로 바뀐 옛 sheet_ id만 지운다(planLedgerSync 가 10행·7일 이내만 통과시킨다). 다음 판에 다시 계산되므로 멱등.
+    if (ledgerPlan.removed.length) {
+      const { error: removeError } = await writeWhileLocked(supabase.from('inspections').delete().in('id', ledgerPlan.removed));
+      if (removeError) throwWriteFailure(removeError, `대장 최근 정정 옛 id 삭제(${ledgerPlan.removed.length}행)`, 'inspections · id in removed');
+      log(`Recent ledger edits: deleted old ids ${JSON.stringify(ledgerPlan.removed)}`);
+    }
 
-    await finalizeSyncLog(syncLogId, {
-      status: 'success',
+    // 대장 저장과 측정 저장은 별개다. 측정 결과가 결정될 때까지 대장 잠금을 유지한다.
+    try {
+      measResult = await syncMeasurements(sheetUrl, log, measurementCsv, measLogId, main);
+    } catch (measFatal) {
+      log(`[measurements][ERROR] 측정 처리 결과 미확인: ${measFatal.message}`);
+      measResult = { status: 'failed', error: measFatal.message };
+    }
+    const measured = measResult?.status === 'success';
+    const logged = await finalizeSyncLog(syncLogId, {
+      status: measured ? 'success' : 'failed',
       finished_at: new Date().toISOString(),
-      /* (r12) 행 수 칸은 시작 때 알 수 없어 여기서 적는다 — 값·뜻은 r11 과 같다. */
       processed_rows: rows.length,
+      error_message: measured && !pending.length && !ledgerPlan.removed.length ? null : JSON.stringify({
+        pending, ...(ledgerPlan.removed.length && {removed: ledgerPlan.removed.length}),
+        ...(!measured && { failure: '대장 저장 후 측정 실패 또는 미확인', measurement: measLogId })
+      }),
       nonempty_defect_rows: nonemptyDefectRows,
       unique_raw_terms: rawTerms.length,
       unique_normalized_terms: termMap.size,
       cache_hits: Object.keys(cachedMap).length,
-      new_terms: missingTerms.length,
+      new_terms: missingTerms.size,
       upsert_count: inspectionsToUpsert.length
     }, log);
-
-    /* ── 042 P8d : 측정값기록서 덩이 (2026-09-10 추가) ─────────────────────
-       위 대장 동기화는 **여기까지로 이미 끝났고** sync_logs 에 success 로 적혔다.
-       아래는 그 뒤에 이어 붙는 **별개의 덩이**다. syncMeasurements 는 예외를 밖으로
-       던지지 않으므로, 측정값이 실패해도 대장 결과와 이 요청의 성공 여부는 바뀌지
-       않는다 — 측정값 실패는 자기 sync_logs 줄과 아래 응답의 measurements 칸에만
-       남는다. 순서를 대장 먼저로 둔 이유도 같다(설계안 §7 「한 판에 두 표」). */
-    try {
-      measResult = await syncMeasurements(sheetUrl, log);
-    } catch (measFatal) {
-      // syncMeasurements 는 자기 오류를 스스로 다 잡는다. 여기 오면 그 바깥의 사고다.
-      log(`[measurements][ERROR] 예상 밖 오류: ${measFatal.message} (대장 결과에는 영향 없음)`);
-      measResult = { status: 'failed', error: measFatal.message };
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: '구글 스프레드시트 동기화 완수 완료',
+    const complete = measured && logged;
+    return res.status(complete ? 200 : 503).json({
+      success: complete,
+      message: complete ? '대장·측정값 동기화 완료' : '대장 저장 후 측정 또는 로그 미완료',
       processedCount: inspectionsToUpsert.length,
+      pendingCount: pending.length,
+      pending,
       measurements: measResult,   // 042 P8d — 측정값 덩이 결과(대장 값은 위 그대로다)
       classification: {
         totalTerms: termMap.size,
         cacheHits: Object.keys(cachedMap).length,
-        ruleClassified: missingTerms.length
+        ruleClassified: missingTerms.size
       },
       logs
     });
@@ -457,6 +596,10 @@ export default async function handler(req, res) {
     log(`[ERROR] Sync aborted: ${error.message}`);
 
     const blocked = error.code === 'SYNC_ALREADY_RUNNING';
+    // Preflight/ledger failure: close only our measurement lock; unknown writes retain both locks.
+    await finalizeSyncLog(measLogId, error.code === 'WRITE_UNVERIFIED' ? {error_message:error.message} : {
+      status:'failed',finished_at:new Date().toISOString(),error_message:error.message,upsert_count:0
+    }, log);
     /* (r11) 대장도 **미확인이면 이 줄을 닫지 않는다**(응답 status ≠ DB status).
        error_message 한 칸만 고쳐 다음 판이 자동으로 건너뛰게 한다(예림 5차 ⑴·⑶). */
     await finalizeSyncLog(syncLogId, error.code === 'WRITE_UNVERIFIED' ? {
@@ -523,7 +666,7 @@ async function loadCachedCategories(normalizedTerms) {
   if (normalizedTerms.length === 0) return {};
   const { data, error } = await supabase
     .from('defect_category_map')
-    .select('normalized_term, standard_category, use_count')
+    .select('normalized_term, standard_category')
     .in('normalized_term', normalizedTerms);
 
   if (error) {
@@ -532,87 +675,8 @@ async function loadCachedCategories(normalizedTerms) {
 
   return Object.fromEntries((data || []).map(row => [row.normalized_term, {
     standardCategory: normalizeStandardCategory(row.standard_category),
-    useCount: row.use_count || 0,
     source: 'cache'
   }]));
-}
-
-async function touchCacheHits(cachedMap, log) {
-  const entries = Object.entries(cachedMap);
-  if (entries.length === 0) return;
-
-  for (const [normalizedTerm, row] of entries) {
-    const { error } = await supabase
-      .from('defect_category_map')
-      .update({
-        last_used_at: new Date().toISOString(),
-        use_count: (row.useCount || 0) + 1,
-        updated_at: new Date().toISOString()
-      })
-      .eq('normalized_term', normalizedTerm);
-
-    if (error) {
-      log(`[WARNING] cache hit touch failed for "${normalizedTerm}": ${error.message}`);
-    }
-  }
-}
-
-async function seedCachedCategoriesFromExistingInspections(missingTerms, termMap, log) {
-  if (missingTerms.length === 0) return {};
-  const wanted = new Set(missingTerms);
-  const seeded = {};
-  let from = 0;
-  const pageSize = 1000;
-
-  while (from < 20000 && wanted.size > 0) {
-    const { data, error } = await supabase
-      .from('inspections')
-      .select('defectType')
-      .range(from, from + pageSize - 1);
-
-    if (error) {
-      log(`[WARNING] existing inspection seed skipped: ${error.message}`);
-      break;
-    }
-    if (!data || data.length === 0) break;
-
-    for (const row of data) {
-      const match = String(row.defectType || '').match(/^\[([^\]]+)\]\s*(.+)$/);
-      if (!match) continue;
-      const standardCategory = normalizeStandardCategory(match[1]);
-      const original = match[2].trim();
-      const normalized = normalizeDefectTerm(original);
-      if (!wanted.has(normalized)) continue;
-
-      const termInfo = termMap.get(normalized);
-      seeded[normalized] = { standardCategory, source: 'existing_inspections' };
-      wanted.delete(normalized);
-
-      const { error: upsertError } = await supabase
-        .from('defect_category_map')
-        .upsert({
-          original_term: termInfo?.representativeOriginal || original,
-          normalized_term: normalized,
-          standard_category: standardCategory,
-          source: 'existing_inspections',
-          model: null,
-          first_classified_at: new Date().toISOString(),
-          last_used_at: new Date().toISOString(),
-          use_count: 1,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'normalized_term' });
-
-      if (upsertError) {
-        log(`[WARNING] existing inspection seed upsert failed for "${original}": ${upsertError.message}`);
-      }
-    }
-
-    if (data.length < pageSize) break;
-    from += pageSize;
-  }
-
-  log(`Existing inspection seed reused ${Object.keys(seeded).length} categories from the inspections table.`);
-  return seeded;
 }
 
 /* 042 P8 — 규칙표 분류기. 외부 호출이 하나도 없다(네트워크·키·요금 없음).
@@ -688,14 +752,16 @@ async function createSyncLog(payload, log) {
 }
 
 async function finalizeSyncLog(id, patch, log = () => {}) {
-  if (!id) return;
-  const { error } = await supabase
-    .from('sync_logs')
-    .update(patch)
-    .eq('id', id);
-
-  if (error) {
+  if (!id) return false;
+  try {
+    const { data, error } = await supabase.from('sync_logs').update(patch)
+      .eq('id', id).eq('status', 'running').select('id').single();
+    if (error || data?.id !== id) throw error || new Error('잠금 소유 행 미확인');
+    return true;
+  } catch (error) {
+    // 마감 결과 불명 시 다른 상태로 덮어쓰거나 성공을 추정하지 않는다.
     log(`[WARNING] sync_logs finalize failed: ${error.message}`);
+    return false;
   }
 }
 
@@ -731,6 +797,17 @@ function isDefiniteDbRejection(error) {
      · 그 밖      → code='WRITE_UNVERIFIED'. **이 판의 sync_logs 행을 닫지 않는다**
                     (status·finished_at 을 손대지 않는다) → 다음 판이 자동으로
                     건너뛰고, 사람이 확인한 뒤 그 행을 푼다. */
+// HTTP 응답 자체가 유실되면 SQL 실행 여부를 알 수 없다. 다음 판에 잠금을 넘기지 않는다.
+async function writeWhileLocked(query) {
+  try {
+    return await query;
+  } catch (cause) {
+    const err = new Error('쓰기 응답 유실: 반영 여부 미확인', {cause});
+    err.code = 'WRITE_UNVERIFIED';
+    throw err;
+  }
+}
+
 function throwWriteFailure(error, what, scope) {
   const code = String((error && error.code) || '');
   if (isDefiniteDbRejection(error)) {
@@ -751,7 +828,7 @@ function extractGid(sheetUrl) {
 
 /* ── 042 P8r2 : 헤더 별칭 정규화 (09-04) ──────────────────────────────────────
    정본 시트(2026 탭)와 옛 시트는 같은 뜻의 열을 다른 이름으로 부른다.
-   아래 표는 **열 이름만** 표준명으로 바꾼다. 행 변환·id 계산식은 손대지 않았다.
+   기존 별칭은 유지하고, 위치로 구분해야 하는 M·O 열은 별도로 읽는다.
      · 정본의 첫 열 머리글은 공백 한 칸이라 trim 하면 빈 문자열이 된다 → 품목번호
      · 정본에는 '업태'가 두 번 나온다(10열 세분류 · 11열 대분류). 이 표는 이름만
        바꾸므로 「뒤 열이 앞 열을 덮어쓴다」는 기존 동작이 그대로 남는다
@@ -777,13 +854,23 @@ function normalizeHeaderName(header) {
 }
 
 // 쉼표와 큰따옴표가 꼬여있는 정규화 CSV 파서
-function parseCSV(text) {
+function parseCSV(text, main = false) {
   const lines = text.split(/\r?\n/);
   if (lines.length <= 1) return [];
 
   // 헤더 추출 및 청소 (BOM 문자거르기)
   // 042 P8r2 — BOM 제거 · 공백 정리 뒤에 별칭을 표준명으로 바꾼다.
-  const headers = parseCSVLine(lines[0]).map(h => normalizeHeaderName(h.replace(/^\uFEFF/, '').trim()));
+  const headers = parseCSVLine(lines[0]).map((h, index) => {
+    const title = h.replace(/^\uFEFF/, '').trim();
+    return main && !title && index !== 0 ? null : normalizeHeaderName(title);
+  });
+  // 후반 대장: M과 V는 같은 제목일 수 있고 N과 O가 모두 ‘검사자’로 표시된다.
+  if (main && (measHeaderKey(headers[12]) !== '도면표기' ||
+      !['검사자', '도면순번', '순번'].includes(measHeaderKey(headers[14])) ||
+      ['입고일','업체명','제품명','인수검사 보고서 번호','품목번호','입고','부적합'].some(
+        field => headers.filter(h => h === field).length !== 1))) {
+    throw new Error('대장 필수 열 또는 M·O 위치 확인 필요: HOLD');
+  }
   const results = [];
 
   for (let i = 1; i < lines.length; i++) {
@@ -791,13 +878,20 @@ function parseCSV(text) {
     if (!line) continue;
 
     const values = parseCSVLine(line);
-    const row = {};
-
+    const row = Object.create(null);
+    Object.defineProperty(row, '__source_row', {value:i+1});
     headers.forEach((header, index) => {
-      row[header] = values[index] || '';
+      if (header) row[header] = values[index] || '';
     });
+    row.receiptOrder = values[14] || '';
+    row.drawingMark = values[12] || '';
 
-    if (row['제품명'] || row['업체명']) {
+    // MAIN 업무 입력만 기준으로 삼고 자동 계산 열만 채워진 줄은 제외한다.
+    const reportNo = row['인수검사 보고서 번호'];
+    if (row['제품명'] || row['업체명'] || (main && (
+      row['품목번호'] || row['입고일'] || row['입고'] || row['부적합'] || row['부적합 유형'] || row.receiptOrder || row.drawingMark ||
+      (reportNo && reportNo !== '-')
+    ))) {
       results.push(row);
     }
   }
@@ -806,23 +900,7 @@ function parseCSV(text) {
 }
 
 function parseCSVLine(line) {
-  const result = [];
-  let current = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (char === ',' && !inQuotes) {
-      result.push(current.trim());
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-  result.push(current.trim());
-  return result;
+  return parseMeasCSVLine(line);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -887,7 +965,7 @@ function buildMeasurementCsvUrl(ledgerSheetUrl) {
    바꾸는데, 측정값 탭의 빈 머리글은 **RI 번호**다. */
 function measHeaderKey(header) {
   return String(header === null || header === undefined ? '' : header)
-    .replace(/^﻿/, '')
+    .replace(/^\uFEFF/, '')
     .replace(/\([^)]*\)/g, ' ')          // '(자동)' 같은 괄호 표기 제거
     .replace(/[^0-9A-Za-z가-힣]/g, '')   // 키보드 그림·이모지·변형선택자·공백 제거
     .toUpperCase();
@@ -1032,6 +1110,10 @@ function measContentKey(row) {
     .join('\u0001');   // 자료에 나올 수 없는 글자로 칸을 가른다
 }
 
+function measurementExactKey(row) {
+  return JSON.stringify([measContentKey(row), ...['part_no','item_name','x1','x2','x3','x4','x5','judgment','note'].map(k => String(row[k] ?? '').trim())]);
+}
+
 /* 「아직 기준치수·공차가 안 적힌 줄」인가 — 검사원이 검사포인트만 먼저 적어 둔
    **미완성 자리**다. 실측 : 09-02 정본 986행 중 이런 줄이 6줄 있었고, 09-10 시트
    에는 그 자리에 기준·공차·측정값이 채워져 있다.
@@ -1125,8 +1207,9 @@ function measReviewText(v) {
    시트 순서대로 1,2,3… 이 되어 예전과 같다.
    content_hash 는 기존 986행과 **같은 계산식**을 쓴다
    (base64(`RI|품번|검사포인트`) 앞 24자 + '_' + 시트행번호 — 986행 전부 재현 확인). */
-function buildMeasurementRecords(rows, batchId, existing) {
+function buildMeasurementRecords(rows, batchId, existing, preserveActive = false) {
   const byKey = new Map();
+  const priorByKey = new Map((existing?.rows || []).map(r => [`${r.ri_no} ${r.seq}`,r]));
   let duplicateKeys = 0;
   let seqInherited = 0;
   let seqNew = 0;
@@ -1165,6 +1248,12 @@ function buildMeasurementRecords(rows, batchId, existing) {
     const taken = new Set();
     const chosen = new Array(sheetRows.length).fill(null);
 
+    // Preserve existing identities even when identical-spec rows are reordered.
+    for (let i = 0; i < sheetRows.length; i++) {
+      const slot = slots.find(s => !s.used && s.exact === measurementExactKey(sheetRows[i]));
+      if (slot) { slot.used=true; chosen[i]=slot.seq; taken.add(slot.seq); seqInherited++; }
+    }
+
     /* ② 1차 — 내용이 같은 기존 줄이 있으면 그 seq 를 **물려받는다**.
           같은 RI 안에 내용이 똑같은 줄이 여럿일 때(오늘 실측 46행)는
           **시트에 나온 순서대로 작은 seq 부터 차례로** 가져간다(선착순).
@@ -1172,8 +1261,13 @@ function buildMeasurementRecords(rows, batchId, existing) {
           결과가 나오는 규칙」을 택한 것이다. 어느 쪽으로 붙어도 두 줄의
           기준·공차가 같으므로 Cpk 규격선은 달라지지 않는다. */
     for (let i = 0; i < sheetRows.length; i++) {
+      if (chosen[i] !== null) continue;
       const k = measContentKey(sheetRows[i]);
-      const slot = slots.find(s => !s.used && s.key === k);
+      const candidates = slots.filter(s => !s.used && s.key === k);
+      if (candidates.length > 1 || (candidates.length && sheetRows.filter((r,j) => chosen[j] === null && measContentKey(r) === k).length > 1)) {
+        throw new Error('ambiguous measurement correction/identity: HOLD');
+      }
+      const slot = candidates[0];
       if (slot) {
         slot.used = true;
         chosen[i] = slot.seq;
@@ -1313,6 +1407,10 @@ function buildMeasurementRecords(rows, batchId, existing) {
     if (seq === -1) continue;
 
     const partNo = measBlankToNull(r.part_no);
+    const previous = priorByKey.get(`${ri} ${seq}`);
+    if (previous && (measBlankToNull(previous.part_no) !== partNo || measBlankToNull(previous.item_name) !== measBlankToNull(r.item_name))) {
+      throw new Error('measurement RI/part/item linking correction: HOLD');
+    }
     const point = measBlankToNull(r.inspect_point);
     const rawHash = `${ri}|${partNo || ''}|${point || ''}`;
 
@@ -1344,6 +1442,14 @@ function buildMeasurementRecords(rows, batchId, existing) {
     const key = `${ri} ${seq}`;
     if (byKey.has(key)) duplicateKeys++;   // 설계상 나올 수 없다. 나오면 로그로 드러낸다
     byKey.set(key, record);
+  }
+
+  if (preserveActive) {
+    const retained = new Set([...byKey.keys(), ...specReview.map(r => `${r.ri} ${r.seq}`)]);
+    // ponytail: no upstream immutable ID; review is not replacement authority, unexplained non-missing loss HOLDs.
+    if (existing.rows.some(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`))) {
+      throw new Error('active measurement identity change/deletion: HOLD');
+    }
   }
 
   return {
@@ -1457,10 +1563,10 @@ async function resolveMeasurementGuardBaseline(log) {
    07 전에도 그대로 작동하고 ㉯ 만 건너뛴다. **두 번째 읽기까지 실패하면 그때는
    진짜로 표를 못 읽는 것이므로 위로 던져 그 판을 보류시킨다**(예림 지적 ③). */
 const MEAS_SNAPSHOT_COLS_FULL =
-  'id, ri_no, seq, inspect_point, kind, nominal, tol_upper, tol_lower, '
+  'id, ri_no, seq, inspect_point, kind, nominal, tol_upper, tol_lower, part_no,item_name,x1,x2,x3,x4,x5,judgment,note, '
   + 'missing_since, missing_seen, missing_confirmed_at, review_reason';
 const MEAS_SNAPSHOT_COLS_BASE =
-  'id, ri_no, seq, inspect_point, kind, nominal, tol_upper, tol_lower';
+  'id, ri_no, seq, inspect_point, kind, nominal, tol_upper, tol_lower,part_no,item_name,x1,x2,x3,x4,x5,judgment,note';
 
 async function loadMeasurementSnapshot(log) {
   async function scan(cols) {
@@ -1504,6 +1610,7 @@ async function loadMeasurementSnapshot(log) {
       seq: s,
       id: r.id,
       key: measContentKey(r),
+      exact: measurementExactKey(r),
       point: measBlankToNull(r.inspect_point) || '',
       kind: measBlankToNull(r.kind) || '',
       specText: measSpecText(r),                 // (r3 ③) 정정 확인 대상 기록용
@@ -1624,10 +1731,10 @@ async function reconcileMeasurementMissing(sheetKeys, snapshot, log, result, hel
   async function apply(ids, patch, what) {
     for (let i = 0; i < ids.length; i += MEAS_MARK_CHUNK) {
       const slice = ids.slice(i, i + MEAS_MARK_CHUNK);
-      const { error } = await supabase
+      const { error } = await writeWhileLocked(supabase
         .from('inspection_measurements')
         .update(patch)
-        .in('id', slice);
+        .in('id', slice));
       /* (r11) **잠금 아래의 쓰기는 전부 같은 판별을 탄다**(예림 5차 ⑶).
          표시 UPDATE 도 응답이 유실되면 나중에 반영될 수 있으므로, upsert 와
          똑같이 「확정 거절 ↔ 미확인」으로 갈라 미확인이면 잠금을 유지한다. */
@@ -1741,7 +1848,7 @@ async function countMeasurementRows(batchId = null) {
    이미 성공으로 기록돼 있어야 하기 때문이다(설계안 §7 「한 판에 두 표」).
    기록은 sync_logs 에 **자기 줄을 따로** 남긴다 — 열을 새로 더하지 않고
    (sheet_gid = 40080222 로 구분) 대장 줄과 건수가 섞이지 않게 한다. */
-async function syncMeasurements(ledgerSheetUrl, log) {
+async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, main = false) {
   const result = {
     status: 'failed',
     gid: MEAS_SHEET_GID,
@@ -1784,63 +1891,16 @@ async function syncMeasurements(ledgerSheetUrl, log) {
     syncLogId: null,
     error: null
   };
-  let measLogId = null;
-
   try {
     const url = buildMeasurementCsvUrl(ledgerSheetUrl);
     if (!url) throw new Error('측정값 CSV 주소를 만들 수 없다(대장 주소가 URL 형태가 아니다). GOOGLE_SHEETS_MEAS_CSV_URL 을 지정할 것.');
     result.sheetUrl = url;
 
-    /* 기록 줄을 **시트를 받기 전에** 연다. 시트 접근 자체가 실패했을 때
-       (403·404·로그인 리다이렉트) sync_logs 에 아무 흔적도 안 남으면 아무도
-       고장을 눈치채지 못한다 — 그게 지금 210행이 밀린 사고의 본질이다.
-
-       ── (r10) 이 INSERT 가 **잠금 그 자체**다 ────────────────────────────
-       sql/08 의 부분 유일 인덱스가 같은 gid 의 두 번째 running 을 거절한다.
-       판정은 createSyncLog() 안에 한 곳만 있고(대장과 공용), 여기서는 그 결과를
-       받아 **측정값 경로에 맞는 마무리**만 한다.
-
-       **인덱스가 아직 없어도 그대로 돈다.** 거절이 안 나면 예전처럼 진행할 뿐이다
-       — 다만 그것은 **호환성**이지 보호가 아니다. 인덱스가 붙기 전 구간에는 보호가
-       없다. 그래서 전환은 **크론 중지·수동/API 호출 통제를 맨 앞에** 두고
-       06 → 07 → 코드 배포·READY → 08 검증을 끝낸 뒤 크론을 재개한다.
-       **공백이 없는 이유는 그 사이 아무도 돌지 않기 때문**이다 — 앞 판의
-       「코드 먼저라 공백 없음」 설명은 철회한다(예림 6차 지적으로 정정). */
-    try {
-      measLogId = await createSyncLog({
-        status: 'running',
-        sheet_url: url,
-        sheet_gid: MEAS_SHEET_GID,
-        processed_rows: 0
-      }, log);
-    } catch (startError) {
-      if (startError.code !== 'SYNC_ALREADY_RUNNING') throw startError;
-      /* ── 이미 열린 판이 있다 → **건너뛴다. 잠금은 절대 자동으로 풀지 않는다.**
-         「15분을 넘겼으면 죽은 판」은 추측이고, 틀리면 **아직 살아 있는 판의 잠금을
-         풀어** 두 판이 다시 함께 쓴다(예림 4차 ⑴). 오래됐다는 사실만으로 끝났다고
-         확정할 수 없으므로 **닫는 코드를 지웠다.** 대신 누가 언제부터 열어 두었는지만
-         남긴다 — 푸는 것은 **사람**이 한다(sql/08 머리말 ③). */
-      const open = await supabase
-        .from('sync_logs')
-        .select('id, started_at')
-        .eq('sheet_gid', MEAS_SHEET_GID)
-        .eq('status', 'running')
-        .order('started_at', { ascending: true })
-        .limit(1);
-      const o = (open.data && open.data[0]) || null;
-      result.status = 'skipped';
-      result.error = `측정값 경로 건너뜀 : 이전 판이 **아직 열려 있다**(sync_logs.id=${o ? o.id : '(조회 실패)'} · 시작 ${o ? new Date(o.started_at).toISOString() : '(조회 실패)'}). 잠금은 자동으로 풀지 않는다 — 그 판이 끝났는지 확인한 뒤 사람이 그 행을 닫아야 다음 판이 진행된다. 이번 판은 측정값 표를 한 줄도 건드리지 않았다(대장 동기화는 정상 처리됐다).`;
-      log(`[measurements] ${result.error}`);
-      return result;
-    }
+    // The handler acquired this running guard before reading preparedCsv; never reacquire after prefetch.
+    if (!measLogId || typeof preparedCsv !== 'string') throw new Error('측정값 잠금/snapshot 인계 누락: HOLD');
     result.syncLogId = measLogId;
 
-    log(`[measurements] Fetching measurement sheet CSV (gid=${MEAS_SHEET_GID})...`);
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`측정값 시트를 받지 못했다. Status: ${response.status}`);
-    }
-    const csvData = await response.text();
+    const csvData = preparedCsv;
     log(`[measurements] CSV load success. Byte size: ${csvData.length}`);
 
     const rows = parseMeasurementCSV(csvData);
@@ -1852,16 +1912,7 @@ async function syncMeasurements(ledgerSheetUrl, log) {
        안전 확인이 실패한 순간에 보호장치가 사라집니다.」 — 맞는 지적이다.
        r1 의 「경고만 남기고 진행」은 **틀린 판단이었다.**
 
-       그래서 조회가 실패하면 **측정값 표와 missing 표시를 이번 판에는 아예 안
-       건드린다.** 대신 —
-         · **대장(gid 0) 경로는 그대로 다 처리된다.** 이 함수는 예외를 밖으로
-           던지지 않고, 대장은 이 함수가 불리기 **전에** 이미 success 로 적혔다.
-           대장 서비스는 어떤 경우에도 멈추지 않는다.
-         · sync_logs 에 측정값 줄이 **failed 로 남는다**(경고 기록). 고장이 조용히
-           묻히지 않는다.
-         · 이 판은 성공 기록이 아니므로 **다음 판의 기준선을 오염시키지 않는다**.
-         · DELETE 를 하지 않으므로 **있던 자료는 그대로다.** 최악이 「이번 판만
-           측정값이 안 들어옴」이고, 다음 판(10분 뒤)에 다시 시도된다. */
+       측정 스냅샷을 읽지 못하면 측정을 쓰지 않고 이번 대장·측정 실행을 실패로 남긴다. */
     let snapshot;
     try {
       snapshot = await loadMeasurementSnapshot(log);
@@ -1901,7 +1952,7 @@ async function syncMeasurements(ledgerSheetUrl, log) {
     result.guardBaseline = Number.isFinite(Number(baseValue)) ? Number(baseValue) : null;
 
     /* ── (r2 ④) 기존 줄과 **내용으로 짝지어** seq 를 물려받는다 ────────── */
-    const built = buildMeasurementRecords(rows, measLogId, snapshot);
+    const built = buildMeasurementRecords(rows, measLogId, snapshot, main);
     if (built.duplicateKeys > 0) {
       log(`[measurements][WARNING] (ri_no, seq) 열쇠가 ${built.duplicateKeys}건 겹쳤다. 뒤엣것만 남긴다.`);
     }
@@ -1983,9 +2034,9 @@ async function syncMeasurements(ledgerSheetUrl, log) {
        ponytail: 천장은 요청 본문 크기다. 시트가 지금의 4배(약 4,800행 ≈ 1.9 MiB)를
        넘어 요청이 거부되기 시작하면 그때 다시 쪼개되, **반영된 건수를 로그에 적는
        것**을 함께 만든다(그게 이번에 없어서 난 사고다). */
-    const { error: upsertError, status: upsertStatus } = await supabase
+    const { error: upsertError, status: upsertStatus } = await writeWhileLocked(supabase
       .from('inspection_measurements')
-      .upsert(built.records, { onConflict: 'ri_no,seq' });
+      .upsert(built.records, { onConflict: 'ri_no,seq' }));
     if (upsertError) {
       /* ── (r11) 판별은 **공용 헬퍼 한 곳**에서 한다(throwWriteFailure · 위 정의).
          여기서 더 하는 일은 하나뿐 — **모를 때 한 번 재조회**해서 이 판이 실제로
@@ -2041,17 +2092,18 @@ async function syncMeasurements(ledgerSheetUrl, log) {
     }
 
     result.dbRowsAfter = await countMeasurementRows();
-    result.status = 'success';
     log(`[measurements] Done. ${before} -> ${result.dbRowsAfter} rows (upsert ${result.upsertCount}).`);
 
     /* (r2 ②) processed_rows 에는 **검증을 통과한 고유 (ri_no, seq) 수**를 적는다.
        다음 판의 기준선이 이 값을 읽으므로, 재는 값과 적는 값이 같아야 한다. */
-    await finalizeSyncLog(measLogId, {
+    const logged = await finalizeSyncLog(measLogId, {
       status: 'success',
       finished_at: new Date().toISOString(),
       processed_rows: result.uniqueKeys,
       upsert_count: result.upsertCount
     }, log);
+    if (logged) result.status = 'success';
+    else result.error = '측정 종료 기록 미확인';
 
   } catch (error) {
     const held = error.code === 'MEAS_GUARD_UNAVAILABLE';

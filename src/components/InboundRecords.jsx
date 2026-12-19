@@ -13,6 +13,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
 import '../styles/inbound.css';
+import { measurementLedgerLookup } from '../lib/inboundSpc';
 import { loadInspections, loadMeasurements, ymd, lastSyncedAt } from '../lib/inboundStats';
 import {
     ScreenFrame, ScreenHeader, Card, SectionTitle, GhostButton, Loading, ErrorCard,
@@ -48,13 +49,13 @@ const HONEST = [
 ];
 
 const inputStyle = {
-    padding: '7px 11px', borderRadius: 10, border: '1px solid rgba(15,23,42,.14)',
-    background: 'rgba(255,255,255,.72)', fontSize: 'var(--ib-body)', color: 'var(--ib-ink2)', fontFamily: 'inherit',
+    padding: '7px 11px', border: '1px solid var(--color-muted)',
+    background: 'var(--color-plate)', fontSize: 'var(--ib-body)', color: 'var(--ib-ink2)', fontFamily: 'inherit',
 };
 
 const Pill = ({ tone, children }) => (
     <span className="rounded-full whitespace-nowrap" style={{
-        padding: '3px 10px', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 800,
+        padding: '3px 10px', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 700,
         background: tone.bg, color: tone.fg,
     }}>{children}</span>
 );
@@ -64,19 +65,19 @@ const Pager = ({ page, total, onPage, unit }) => {
     const from = total === 0 ? 0 : (page - 1) * PER + 1;
     const to = Math.min(page * PER, total);
     const btn = {
-        padding: '5px 11px', borderRadius: 8, border: '1px solid var(--ib-grid)',
-        background: 'var(--ib-card)', fontWeight: 700, color: 'var(--ib-ink2)',
+        minHeight: 32, padding: '0 12px', border: '1px solid var(--color-ink)', whiteSpace: 'nowrap',
+        background: 'var(--ib-card)', fontWeight: 500, color: 'var(--ib-ink2)',
     };
     return (
         <div className="flex flex-wrap items-center justify-between gap-3"
             style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--ib-grid)', fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)' }}>
-            <span className="tabular-nums">총 {fmt(total)}{unit} 중 {fmt(from)}–{fmt(to)} 표시</span>
+            <span className="tabular-nums">총 {fmt(total)}{unit} 중 {fmt(from)}번부터 {fmt(to)}번까지 표시</span>
             <span className="flex items-center gap-2">
                 <button type="button" onClick={() => onPage(Math.max(1, page - 1))} disabled={page <= 1}
-                    style={{ ...btn, opacity: page <= 1 ? 0.4 : 1 }}>이전</button>
+                    className="ib-ctl" style={btn}>이전</button>
                 <span className="tabular-nums" style={{ fontWeight: 700, color: 'var(--ib-ink)' }}>{page} / {pages}</span>
                 <button type="button" onClick={() => onPage(Math.min(pages, page + 1))} disabled={page >= pages}
-                    style={{ ...btn, opacity: page >= pages ? 0.4 : 1 }}>다음</button>
+                    className="ib-ctl" style={btn}>다음</button>
             </span>
         </div>
     );
@@ -134,12 +135,13 @@ const Body = ({ st, reload }) => {
                 if (from && (!r._d || r._d < from)) return false;
                 if (to && (!r._d || r._d > to)) return false;
                 if (s === '') return true;
-                return [r.supplier, r.itemName, r.item_code, r.inspectionReportNo, r.defectType]
+                return [r.supplier, r.itemName, r.item_code, r.inspectionReportNo, r.defectType, r.result]
                     .some((f) => String(f || '').toLowerCase().includes(s));
             })
             .sort((a, b) => (a._d < b._d ? 1 : a._d > b._d ? -1 : 0));
     }, [st.insp, q, sup, from, to]);
 
+    const lookup = useMemo(() => measurementLedgerLookup(st.insp), [st.insp]);
     const measures = useMemo(() => {
         const s = mq.trim().toLowerCase();
         const src = st.meas.slice().sort((a, b) => {
@@ -148,25 +150,27 @@ const Body = ({ st, reload }) => {
             return 0;
         });
         if (s === '') return src;
-        return src.filter((r) => [r.ri_no, r.part_no, r.item_name, r.inspect_point, r.judgment]
+        return src.filter((r) => [r.ri_no, r.part_no, r.item_name, r.inspect_point, r.judgment, lookup(r) ? null : '미연결']
             .some((f) => String(f || '').toLowerCase().includes(s)));
-    }, [st.meas, mq]);
+    }, [st.meas, mq, lookup]);
 
     const synced = useMemo(() => lastSyncedAt(st.meas), [st.meas]);
     const pageRows = ledger.slice((page - 1) * PER, page * PER);
     const mRows = measures.slice((mpage - 1) * PER, mpage * PER);
 
-    const TONE_OK = { bg: 'rgba(16,185,129,.14)', fg: C.ok };
-    const TONE_NG = { bg: 'rgba(244,63,94,.13)', fg: C.bad };
+    const TONE_OK = { bg: 'var(--color-ok-soft)', fg: C.ok };
+    const TONE_NG = { bg: 'var(--color-bad-soft)', fg: C.bad };
+    const TONE_HOLD = { bg: 'var(--color-warn-soft)', fg: C.warn };
 
     const TabBtn = ({ id, label, n }) => {
         const on = tab === id;
         return (
-            <button type="button" onClick={() => setTab(id)}
+            <button type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => setTab(id)}
+                className="ib-ctl"
                 style={{
-                    padding: '9px 16px', fontSize: 'var(--ib-ttl)', fontWeight: 800, marginBottom: -1,
-                    borderBottom: on ? '2px solid var(--ib-pri2)' : '2px solid transparent',
-                    color: on ? 'var(--ib-ink)' : 'var(--ib-ink4)',
+                    minHeight: 40, padding: '0 16px', fontSize: 'var(--ib-ttl)', fontWeight: on ? 700 : 500, marginBottom: -1,
+                    borderBottom: on ? '3px solid var(--color-ink)' : '3px solid transparent',
+                    color: on ? 'var(--ib-ink)' : 'var(--ib-ink3)',
                 }}>
                 {label}<span className="tabular-nums" style={{ marginLeft: 6, fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink4)' }}>{fmt(n)}</span>
             </button>
@@ -177,16 +181,18 @@ const Body = ({ st, reload }) => {
         <>
             <ScreenHeader
                 eyebrow="신우밸브 · 품질경영시스템"
-                title="인수검사 — 기록·기준"
+                title="인수검사 기록·기준"
                 meta={<>
-                    <span>원본 기록을 그대로 보는 화면이다 — <b style={{ color: 'var(--ib-ink2)' }}>읽기 전용</b></span>
+                    <span>원본 기록을 그대로 보는 화면이다. <b style={{ color: 'var(--ib-ink2)' }}>읽기 전용</b></span>
                     <span className="tabular-nums">대장 {fmt(st.insp.length)}건 · 측정값 {fmt(st.meas.length)}행</span>
                 </>}
                 right={<GhostButton onClick={reload}><RefreshCw className="w-3.5 h-3.5" />새로고침</GhostButton>}
             />
 
             <Card delay={0.08} style={{ marginBottom: 16, padding: 0 }}>
-                <div className="flex items-center gap-1" style={{ padding: '0 var(--ib-pad)', borderBottom: '1px solid var(--ib-grid)' }}>
+                <div className="flex items-center gap-1" role="tablist" aria-label="기록·기준 화면"
+                    onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') setTab(tab === 'ledger' ? 'meas' : 'ledger'); }}
+                    style={{ padding: '0 var(--ib-pad)', borderBottom: '1px solid var(--ib-grid)' }}>
                     <TabBtn id="ledger" label="입고 대장" n={st.insp.length} />
                     <TabBtn id="meas" label="측정값기록서" n={st.meas.length} />
                 </div>
@@ -236,10 +242,10 @@ const Body = ({ st, reload }) => {
                                             <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: 'var(--ib-ink2)' }}>{fmt(Number(r.totalQuantity) || 0)}</td>
                                             <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: 'var(--ib-ink2)' }}>{fmt(Number(r.inspectionQuantity) || 0)}</td>
                                             <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: Number(r.defectQuantity) ? C.bad : 'var(--ib-ink2)', fontWeight: Number(r.defectQuantity) ? 700 : 400 }}>
-                                                {fmt(Number(r.defectQuantity) || 0)}
+                                                {r.result === '판정 보류' ? '-' : fmt(Number(r.defectQuantity) || 0)}
                                             </td>
                                             <td className="whitespace-nowrap" style={{ padding: '7px 12px' }}>
-                                                <Pill tone={r.result === '불합격' ? TONE_NG : TONE_OK}>{txt(r.result)}</Pill>
+                                                <Pill tone={r.result === '판정 보류' ? TONE_HOLD : r.result === '불합격' ? TONE_NG : TONE_OK}>{txt(r.result)}</Pill>
                                             </td>
                                             <td className="truncate" style={{ padding: '7px 12px', color: 'var(--ib-ink2)', maxWidth: 150 }} title={r.defectType}>{txt(r.defectType)}</td>
                                             <td className="tabular-nums whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink4)' }}>{r.inspectionReportNo || '없음'}</td>
@@ -257,7 +263,7 @@ const Body = ({ st, reload }) => {
                         <div className="flex flex-wrap items-center gap-2" style={{ padding: 'var(--ib-pad) var(--ib-pad) 12px' }}>
                             <span className="relative">
                                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: C.ink4 }} />
-                                <input value={mq} onChange={(e) => setMq(e.target.value)} placeholder="RI · 품번 · 품명 · 측정 포인트"
+                                <input value={mq} onChange={(e) => setMq(e.target.value)} placeholder="RI · 품번 · 품명 · 측정 포인트 · 미연결"
                                     style={{ ...inputStyle, width: 290, paddingLeft: 32 }} />
                             </span>
                             {mq && (
@@ -287,7 +293,9 @@ const Body = ({ st, reload }) => {
                                             : `${Number(tu) >= 0 ? '+' : ''}${numOrDash(tu)} / ${Number(tl) >= 0 ? '+' : ''}${numOrDash(tl)}`;
                                         return (
                                             <tr key={r.content_hash || `${r.ri_no}-${r.source_row}-${i}`}>
-                                                <td className="tabular-nums whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink3)' }}>{txt(r.ri_no)}</td>
+                                                <td className="tabular-nums whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink3)' }}>
+                                                    {txt(r.ri_no)} {!lookup(r) && <Pill tone={TONE_HOLD}>미연결</Pill>}
+                                                </td>
                                                 <td className="tabular-nums whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink3)' }}>{txt(r.part_no)}</td>
                                                 <td className="whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink)' }} title={r.item_name}>{txt(r.inspect_point)}</td>
                                                 <td className="whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink3)' }}>{txt(r.kind)}</td>
@@ -335,7 +343,7 @@ const Body = ({ st, reload }) => {
                                     <tr key={g}>
                                         <td style={{ padding: '9px 12px' }}>
                                             <span className="inline-flex items-center gap-1 rounded-full whitespace-nowrap"
-                                                style={{ padding: '3px 9px', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 800, background: c.bg, color: c.text }}>
+                                                style={{ padding: '3px 9px', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 700, background: c.bg, color: c.text }}>
                                                 <i className="rounded-sm" style={{ width: 6, height: 6, background: c.bar }} />{g}
                                             </span>
                                         </td>

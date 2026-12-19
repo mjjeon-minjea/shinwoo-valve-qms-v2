@@ -49,18 +49,15 @@ const A1Summary = ({ tv, S, B, MPPM, P, Cc, basis, group }) => {
                             label={`${fx(S.passRate, 1)}%`} sub="합격률(건수)" />
                         <div className="flex-1" style={{ minWidth: 120 }}>
                             <div className="tabular-nums" style={{
-                                fontSize: 'var(--ib-hero)', fontWeight: 800, letterSpacing: '-.045em', lineHeight: 1,
-                                backgroundImage: state === 'ok'
-                                    ? `linear-gradient(150deg, ${C.ok}, ${C.ok2})`
-                                    : `linear-gradient(150deg, ${C.bad}, ${C.bad2})`,
-                                WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent',
+                                fontSize: 'var(--ib-hero)', fontFamily: 'var(--font-outlier)', fontWeight: 500, letterSpacing: '-.04em', lineHeight: 1,
+                                color: state === 'ok' ? C.ok : C.bad,
                             }}>
                                 <CountUp value={S.defectRate || 0} dec={2} /><span style={{ fontSize: '.34em' }}>%</span>
                             </div>
                             {/* 같은 분수를 PPM 으로 한 번 더. 0.63% 는 소수점 뒤에서 판이 갈려
                                 눈으로 못 읽는다 — 목표(100 PPM)와 같은 자로 적어야 대조가 된다. */}
                             <div className="tabular-nums" style={{
-                                marginTop: 2, fontSize: 'calc(var(--ib-hero) * .30)', fontWeight: 800,
+                                marginTop: 2, fontSize: 'calc(var(--ib-hero) * .30)', fontWeight: 700,
                                 letterSpacing: '-.02em', lineHeight: 1.1,
                                 color: state === 'ok' ? C.ok : C.bad,
                             }}>
@@ -79,7 +76,7 @@ const A1Summary = ({ tv, S, B, MPPM, P, Cc, basis, group }) => {
                     {/* G — 히어로 빈자리 : 월별 PPM 미니 막대 + 목표선 */}
                     <div className="flex flex-col" style={{ marginTop: 10, flex: 1, minHeight: 'var(--ib-heroppm)' }}>
                         <div style={{ fontSize: 'calc(var(--ib-lbl)*.95)', fontWeight: 700, color: 'var(--ib-ink3)' }}>
-                            월별 PPM <span style={{ color: 'var(--ib-ink4)', fontWeight: 600 }}>최근 {MPPM.length}개월 · 점선 = 목표</span>
+                            월별 PPM <span style={{ color: 'var(--ib-ink4)', fontWeight: 500 }}>최근 {MPPM.length}개월 · 점선 = 목표</span>
                         </div>
                         <MiniPpmBars rows={MPPM} target={PPM_TARGET} />
                     </div>
@@ -87,7 +84,7 @@ const A1Summary = ({ tv, S, B, MPPM, P, Cc, basis, group }) => {
                     {/* C — 기간 내 추이. 묶음을 따라간다. */}
                     <div className="flex flex-col flex-none" style={{ marginTop: 10, height: 'var(--ib-herospark)' }}>
                         <div style={{ fontSize: 'calc(var(--ib-lbl)*.95)', fontWeight: 700, color: 'var(--ib-ink3)' }}>
-                            기간 내 추이 <span style={{ color: 'var(--ib-ink4)', fontWeight: 600 }}>부적합 수량({gl})</span>
+                            기간 내 추이 <span style={{ color: 'var(--ib-ink4)', fontWeight: 500 }}>부적합 수량({gl})</span>
                         </div>
                         <div style={{ flex: 1, minHeight: 40 }}>{/* P10b: 히어로 추이는 높이 고정(늘리지 않음), 남는 자리는 월별 PPM 막대가 가진다 */}
                             <Sparkline values={B.map((x) => x.ngQty)} keys={keys} unit="EA" marks
@@ -125,7 +122,7 @@ const A1Summary = ({ tv, S, B, MPPM, P, Cc, basis, group }) => {
             <KpiTile delay={0.25} label="합격률" value={S.passRate} unit="%" dec={2} tone={C.ok}
                 spark={B.map((x) => x.passCount)} sparkKeys={keys} sparkUnit="건" sparkGroup={group} sparkColor={C.ok2}
                 delta={<DeltaChip cur={Cc.passCount} prev={P.passCount} goodDown={false} label={basis.label} />}
-                footnote={`합격 ${fmt(S.passCount)}건 / ${fmt(S.count)}건`} />
+                footnote={`합격 ${fmt(S.passCount)}건 / ${fmt(S.count)}건${S.pendingCount ? ` · 판정 보류 ${fmt(S.pendingCount)}건` : ''}`} />
         </div>
     );
 };

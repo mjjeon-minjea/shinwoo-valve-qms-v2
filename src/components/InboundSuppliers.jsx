@@ -60,7 +60,7 @@
      카드 안에서 구르지 않게 하는 규칙(.ib-scroll)은 대시보드 전용이다.
    ───────────────────────────────────────────────────────────────────────────── */
 import React, { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
+import { RefreshCw, ChevronDown, ChevronUp, ArrowUpDown } from 'lucide-react';
 import '../styles/inbound.css';
 import { loadInboundSpc, GRADE_BOUND, PPK_DOMAIN, reportDateMap, rowsInRange } from '../lib/inboundSpc';
 import { buildD } from '../lib/spcCore';
@@ -76,7 +76,6 @@ import {
 } from './inbound/ui';
 
 const sgn = (v) => (v > 0 ? '+' : '') + v;
-const MEDAL = ['#c8a227', '#94a3b8', '#a97142'];
 
 /* ── 화면 탭 ─────────────────────────────────────────────────────────────────
    대시보드와 같은 조각(AreaBar)을 쓴다 — 같은 뜻의 조작부가 화면마다 다르게 생기면
@@ -224,7 +223,7 @@ const StatBox = ({ v }) => {
     const mt = v.mt, c = gradeColor(v.grade);
     const Sec = ({ t }) => (
         <div style={{
-            fontSize: 'calc(var(--ib-lbl)*.85)', fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase',
+            fontSize: 'var(--ib-lbl)', fontWeight: 700,
             color: 'var(--ib-ink4)', marginTop: 12, paddingTop: 8, borderTop: '1px solid var(--ib-grid)',
         }}>{t}</div>
     );
@@ -242,7 +241,7 @@ const StatBox = ({ v }) => {
         <div className="rounded-xl" style={{
             border: '1px solid var(--ib-grid)', background: 'var(--ib-chip)', padding: '12px 16px', fontSize: 'var(--ib-lbl)',
         }}>
-            <div style={{ fontSize: 'calc(var(--ib-lbl)*.85)', fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--ib-ink4)' }}>공정 데이터</div>
+            <div style={{ fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink4)' }}>공정 데이터</div>
             <DL rows={[['규격 하한 / 상한', '−100% / +100%'], ['표본 평균', `${sgn(mt.mu)}%`],
             ['표본 N', fmt(mt.N)], ['표준편차 (전체)', mt.so ?? '—'], ['표준편차 (군내)', mt.sw ?? '—']]} />
             <Sec t="전체 공정능력 · 평가 기준" />
@@ -417,10 +416,12 @@ const Body = ({ st, reload }) => {
 
     const th = (c) => (
         <th key={c.key} onClick={() => toggleSort(c.key)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+            tabIndex={0} aria-sort={sort.key === c.key ? (sort.dir === 'desc' ? 'descending' : 'ascending') : 'none'}
             className={`cursor-pointer select-none ${c.align === 'right' ? 'text-right' : 'text-left'}`}
             style={{ padding: '10px 12px', fontSize: 'var(--ib-lbl)' }}>
             {c.label}
-            <span style={{ marginLeft: 4, fontSize: 10, color: C.pri2 }}>{sort.key === c.key ? (sort.dir === 'desc' ? '▼' : '▲') : ''}</span>
+            <span aria-hidden="true" style={{ marginLeft: 4, fontSize: 10, color: sort.key === c.key ? 'var(--color-ink)' : 'var(--color-muted)' }}>{sort.key === c.key ? (sort.dir === 'desc' ? '▼' : '▲') : <ArrowUpDown style={{ display: 'inline', width: 11, height: 11 }} />}</span>
         </th>
     );
 
@@ -434,7 +435,7 @@ const Body = ({ st, reload }) => {
         <>
             <ScreenHeader
                 eyebrow="신우밸브 · 품질경영시스템"
-                title="인수검사 — 협력업체"
+                title="인수검사 협력업체"
                 meta={<>
                     <span>불량률 = 부적합 수량 ÷ 입고 수량</span>
                     <span>Ppk = 측정값 전체 공정능력 · 등급 = 회사 공식 Cpk 5등급</span>
@@ -497,12 +498,12 @@ const Body = ({ st, reload }) => {
                                                     const on = x.name === sel;
                                                     return (
                                                         <tr key={x.name} onClick={() => setSel(x.name)} className="cursor-pointer"
-                                                            style={on ? { background: 'rgba(14,165,233,.10)', boxShadow: `inset 3px 0 0 ${C.pri2}` } : undefined}>
+                                                            style={on ? { background: 'var(--color-paper-2)', boxShadow: 'inset 3px 0 0 var(--color-ink)' } : undefined}>
                                                             <td style={{ padding: '8px 12px', fontWeight: 700, color: 'var(--ib-ink)', maxWidth: 300 }}>
                                                                 <span className="inline-flex items-center gap-2">
                                                                     {i < 3 && (
                                                                         <span className="inline-flex items-center justify-center rounded-full flex-none"
-                                                                            style={{ width: 20, height: 20, background: MEDAL[i], color: '#fff', fontSize: 10.5, fontWeight: 800 }}>{i + 1}</span>
+                                                                            style={{ width: 20, height: 20, background: 'var(--color-ink)', color: 'var(--color-paper)', fontSize: 10.5, fontWeight: 700, fontFamily: 'var(--font-outlier)' }}>{i + 1}</span>
                                                                     )}
                                                                     <span className="truncate" title={x.name}>{x.name}</span>
                                                                 </span>
@@ -517,7 +518,7 @@ const Body = ({ st, reload }) => {
                                                                 {x.n === null ? '—' : x.n}
                                                                 {x.n !== null && x.n < 30 && <span style={{ marginLeft: 4, fontSize: 10, color: C.warn }}>적음</span>}
                                                             </td>
-                                                            <td className="text-right tabular-nums" style={{ padding: '8px 12px', fontWeight: 800, color: x.grade ? gradeColor(x.grade).bar : 'var(--ib-ink4)' }}>
+                                                            <td className="text-right tabular-nums" style={{ padding: '8px 12px', fontWeight: 700, color: x.grade ? gradeColor(x.grade).text : 'var(--ib-ink4)' }}>
                                                                 {x.idx === null ? '—' : x.idx.toFixed(2)}
                                                             </td>
                                                             <td className="text-right" style={{ padding: '8px 12px' }}><GradeChip g={x.grade} /></td>
@@ -566,13 +567,13 @@ const Body = ({ st, reload }) => {
                                     <div className="relative" style={{ paddingTop: 24 }}>
                                         <div className="absolute pointer-events-none" style={{ top: 0, bottom: 6, left: 196, right: 150 }}>
                                             <b className="absolute" style={{ top: 16, bottom: 0, width: 0, left: 0, borderLeft: `1px solid ${C.grid}` }} />
-                                            <s className="absolute no-underline whitespace-nowrap -translate-x-1/2" style={{ top: 0, left: 0, fontSize: 9.5, color: C.ink4 }}>0</s>
+                                            <s className="absolute no-underline whitespace-nowrap -translate-x-1/2" style={{ top: 0, left: 0, fontSize: 11, color: C.ink4 }}>0</s>
                                             {GRADE_BOUND.map((b) => {
                                                 const L = `${(b / PPK_DOMAIN * 100).toFixed(2)}%`;
                                                 return (
                                                     <React.Fragment key={b}>
                                                         <b className="absolute" style={{ top: 16, bottom: 0, width: 0, left: L, borderLeft: `1px dashed ${C.grid}` }} />
-                                                        <s className="absolute no-underline whitespace-nowrap -translate-x-1/2" style={{ top: 0, left: L, fontSize: 9.5, color: C.ink4 }}>{b.toFixed(2)}</s>
+                                                        <s className="absolute no-underline whitespace-nowrap -translate-x-1/2" style={{ top: 0, left: L, fontSize: 11, color: C.ink4 }}>{b.toFixed(2)}</s>
                                                     </React.Fragment>
                                                 );
                                             })}
@@ -588,13 +589,13 @@ const Body = ({ st, reload }) => {
                                                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(x.vendor); } }}
                                                     title={`${x.vendor} · Ppk ${x.idx.toFixed(2)} (${x.grade}) · n=${x.n} · 로트 ${x.lots.length}건 · 평균 ${sgn(x.mean)}% · σ ${x.sigma} · 규격외 ${x.oos}건 (${oospct.toFixed(1)}%)${small ? ' · 표본 적음 (n<30)' : ''}`}
                                                     className="flex items-center gap-4 rounded cursor-pointer"
-                                                    style={{ padding: '2px 0', background: on ? 'rgba(14,165,233,.10)' : undefined, boxShadow: on ? `inset 3px 0 0 ${C.pri2}` : undefined }}>
+                                                    style={{ padding: '2px 0', background: on ? 'var(--color-paper-2)' : undefined, boxShadow: on ? 'inset 3px 0 0 var(--color-ink)' : undefined }}>
                                                     <div className="flex-none text-right truncate" style={{ width: 196, fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink)' }}>
                                                         {x.vendor}<em className="not-italic" style={{ fontWeight: 400, color: 'var(--ib-ink4)', marginLeft: 6 }}>{x.n}</em>
                                                     </div>
                                                     <div className="flex-1 min-w-0 relative flex items-center" style={{ height: 20 }}>
-                                                        <div style={{ width: `${w.toFixed(2)}%`, height: 13, borderRadius: 3, background: gradeColor(x.grade).bar, opacity: small ? 0.45 : 1 }} />
-                                                        <div className="absolute tabular-nums" style={{ left: `${w.toFixed(2)}%`, transform: 'translateX(7px)', fontSize: 'var(--ib-lbl)', fontWeight: 800, color: 'var(--ib-ink)' }}>
+                                                        <div style={{ width: `${w.toFixed(2)}%`, height: 13, background: gradeColor(x.grade).bar, opacity: small ? 0.45 : 1 }} />
+                                                        <div className="absolute tabular-nums" style={{ left: `${w.toFixed(2)}%`, transform: 'translateX(7px)', fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink)' }}>
                                                             {x.idx.toFixed(2)}
                                                             {small && <span className="absolute left-full whitespace-nowrap" style={{ transform: 'translateX(4px)', fontSize: 9.5, fontWeight: 400, color: C.ink4 }}>표본 적음</span>}
                                                         </div>
@@ -610,7 +611,7 @@ const Body = ({ st, reload }) => {
                                         })}
                                     </div>
                                     <div className="flex flex-wrap gap-4" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--ib-grid)', fontSize: 'calc(var(--ib-lbl)*.95)', color: 'var(--ib-ink4)' }}>
-                                        <span>회사 공식 Cpk 기준선 — 특급 1.67 · 1등급 1.33 · 2등급 1.00 · 3등급 0.67</span>
+                                        <span className="ib-dl"><span>회사 공식 Cpk 기준선:</span><span>특급 1.67</span><span>1등급 1.33</span><span>2등급 1.00</span><span>3등급 0.67</span></span>
                                         <span>반투명 막대 = n&lt;30 (표본 적음)</span>
                                         <span className="tabular-nums">기간 {periodText} 안의 측정값으로 다시 계산한 값이다</span>
                                     </div>
@@ -652,7 +653,7 @@ const Body = ({ st, reload }) => {
                                             ].map(([k, val, tone]) => (
                                                 <div key={k} className="rounded-xl" style={{ border: '1px solid var(--ib-grid)', background: 'var(--ib-chip)', padding: '10px 12px' }}>
                                                     <div style={{ fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 700, color: 'var(--ib-ink4)' }}>{k}</div>
-                                                    <div className="tabular-nums" style={{ marginTop: 2, fontSize: 'var(--ib-num)', fontWeight: 800, color: tone || 'var(--ib-ink)' }}>{val}</div>
+                                                    <div className="tabular-nums" style={{ marginTop: 2, fontSize: 'var(--ib-num)', fontWeight: 700, color: tone || 'var(--ib-ink)' }}>{val}</div>
                                                 </div>
                                             ))}
                                         </div>
@@ -679,12 +680,12 @@ const Body = ({ st, reload }) => {
                                                             <td className="whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink3)' }}>{r.itemType || '—'}</td>
                                                             <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: 'var(--ib-ink2)' }}>{fmt(Number(r.totalQuantity) || 0)}</td>
                                                             <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: 'var(--ib-ink2)' }}>{fmt(Number(r.inspectionQuantity) || 0)}</td>
-                                                            <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: Number(r.defectQuantity) ? C.bad : 'var(--ib-ink2)' }}>{fmt(Number(r.defectQuantity) || 0)}</td>
+                                                            <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: Number(r.defectQuantity) ? C.bad : 'var(--ib-ink2)' }}>{r.result === '판정 보류' ? '-' : fmt(Number(r.defectQuantity) || 0)}</td>
                                                             <td className="whitespace-nowrap" style={{ padding: '7px 12px' }}>
                                                                 <span className="rounded-full" style={{
-                                                                    padding: '3px 9px', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 800,
-                                                                    background: r.result === '불합격' ? 'rgba(244,63,94,.13)' : 'rgba(14,165,233,.13)',
-                                                                    color: r.result === '불합격' ? C.bad : C.pri,
+                                                                    padding: '3px 9px', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 700,
+                                                                    background: r.result === '판정 보류' ? 'var(--color-warn-soft)' : r.result === '불합격' ? 'var(--color-bad-soft)' : 'var(--color-paper-2)',
+                                                                    color: r.result === '판정 보류' ? C.warn : r.result === '불합격' ? C.bad : C.pri,
                                                                 }}>{r.result || '—'}</span>
                                                             </td>
                                                             <td className="tabular-nums whitespace-nowrap" style={{ padding: '7px 12px', color: 'var(--ib-ink4)' }}>{r.inspectionReportNo || '없음'}</td>
@@ -697,16 +698,16 @@ const Body = ({ st, reload }) => {
                                         {/* 관리도 · 공정능력 */}
                                         {!v ? (
                                             <div className="rounded-xl" style={{ border: '1px solid var(--ib-grid)', background: 'var(--ib-chip)', padding: '20px 16px', fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)' }}>
-                                                이 기간에는 이 업체의 수치 측정값이 없다 — 관리도·공정능력은 산출하지 않는다.
+                                                이 기간에는 이 업체의 수치 측정값이 없다. 관리도·공정능력은 산출하지 않는다.
                                                 기간을 「전체」로 넓히면 값이 나올 수 있다.
                                             </div>
                                         ) : (
                                             <>
                                                 <div className="flex flex-wrap items-center gap-2" style={{ fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)', marginBottom: 12 }}>
                                                     <span>판정지수 Ppk</span>
-                                                    <b className="tabular-nums" style={{ fontSize: 'var(--ib-num)', color: gradeColor(v.grade).bar }}>{v.idx.toFixed(2)}</b>
-                                                    <span>· 측정 n {v.n} · 로트 {v.lots.length}건{v.n < 30 && <span style={{ color: C.warn }}> · 표본 적음</span>}</span>
-                                                    <span style={{ color: 'var(--ib-ink4)' }}>· 값 = 공차 정규화 % (상한 +100 / 기준 0 / 하한 −100)</span>
+                                                    <b className="tabular-nums" style={{ fontSize: 'var(--ib-num)', color: gradeColor(v.grade).text }}>{v.idx.toFixed(2)}</b>
+                                                    <span>측정 n {v.n}</span><span>로트 {v.lots.length}건</span>{v.n < 30 && <span style={{ color: C.warn }}>표본 적음</span>}
+                                                    <span style={{ color: 'var(--ib-ink4)' }}>값 = 공차 정규화 % (상한 +100 / 기준 0 / 하한 −100)</span>
                                                 </div>
 
                                                 <div style={{ fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink3)', marginBottom: 4 }}>
@@ -740,7 +741,7 @@ const Body = ({ st, reload }) => {
                                                     marginTop: 16, padding: '10px 14px', lineHeight: 1.6, fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink2)',
                                                     background: 'var(--ib-chip)', borderLeft: `3px solid ${gradeColor(v.grade).bar}`,
                                                 }}>
-                                                    <b style={{ color: 'var(--ib-ink)' }}>회사 기준 조처 ({v.grade})</b> — {v.action}
+                                                    <b style={{ color: 'var(--ib-ink)' }}>회사 기준 조처 ({v.grade}):</b> {v.action}
                                                 </div>
                                             </>
                                         )}
