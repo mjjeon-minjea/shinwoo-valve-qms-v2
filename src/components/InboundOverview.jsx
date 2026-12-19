@@ -114,7 +114,7 @@
    기준일(asOf)은 여기 없다 — 위 2번의 이유로 화면 상태로만 산다.
    ───────────────────────────────────────────────────────────────────────────── */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, MonitorPlay, LayoutDashboard, LogOut, Database } from 'lucide-react';
+import { RefreshCw, MonitorPlay, LayoutDashboard, LogOut, Database, AlertTriangle, Check, X } from 'lucide-react';
 import '../styles/inbound.css';
 import InboundPeriodFilter, { useSharedPeriod } from './InboundPeriodFilter';
 import {
@@ -179,15 +179,15 @@ const ConfirmSync = ({ onOk, onCancel }) => {
             onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
             <div className="ib-modal" role="dialog" aria-modal="true" aria-label="지금 동기화"
                 onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}>
-                <b style={{ fontSize: 15, fontWeight: 800, display: 'block' }}>지금 동기화</b>
-                <p style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.6, color: '#475569' }}>
+                <b style={{ fontSize: 15, fontWeight: 700, display: 'block' }}>지금 동기화</b>
+                <p style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.6, color: 'var(--color-ink-2)' }}>
                     구글시트에서 다시 불러옵니다. 진행할까요?
                 </p>
                 <div className="flex items-center justify-end gap-2" style={{ marginTop: 16 }}>
                     <button type="button" onClick={onCancel} className="rounded-lg"
-                        style={{ padding: '8px 14px', fontSize: 12.5, fontWeight: 700, color: '#475569', background: 'rgba(15,23,42,.06)' }}>취소</button>
+                        style={{ padding: '8px 14px', fontSize: 12.5, fontWeight: 700, color: 'var(--color-ink-2)', background: 'var(--color-paper-2)' }}>취소</button>
                     <button type="button" ref={ref} onClick={onOk} className="rounded-lg"
-                        style={{ padding: '8px 16px', fontSize: 12.5, fontWeight: 800, color: '#fff', background: '#0f172a' }}>진행</button>
+                        style={{ padding: '8px 16px', fontSize: 12.5, fontWeight: 700, color: 'var(--color-paper)', background: 'var(--color-ink)' }}>진행</button>
                 </div>
             </div>
         </div>
@@ -203,15 +203,15 @@ const Toast = ({ tone, text, onClose }) => {
             style={{
                 position: 'fixed', right: 22, bottom: 22, zIndex: 90, maxWidth: 460,
                 display: 'flex', alignItems: 'flex-start', gap: 10,
-                padding: '12px 14px', borderRadius: 12,
-                background: bad ? '#7f1d1d' : '#0f172a', color: '#fff',
+                padding: '12px 14px', background: bad ? 'var(--color-bad)' : 'var(--color-ink)', color: 'var(--color-paper)',
                 fontSize: 13, fontWeight: 700, lineHeight: 1.5,
-                boxShadow: '0 12px 34px rgba(2,6,23,.34)',
+                boxShadow: '6px 6px 0 var(--color-paper-3)',
             }}>
-            <span aria-hidden="true" style={{ opacity: .85 }}>{bad ? '⚠' : '✓'}</span>
+            {bad ? <AlertTriangle aria-hidden="true" style={{ width: 16, height: 16, flex: 'none', marginTop: 3 }} />
+                : <Check aria-hidden="true" style={{ width: 16, height: 16, flex: 'none', marginTop: 3 }} />}
             <span style={{ flex: 1 }}>{text}</span>
             <button type="button" onClick={onClose} aria-label="알림 닫기"
-                style={{ color: 'rgba(255,255,255,.7)', fontWeight: 800, padding: '0 2px' }}>✕</button>
+                className="ib-ctl" style={{ color: 'var(--color-paper)', padding: 4, minWidth: 32, minHeight: 32 }}><X aria-hidden="true" style={{ width: 16, height: 16 }} /></button>
         </div>
     );
 };
@@ -232,7 +232,7 @@ const AREA_LABEL = (k) => (AREAS.find((a) => a.key === k) || {}).label || '';
 const TV_PLAN_OPT = { min: TV_IV_MIN, max: TV_IV_MAX, def: TV_IV_DEFAULT, legacyKey: TV_IV_KEY };
 
 /* ── 본체 ─────────────────────────────────────────────────────────────────── */
-const InboundOverview = ({ setActiveTab }) => {
+const InboundOverview = ({ setActiveTab, readOnly = false }) => {
     const [st, setSt] = useState({ loading: true, err: null, rows: [] });
     const [sync, setSync] = useState(null);           // 마지막 동기화 시각 (없으면 null)
     const [tv, setTv] = useStickyFlag(TV_KEY, false);
@@ -311,7 +311,7 @@ const InboundOverview = ({ setActiveTab }) => {
     /* ── ② 「지금 동기화」 ── 확인을 받은 뒤에만 여기로 온다. */
     const doSync = useCallback(async () => {
         setAskSync(false);
-        if (syncing) return;
+        if (readOnly || syncing) return;
         setSyncing(true);
         setToast(null);
         try {
@@ -325,7 +325,7 @@ const InboundOverview = ({ setActiveTab }) => {
         } finally {
             setSyncing(false);
         }
-    }, [syncing, load]);
+    }, [readOnly, syncing, load]);
 
     /* 쪽지는 스스로 사라진다. 남겨 두면 다음에 뭘 눌렀을 때 옛 결과를 읽게 된다. */
     useEffect(() => {
@@ -595,12 +595,12 @@ const InboundOverview = ({ setActiveTab }) => {
                     eyebrow={<>
                         <span>신우밸브 · 품질경영시스템</span>
                         {tv && seenAt && (
-                            <span className="tabular-nums" style={{ color: 'var(--ib-ink4)', letterSpacing: '.02em' }}>
+                            <span className="tabular-nums" style={{ color: 'var(--ib-ink4)' }}>
                                 화면 갱신 {hhmmss(seenAt)}
                             </span>
                         )}
                         {tv && reErr && (
-                            <span className="tabular-nums" style={{ color: 'var(--ib-warn2)', letterSpacing: '.02em' }}>
+                            <span className="tabular-nums" style={{ color: 'var(--ib-warn2)' }}>
                                 재조회 실패 {hhmm(reErr)}
                             </span>
                         )}
@@ -608,7 +608,7 @@ const InboundOverview = ({ setActiveTab }) => {
                     /* E (차장 확정 09-02) : 제목은 어느 영역에서나 **한 문장**이다.
                        영역 이름은 바로 아래 세그먼트 바가 이미 말한다. 머리글까지 같이
                        바뀌면 TV 가 넘어갈 때마다 화면이 통째로 갈린 것처럼 보인다. */
-                    title="인수검사 — 대시보드"
+                    title="인수검사 대시보드"
                     meta={<>
                         <span>{isToday ? '기준일 하루 · 기간 필터 무관' : (isCpk ? '기간 무관 전체 스냅샷' : (tv ? '올해 · 월별 (현황판 고정)' : (flt.quick ? '빠른기간' : '직접 지정')))}</span>
                         {/* P15 r15 : 기준일을 자동으로 옮겼으면 머리줄에도 적는다 — 영역 안의
@@ -628,7 +628,7 @@ const InboundOverview = ({ setActiveTab }) => {
                         {!tv && <GhostButton onClick={() => load(true)}><RefreshCw className="w-3.5 h-3.5" />새로고침</GhostButton>}
                         {/* P11 r11 : 구글시트 → DB 를 사람이 직접 돌린다. TV 에는 없다(사다리를
                             놓고 누를 버튼이 아니고, 잘못 눌리면 두 번 돈다). */}
-                        {!tv && (
+                        {!tv && !readOnly && (
                             <span style={{ opacity: syncing ? .6 : 1 }}>
                                 <GhostButton onClick={() => setAskSync(true)} disabled={syncing} aria-busy={syncing}>
                                     <Database className="w-3.5 h-3.5" />{syncing ? '동기화 중…' : '지금 동기화'}
@@ -660,10 +660,10 @@ const InboundOverview = ({ setActiveTab }) => {
                 {!tv && !isToday && (isCpk
                     ? (
                         <div className="ib-fade" style={{
-                            marginBottom: 10, padding: '9px 14px', borderRadius: 12, animationDelay: '.06s',
+                            marginBottom: 10, padding: '9px 14px', animationDelay: '.06s',
                             background: 'var(--ib-card)', border: '1px solid var(--ib-cardline)',
                             boxShadow: 'var(--ib-shadow), 0 0 0 1px var(--ib-ring)',
-                            fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)', fontWeight: 600,
+                            fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)', fontWeight: 500,
                         }}>
                             {cpkInfo || '측정값기록서 기준 · 기간 필터와 무관한 전체 스냅샷'}
                         </div>
@@ -687,7 +687,7 @@ const InboundOverview = ({ setActiveTab }) => {
             {/* 고정 화면에서는 화살표를 없앤다 — 눌러도 갈 곳이 없는 단추는 고장으로 읽힌다 */}
             {rotating && <><TvArrow side="l" onClick={() => step(-1)} /><TvArrow side="r" onClick={() => step(1)} /></>}
 
-            {askSync && <ConfirmSync onOk={doSync} onCancel={() => setAskSync(false)} />}
+            {!readOnly && askSync && <ConfirmSync onOk={doSync} onCancel={() => setAskSync(false)} />}
             {toast && <Toast tone={toast.tone} text={toast.text} onClose={() => setToast(null)} />}
 
             {ask && (

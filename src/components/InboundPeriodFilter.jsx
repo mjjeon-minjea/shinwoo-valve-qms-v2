@@ -235,8 +235,8 @@ const InboundPeriodFilter = ({ range, quick, group, manualGroup, span, rows, onC
     const autoLabel = (GROUPS.find((g) => g.key === auto) || {}).label;
 
     const dateStyle = {
-        padding: '6px 10px', borderRadius: 10, border: '1px solid rgba(15,23,42,.14)',
-        background: 'rgba(255,255,255,.7)', fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink2)',
+        padding: '6px 10px', border: '1px solid var(--color-muted)',
+        background: 'var(--color-paper-3)', fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink2)',
         fontFamily: 'inherit',
     };
     const lbl = { fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink3)', whiteSpace: 'nowrap' };
@@ -255,7 +255,7 @@ const InboundPeriodFilter = ({ range, quick, group, manualGroup, span, rows, onC
     return (
         <div className="ib-fade flex flex-wrap items-center gap-x-3.5 gap-y-2.5"
             style={{
-                marginBottom: 18, padding: '12px 16px', borderRadius: 16, animationDelay: '.06s',
+                marginBottom: 18, padding: '12px 16px', animationDelay: '.06s',
                 background: 'var(--ib-card)', border: '1px solid var(--ib-cardline)',
                 boxShadow: 'var(--ib-shadow), 0 0 0 1px var(--ib-ring)',
                 WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)',
@@ -274,7 +274,7 @@ const InboundPeriodFilter = ({ range, quick, group, manualGroup, span, rows, onC
             {/* 무엇을 보고 있는지 글자로 적는다 — 칩 색만으로는 「2026년 8월」이 안 읽힌다 */}
             <span className="inline-flex items-baseline gap-1.5 flex-none">
                 <span style={lbl}>선택</span>
-                <b className="tabular-nums" style={{ fontSize: 'var(--ib-lbl)', fontWeight: 800, color: 'var(--ib-ink)' }}>
+                <b className="tabular-nums" style={{ fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink)' }}>
                     {periodLabel(quick)}
                 </b>
                 <span className="tabular-nums" style={{ fontSize: 'calc(var(--ib-lbl)*.92)', color: 'var(--ib-ink4)' }}>

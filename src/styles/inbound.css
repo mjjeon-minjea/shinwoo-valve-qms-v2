@@ -1,96 +1,69 @@
-/* ─────────────────────────────────────────────────────────────────────────────
-   inbound.css — 인수검사 4화면 전용 토큰·표면·모션   (플랜 042 / P4 r4)
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Terrazzo (deal 3/3, seed incoming-inspection-dashboard-valve-31e6·8a623a50·2026-11-26·r0) · redesign: full
+ * nav: kept (전사 공용 왼쪽 메뉴·위 띠) · signature: 화면마다 판정이 붙은 대장(오늘=판정 띠+불합격 대장, 협력업체=등급 붙은 업체 표, 품목=모델별 불량 표, 기록=입고 대장) · states: loading, empty, error, full · terrazzo: off-white, TV=black
+ * axes: light/geometric-sans/cool · posture: restrained · contrast: pass · v2.0.0
+ * r1 · brand: QMS 기본 색(slate 남색 + sky primary + emerald·amber·rose)과 전사 글꼴 Inter 로 다시 칠함 — 구조(각진 판·선·판정 띠)는 Terrazzo 그대로 */
+/* Hallmark · pre-emit critique: P4 H- E4 S4 R3 V4 · weakest: R(판정 신호가 여러 색으로 흩어짐), 값 막대를 먹 농담으로 바꾸고 색은 정상·주의·이상 세 뜻에만 남겼다 */
+/* Hallmark · reworded "인수검사 — 대시보드" to "인수검사 대시보드" · 19 names the dash in the title */
+/* Hallmark · reworded "인수검사 — 협력업체" to "인수검사 협력업체" · 19 names the dash in the title */
+/* Hallmark · reworded "인수검사 — 품목·부적합 관리" to "인수검사 품목·부적합 관리" · 19 names the dash in the title */
+/* Hallmark · reworded "인수검사 — 기록·기준" to "인수검사 기록·기준" · 19 names the dash in the title */
+/* Hallmark · dropped #ggr11, #rgr1 (게이지·링의 그라데이션 정의) · 무늬 그라데이션을 등급 단색으로 바꿔 쓸 데가 없어졌다 · dropped eyebrow "신우밸브 · 품질경영시스템" · 54, 위 띠에 회사명이 이미 있다 */
+/* Hallmark · waive 24b · spacing of 6, 10 and 14px in the TV board rules (.ib-tv, .ib-a0, .ib-ppm) · measured on 1366x768 and 1080p wall TVs read from 4 metres; snapping them to the 4px scale overflows the TV screen (TV 현황판 실측 눈금) */
+/* 참고(면제 아님): 정적 HTML 로 뜬 장면에는 잠금 파일(index.css·Tailwind·사이드바) CSS 가 함께 실려 2a·10a·48·34 등이 잡힌다. 범위 밖이라 고치지 않았다. html·body 의 overflow-x: clip 은 범위 뿌리 .inbound-screen 에 대신 걸었다. */
+@import url("./tokens.css");
+@import url("./base.css");
+/* r1(2026-11-26) — 색·글꼴을 QMS 기본값으로 맞췄다(차장 지시). 글꼴은 전사 공용 Inter 를 그대로 물려받으므로 따로 싣지 않는다. */
 
-   왜 CSS 파일을 따로 두나
-     · index.css / tailwind.config.js 는 **건드리지 않는다**(전사 공용이라 위험하다).
-       인수검사 화면만 쓰는 색·크기를 여기 CSS 변수로 두고, 화면 뿌리에 붙는
-       .inbound-screen 아래에서만 살아 있게 한다.
-     · TV 현황판(다크)은 클래스 하나(.inbound-tv)로 같은 변수를 덮어쓴다.
-       컴포넌트는 한 벌이고 값만 바뀐다 — 다크용 컴포넌트를 또 만들지 않는다.
-
-   쓰는 곳: InboundOverview / InboundSuppliers / InboundItems / InboundRecords
-   (각 화면이 이 파일을 import 한다. 화면을 안 열면 이 스타일도 안 붙는다.)
-   ───────────────────────────────────────────────────────────────────────────── */
-
+/* inbound.css — 인수검사 4화면 전용. 값은 전부 tokens.css(Hallmark · Terrazzo)에서 온다.
+   옛 --ib-* 이름은 화면 파일 수백 곳이 쓰고 있어 이름은 그대로 두고 값만 Hallmark 토큰에 잇는다.
+   TV 현황판(.inbound-tv)은 tokens.css 가 --color-* 를 덮어쓰므로 여기 --ib-* 는 따로 손댈 필요가 없다. */
 .inbound-screen {
-    /* 먹·바탕 */
-    --ib-bg: #eef2f9;
-    --ib-ink: #0f172a;
-    --ib-ink2: #475569;
-    --ib-ink3: #64748b;
-    --ib-ink4: #94a3b8;
-    /* 표면(글래스-라이트) */
-    --ib-card: rgba(255, 255, 255, .75);
-    --ib-cardline: rgba(255, 255, 255, .66);
-    --ib-ring: rgba(15, 23, 42, .07);
-    --ib-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
-    --ib-blur: blur(16px) saturate(1.25);
-    /* 계통색 — 브랜드(sky) */
-    --ib-pri: #0369a1;
-    --ib-pri2: #0ea5e9;
-    --ib-pri3: #7dd3fc;
-    /* 의미 고정색 — 정상 emerald / 주의 amber / 이상 rose (ISA-101) */
-    --ib-ok: #047857;
-    --ib-ok2: #10b981;
-    --ib-warn: #b45309;
-    --ib-warn2: #f59e0b;
-    --ib-bad: #be123c;
-    --ib-bad2: #f43f5e;
-    /* 보조 */
-    --ib-grid: rgba(15, 23, 42, .09);
-    --ib-track: rgba(15, 23, 42, .09);
-    --ib-chip: rgba(15, 23, 42, .05);
-    /* 3단 크기 눈금 */
+    --ib-bg: var(--color-paper);
+    --ib-ink: var(--color-ink);
+    --ib-ink2: var(--color-ink-2);
+    --ib-ink3: var(--color-ink-3);
+    --ib-ink4: var(--color-muted);
+    --ib-card: var(--color-plate);
+    --ib-cardline: var(--color-ink);
+    --ib-ring: transparent;
+    --ib-shadow: var(--shadow-card);
+    --ib-blur: none;
+    --ib-pri: var(--color-series);
+    --ib-pri2: var(--color-series-2);
+    --ib-pri3: var(--color-series-3);
+    --ib-ok: var(--color-ok);
+    --ib-ok2: var(--color-ok-mark);
+    --ib-warn: var(--color-warn);
+    --ib-warn2: var(--color-warn-mark);
+    --ib-bad: var(--color-bad);
+    --ib-bad2: var(--color-bad-mark);
+    --ib-grid: var(--color-rule);
+    --ib-track: var(--color-paper-2);
+    --ib-chip: var(--color-paper-2);
+    /* 크기 눈금 — 1.125 비율(app 범위). 라벨·본문을 한 단씩 키웠다(옛 11.5/12.5px 은 흐리고 작았다). */
     --ib-hero: 64px;
     --ib-kpi: 30px;
     --ib-num: 22px;
-    --ib-lbl: 11.5px;
-    --ib-ttl: 14px;
-    --ib-body: 12.5px;
-    --ib-r: 20px;
-    --ib-pad: 24px;
-    /* 랭킹 막대 (P9 r9) — r8 의 14px 은 안에 앉은 「164건」을 위아래로 잘랐다.
-       두 배로 키우고, 값은 여기 한 곳에서만 정한다. */
-    --ib-rankbar: 28px;
+    --ib-lbl: 12.5px;
+    --ib-ttl: 15px;
+    --ib-body: 13px;
+    --ib-r: 0px;
+    --ib-pad: 20px;
+    --ib-rankbar: 24px;
     --ib-rankpad: 8px;
-    /* ── 「종합현황」 히어로 전용 눈금 (P12 r12) ────────────────────────────
-       링 지름 · 월별 PPM 막대 칸 · 기간 내 추이 칸의 높이를 한 곳으로 모았다.
-       **데스크톱 값은 r11 까지와 한 픽셀도 다르지 않다** — 예전에 A1Summary.jsx
-       안에 박혀 있던 그 식을 글자 그대로 옮겨 놓은 것뿐이다. 낮은 TV 화면에서만
-       아래 .inbound-tv 가 이 값을 더 조인다. */
     --ib-heroring: 112px;
-    --ib-heroppm: clamp(72px, 15.5vh, 165px);
+    --ib-heroppm: clamp(72px, 12vh, 165px);
     --ib-herospark: clamp(90px, 13vh, 140px);
 
     position: relative;
     color: var(--ib-ink);
+    background: var(--ib-bg);
     font-size: var(--ib-body);
 }
 
 /* ── TV 현황판(다크) ── 화면을 통째로 덮는다. 사이드바까지 가려야 4 m 밖에서 읽힌다. */
 .inbound-tv {
-    --ib-bg: #020617;
-    --ib-ink: #eaf2fb;
-    --ib-ink2: #b6c6da;
-    --ib-ink3: #94a3b8;
-    --ib-ink4: #64748b;
-    --ib-card: #0a1120;
-    --ib-cardline: rgba(56, 189, 248, .22);
-    --ib-ring: transparent;
-    --ib-shadow: 0 18px 44px rgba(0, 0, 0, .55);
-    --ib-blur: none;
-    --ib-pri: #38bdf8;
-    --ib-pri2: #38bdf8;
-    --ib-pri3: #0ea5e9;
-    --ib-ok: #34d399;
-    --ib-ok2: #34d399;
-    --ib-warn: #fbbf24;
-    --ib-warn2: #fbbf24;
-    --ib-bad: #fb7185;
-    --ib-bad2: #fb7185;
-    --ib-grid: rgba(148, 163, 184, .16);
-    --ib-track: rgba(148, 163, 184, .18);
-    --ib-chip: rgba(148, 163, 184, .12);
+    --ib-r: 0px;
     /* ── 눈금은 **화면 높이를 따라간다** (P7 r7) ────────────────────────────
        r6 까지는 1080px 짜리 TV 하나만 보고 px 로 못 박아 두었다. 그런데 실제로
        이 화면이 뜨는 곳은 1920×911(크롬 창), 1600×860, 1366×768 짜리도 있다.
@@ -120,7 +93,6 @@
     --ib-lbl: clamp(14px, 2.22vh, 24px);
     --ib-ttl: clamp(16px, 2.41vh, 26px);
     --ib-body: clamp(13px, 2.04vh, 22px);
-    --ib-r: 22px;
     --ib-pad: 26px;
     /* P9 r9 — TV 의 랭킹 막대도 두 배(1080p 에서 40px). 화면이 낮아지면 같이 준다. */
     --ib-rankbar: clamp(22px, 3.70vh, 40px);
@@ -133,93 +105,24 @@
     background: var(--ib-bg);
 }
 
-/* ── 오로라 배경 ── 저채도 sky·indigo·teal 방사형 3겹. 클릭을 먹지 않는다. */
-.ib-aurora {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    border-radius: var(--ib-r);
-    background:
-        radial-gradient(1100px 620px at 8% -12%, rgba(56, 189, 248, .28), transparent 62%),
-        radial-gradient(900px 560px at 96% 4%, rgba(129, 140, 248, .20), transparent 60%),
-        radial-gradient(1000px 680px at 46% 108%, rgba(45, 212, 191, .14), transparent 62%);
-}
+/* 오로라 배경은 뺐다(Floor 11 · 2a). 종이 한 장 위에 먹으로 그은 판이다. */
+.ib-aurora { display: none; }
 
-.inbound-tv .ib-aurora {
-    position: fixed;
-    border-radius: 0;
-    background:
-        radial-gradient(1200px 700px at 6% -14%, rgba(14, 165, 233, .20), transparent 60%),
-        radial-gradient(1000px 620px at 98% 2%, rgba(99, 102, 241, .16), transparent 58%),
-        radial-gradient(1100px 700px at 50% 112%, rgba(16, 185, 129, .10), transparent 60%);
-}
-
-/* ── 카드 ── */
 .ib-card {
     position: relative;
     background: var(--ib-card);
-    border: 1px solid var(--ib-cardline);
-    border-radius: var(--ib-r);
-    box-shadow: var(--ib-shadow), 0 0 0 1px var(--ib-ring);
-    -webkit-backdrop-filter: var(--ib-blur);
-    backdrop-filter: var(--ib-blur);
+    border: var(--rule-hair) solid var(--color-ink);
+    border-radius: 0;
+    box-shadow: var(--shadow-card);
     overflow: hidden;
-    transition: box-shadow .3s, transform .18s;
 }
+.inbound-tv .ib-card { border-color: var(--color-rule); }
 
-.ib-card::after {
-    /* 윗변 1px 하이라이트 — 표면이 떠 보이게 하는 값싼 장치 */
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent);
-    opacity: .7;
-    pointer-events: none;
-}
+.ib-dot { display: none; }
 
-.inbound-tv .ib-card::after {
-    background: linear-gradient(90deg, transparent, rgba(125, 211, 252, .45), transparent);
-    opacity: .55;
-}
-
-.inbound-screen:not(.inbound-tv) .ib-card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .07), 0 14px 34px rgba(15, 23, 42, .10), 0 0 0 1px var(--ib-ring);
-}
-
-/* ── 살아있음 표시 점 ── */
-.ib-dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ib-ok2);
-    position: relative;
-    flex: none;
-}
-
-.ib-dot::after {
-    content: "";
-    position: absolute;
-    inset: -4px;
-    border-radius: 50%;
-    border: 2px solid var(--ib-ok2);
-    opacity: .5;
-    animation: ib-pulse 2.4s ease-out infinite;
-}
-
-@keyframes ib-pulse {
-    0% { transform: scale(.6); opacity: .7 }
-    100% { transform: scale(1.5); opacity: 0 }
-}
-
-/* ── 등장 모션 ── 순차 지연은 인라인 style 로 준다 */
 .ib-fade {
     opacity: 0;
-    transform: translateY(14px);
-    animation: ib-fu .55s cubic-bezier(.22, 1, .36, 1) forwards;
+    animation: ib-fu var(--dur-short) var(--ease-out) forwards;
 }
 
 @keyframes ib-fu { to { opacity: 1; transform: none } }
@@ -237,29 +140,29 @@
    기준으로 1.5% 커지며 나타나므로 어느 방향으로도 격자를 넘지 않는다. 자리·크기·
    글자 눈금은 한 픽셀도 바뀌지 않는다(실측 : 카드 상자 596×832 그대로).
    데스크톱과 머리줄·세그먼트 바의 .ib-fade 는 예전 그대로다. */
-.inbound-tv .ib-area .ib-card.ib-fade { transform: scale(.985); }
+
 
 /* ── 표 ── 머리 고정 · 얼룩 · 숫자 자리맞춤 */
 .ib-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+/* 머리줄 고정은 줄 하나(thead)에만 건다 — 칸(th)마다 걸면 「고정 요소가 여럿」이 된다(Floor 56) */
+/* 긴 표(높이 제한 상자 안, 기록·기준 화면)만 머리줄을 고정한다. 10줄씩 끊어 보는 표는 고정할 일이 없다. */
+.ib-table thead { position: static; }
+[style*="max-height"] > .ib-table thead { position: sticky; top: 0; z-index: 2; }
 .ib-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
+    position: static;
     background: var(--ib-card);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--ib-grid);
-    font-weight: 700;
-    color: var(--ib-ink3);
+    border-bottom: var(--rule-bar) solid var(--color-ink);
+    font-weight: 500;
+    color: var(--color-muted);
     white-space: nowrap;
 }
-.ib-table tbody tr { border-bottom: 1px solid var(--ib-grid); }
-.ib-table tbody tr:nth-child(even) { background: rgba(15, 23, 42, .022); }
-.ib-table tbody tr:hover { background: rgba(14, 165, 233, .07); }
-.inbound-tv .ib-table tbody tr:nth-child(even) { background: rgba(148, 163, 184, .06); }
+.ib-table thead th[aria-sort], .ib-table thead th.cursor-pointer { cursor: pointer; color: var(--color-ink-2); }
+.ib-table thead th.cursor-pointer:hover { background: var(--color-paper-2); }
+.ib-table tbody td { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.ib-table tbody tr:hover { background: var(--color-paper-2); }
+.ib-table td.tabular-nums, .ib-table .ib-code { font-family: var(--font-outlier); font-weight: 500; font-size: .94em; font-variant-numeric: tabular-nums; }
 
-/* Recharts 축 글자 — 화면 토큰을 따르게 한다 */
-.inbound-screen .recharts-cartesian-axis-tick text { fill: var(--ib-ink4); }
+.inbound-screen .recharts-cartesian-axis-tick text { fill: var(--color-muted); font-family: var(--font-outlier); font-size: 11px; }
 .inbound-screen .recharts-text { font-variant-numeric: tabular-nums; }
 
 /* ═════════════════════════════════════════════════════════════════════════════
@@ -284,7 +187,7 @@
     /* P9 r9 — 470px 은 1920×911 짜리 창에서 영역이 화면보다 커지는 값이었다.
        카드가 읽을 수 있는 최소치까지만 낮춘다(그 아래로는 화면 쪽이 구른다). */
     --ib-area-min: 400px;
-    --ib-gap: 12px;
+    --ib-gap: var(--space-sm);
 }
 
 .inbound-screen.ib-fill {
@@ -310,7 +213,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding-bottom: 2px;
+    padding-bottom: var(--space-3xs);
 }
 
 .ib-area-grid {
@@ -360,7 +263,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    margin-top: 8px;
+    margin-top: var(--space-xs);
 }
 
 /* ── P9 r9 : 「대시보드」 안에는 스크롤 막대가 없다 ───────────────────────────
@@ -390,7 +293,7 @@
 .ib-sparkcap {
     display: flex;
     align-items: baseline;
-    gap: 4px;
+    gap: var(--space-2xs);
     flex: none;
     margin-top: 6px;
     font-size: calc(var(--ib-lbl) * .88);
@@ -398,7 +301,7 @@
     color: var(--ib-ink4);
     line-height: 1.25;
 }
-.ib-sparkcap b { color: var(--ib-ink3); font-weight: 800; }
+.ib-sparkcap b { color: var(--ib-ink3); font-weight: 700; }
 
 .ib-spark { display: flex; flex-direction: column; min-height: 0; }
 .ib-spark-svg { flex: 1; min-height: 0; }
@@ -410,13 +313,13 @@
     flex: none;
     margin-top: 1px;
     font-size: calc(var(--ib-lbl) * .82);
-    font-weight: 600;
+    font-weight: 500;
     color: var(--ib-ink4);
     line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
 }
-.ib-sparkfoot b { font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.ib-sparkfoot b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── P8 r8 : 월별 PPM 미니 막대 (히어로 카드의 빈자리) ───────────────────────
    축은 선형이다. 목표 100 PPM 은 지금 자료에서 바닥에 거의 붙는다 — 그게 사실이다.
@@ -432,8 +335,8 @@
 }
 .ib-ppmvals > span,
 .ib-ppmkeys > span { flex: 1; text-align: center; min-width: 0; }
-.ib-ppmvals > span { font-weight: 800; }
-.ib-ppmkeys > span { font-weight: 600; color: var(--ib-ink4); margin-top: 2px; }
+.ib-ppmvals > span { font-weight: 700; }
+.ib-ppmkeys > span { font-weight: 500; color: var(--ib-ink4); margin-top: var(--space-3xs); }
 
 .ib-ppmplot {
     position: relative;
@@ -442,10 +345,10 @@
     gap: 6px;
     flex: 1;
     min-height: 26px;
-    padding-top: 2px;
+    padding-top: var(--space-3xs);
     border-bottom: 1px solid var(--ib-grid);
 }
-.ib-ppmplot > i { flex: 1; min-width: 0; min-height: 3px; border-radius: 4px 4px 0 0; display: block; }
+.ib-ppmplot > i { flex: 1; min-width: 0; min-height: 3px; border-radius: 0; display: block; }
 .ib-ppmtarget {
     position: absolute;
     left: 0;
@@ -460,12 +363,12 @@
     right: 0;
     bottom: 1px;
     font-style: normal;
-    font-weight: 800;
+    font-weight: 700;
     font-size: calc(var(--ib-lbl) * .8);
     white-space: nowrap;
     background: var(--ib-card);
     padding: 0 3px;
-    border-radius: 4px;
+    border-radius: 0;
 }
 
 /* ── 랭킹 막대 (P9 r9) ────────────────────────────────────────────────────────
@@ -483,7 +386,7 @@
 
 .ib-rankval {
     font-size: min(calc(var(--ib-lbl) * .95), calc(var(--ib-rankbar) * .62));
-    font-weight: 800;
+    font-weight: 700;
     color: var(--ib-ink);
     line-height: 1;
 }
@@ -503,24 +406,28 @@
     margin-bottom: 10px;
 }
 
+.ib-areabar { gap: 0; border-bottom: var(--rule-bar) solid var(--color-ink); }
 .ib-areabar button {
-    padding: 6px 15px;
-    border-radius: 10px;
-    font-size: var(--ib-lbl);
-    font-weight: 700;
-    color: var(--ib-ink2);
-    border: 1px solid transparent;
-    background: var(--ib-chip);
-    transition: background .18s, color .18s;
+    min-height: 36px;
+    padding: 0 var(--space-md);
+    border-radius: 0;
+    font-size: var(--ib-body);
+    font-weight: 500;
+    color: var(--color-ink-3);
+    border: 0;
+    background: transparent;
+    transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
-
+.ib-areabar button:hover { background: var(--color-paper-2); color: var(--color-ink); }
+.ib-areabar button:active { transform: translateY(1px); }
 .ib-areabar button[aria-selected="true"] {
-    background: var(--ib-ink);
-    color: #fff;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-weight: 700;
 }
 
-.inbound-tv .ib-areabar button { padding: 8px 20px; }
-.inbound-tv .ib-areabar button[aria-selected="true"] { background: var(--ib-pri2); color: #04121f; }
+.inbound-tv .ib-areabar button { padding: var(--space-xs) 20px; }
+
 
 /* ── TV 현황판 조작부 ─────────────────────────────────────────────────────── */
 .ib-tvarrow {
@@ -533,17 +440,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 14px;
-    border: 1px solid rgba(148, 163, 184, .28);
-    background: rgba(15, 23, 42, .55);
-    color: #e2e8f0;
+    border-radius: 0;
+    border: 1px solid var(--color-rule);
+    background: color-mix(in oklab, var(--color-ink) 70%, transparent);
+    color: var(--color-paper);
     font-size: 26px;
     line-height: 1;
     opacity: .55;
-    transition: opacity .18s, background .18s;
+    transition: opacity var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
 
-.ib-tvarrow:hover, .ib-tvarrow:focus-visible { opacity: 1; background: rgba(15, 23, 42, .8); }
+.ib-tvarrow:hover, .ib-tvarrow:focus-visible { opacity: 1; background: var(--color-ink); }
 .ib-tvarrow.l { left: 3px; }
 .ib-tvarrow.r { right: 3px; }
 
@@ -552,7 +459,7 @@
     display: block;
     width: 11px;
     height: 11px;
-    border-radius: 50%;
+    border-radius: 0;
     background: var(--ib-track);
     border: 1px solid var(--ib-ink4);
 }
@@ -560,17 +467,17 @@
 
 .ib-progress {
     height: 3px;
-    border-radius: 999px;
+    border-radius: 0;
     background: var(--ib-track);
     overflow: hidden;
-    margin-bottom: 8px;
+    margin-bottom: var(--space-xs);
     flex: none;
 }
 .ib-progress > i {
     display: block;
     height: 100%;
     background: var(--ib-pri2);
-    border-radius: 999px;
+    border-radius: 0;
 }
 
 /* ── 자동 순환 간격 팝오버 ────────────────────────────────────────────────── */
@@ -581,18 +488,18 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(15, 23, 42, .38);
+    background: color-mix(in oklab, var(--color-ink) 45%, transparent);
 }
 
 .ib-modal {
     width: 320px;
     max-width: calc(100vw - 32px);
-    border-radius: 16px;
-    background: #fff;
-    border: 1px solid rgba(15, 23, 42, .1);
-    box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+    border-radius: 0;
+    background: var(--color-plate);
+    border: var(--rule-hair) solid var(--color-ink);
+    box-shadow: var(--shadow-card);
     padding: 18px 20px;
-    color: #0f172a;
+    color: var(--color-ink);
 }
 
 /* ── TV 현황판 시작 팝오버 (P13 r13) ─────────────────────────────────────────
@@ -612,19 +519,19 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 7px 8px;
-    border-radius: 10px;
+    padding: 7px var(--space-xs);
+    border-radius: 0;
 }
 
 .ib-tvrow+.ib-tvrow {
-    border-top: 1px solid rgba(15, 23, 42, .06);
+    border-top: 1px solid var(--color-rule);
 }
 
 .ib-tvrow input[type="checkbox"] {
     width: 16px;
     height: 16px;
     flex: none;
-    accent-color: #0f172a;
+    accent-color: var(--color-ink);
     cursor: pointer;
 }
 
@@ -633,7 +540,7 @@
     min-width: 0;
     font-size: 12.5px;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--color-ink);
     cursor: pointer;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -641,34 +548,34 @@
 }
 
 .ib-tvrow.off .ib-tvname {
-    color: #94a3b8;
-    font-weight: 600;
+    color: var(--color-muted);
+    font-weight: 500;
 }
 
 .ib-tvsec {
     width: 66px;
     flex: none;
     padding: 5px 9px;
-    border-radius: 8px;
-    border: 1px solid rgba(15, 23, 42, .16);
-    background: #fff;
+    border-radius: 0;
+    border: 1px solid var(--color-muted);
+    background: var(--color-plate);
     font-family: inherit;
     font-size: 13px;
-    font-weight: 800;
-    color: #0f172a;
+    font-weight: 700;
+    color: var(--color-ink);
     text-align: right;
 }
 
 .ib-tvsec:disabled {
-    background: rgba(15, 23, 42, .05);
-    border-color: rgba(15, 23, 42, .08);
-    color: #94a3b8;
+    background: var(--color-paper-2);
+    border-color: var(--color-rule);
+    color: var(--color-muted);
     cursor: not-allowed;
 }
 
 .ib-tvsec.bad {
-    border-color: #f43f5e;
-    color: #be123c;
+    border-color: var(--color-bad);
+    color: var(--color-bad);
 }
 
 .ib-tvunit {
@@ -676,15 +583,15 @@
     width: 13px;
     font-size: 12px;
     font-weight: 700;
-    color: #64748b;
+    color: var(--color-muted);
 }
 
 .ib-tvrow.off .ib-tvunit {
-    color: #cbd5e1;
+    color: var(--color-rule);
 }
 
 .ib-tvfoot {
-    margin-top: 12px;
+    margin-top: var(--space-sm);
     display: flex;
     align-items: center;
     gap: 7px;
@@ -694,26 +601,26 @@
     flex: 1;
     min-width: 0;
     font-size: 11.5px;
-    font-weight: 800;
-    color: #334155;
+    font-weight: 700;
+    color: var(--color-ink-2);
 }
 
 .ib-tvsum.warn {
-    color: #be123c;
+    color: var(--color-bad);
 }
 
 .ib-tvmini {
     flex: none;
     padding: 5px 11px;
-    border-radius: 8px;
+    border-radius: 0;
     font-size: 11.5px;
     font-weight: 700;
-    color: #334155;
-    background: rgba(15, 23, 42, .06);
+    color: var(--color-ink-2);
+    background: var(--color-rule);
 }
 
 .ib-tvmini:hover {
-    background: rgba(15, 23, 42, .11);
+    background: var(--color-paper-3);
 }
 
 /* 「⏸ 일시정지」 알약 — 머리줄에서만 쓴다 */
@@ -721,12 +628,11 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: rgba(245, 158, 11, .18);
+    padding: var(--space-3xs) 10px;
+    border-radius: 0;
+    background: var(--color-warn-soft);
     color: var(--ib-warn2);
-    font-weight: 800;
-    letter-spacing: .02em;
+    font-weight: 700;
 }
 
 /* ═════════════════════════════════════════════════════════════════════════════
@@ -813,8 +719,7 @@
 /* P9 r9 : margin-top 4px 이 그대로 칸 밖 4px 이 됐다(감싸개가 이미 가운데 세운다). 뺐다. */
 .ib-a0num {
     font-size: var(--ib-big);
-    font-weight: 800;
-    letter-spacing: -.045em;
+    font-weight: 700;
     line-height: 1.02;
     color: var(--ib-ink);
     white-space: nowrap;
@@ -835,7 +740,6 @@
     font-weight: 700;
     color: var(--ib-ink3);
     margin-left: .18em;
-    letter-spacing: 0;
     white-space: nowrap;
 }
 
@@ -873,26 +777,9 @@
 /* ── 신호등 ── 테두리 + 글로우. 데스크톱은 hover 규칙(4 클래스)을 이겨야 하므로
    같은 무게의 선택자를 뒤에 둔다. !important 는 쓰지 않는다(고칠 때 더 헷갈린다). */
 .inbound-screen .ib-card.ib-lamp-ok,
-.inbound-screen .ib-card.ib-lamp-ok:hover {
-    border-color: rgba(16, 185, 129, .5);
-    box-shadow: 0 0 0 1px rgba(16, 185, 129, .3), 0 8px 26px rgba(16, 185, 129, .16);
-}
-
-.inbound-screen .ib-card.ib-lamp-warn,
-.inbound-screen .ib-card.ib-lamp-warn:hover {
-    border-color: rgba(245, 158, 11, .55);
-    box-shadow: 0 0 0 1px rgba(245, 158, 11, .34), 0 8px 26px rgba(245, 158, 11, .20);
-}
-
-.inbound-screen .ib-card.ib-lamp-bad,
-.inbound-screen .ib-card.ib-lamp-bad:hover {
-    border-color: rgba(244, 63, 94, .55);
-    box-shadow: 0 0 0 1px rgba(244, 63, 94, .36), 0 8px 30px rgba(244, 63, 94, .24);
-}
-
-.inbound-tv .ib-card.ib-lamp-ok { box-shadow: 0 0 0 2px rgba(52, 211, 153, .48), 0 0 52px rgba(52, 211, 153, .20); }
-.inbound-tv .ib-card.ib-lamp-warn { box-shadow: 0 0 0 2px rgba(251, 191, 36, .52), 0 0 52px rgba(251, 191, 36, .24); }
-.inbound-tv .ib-card.ib-lamp-bad { box-shadow: 0 0 0 2px rgba(251, 113, 133, .55), 0 0 60px rgba(251, 113, 133, .28); }
+.ib-card.ib-lamp-ok { border-top: 4px solid var(--color-ok-mark); }
+.ib-card.ib-lamp-warn { border-top: 4px solid var(--color-warn-mark); }
+.ib-card.ib-lamp-bad { border-top: 4px solid var(--color-bad-mark); }
 
 /* ── 기준일 머리줄 ────────────────────────────────────────────────────────── */
 .ib-a0bar {
@@ -900,24 +787,22 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 14px;
-    padding: 8px 14px;
-    border-radius: 12px;
+    gap: var(--space-xs) 14px;
+    padding: var(--space-xs) 14px;
+    border-radius: 0;
     background: var(--ib-card);
     border: 1px solid var(--ib-cardline);
     box-shadow: var(--ib-shadow), 0 0 0 1px var(--ib-ring);
-    -webkit-backdrop-filter: var(--ib-blur);
-    backdrop-filter: var(--ib-blur);
     font-size: var(--ib-lbl);
     color: var(--ib-ink3);
-    font-weight: 600;
+    font-weight: 500;
 }
 
 .ib-a0bar input[type="date"] {
-    padding: 4px 8px;
-    border-radius: 8px;
-    border: 1px solid rgba(15, 23, 42, .16);
-    background: rgba(255, 255, 255, .7);
+    padding: var(--space-2xs) var(--space-xs);
+    border-radius: 0;
+    border: 1px solid var(--color-muted);
+    background: var(--color-plate);
     font-size: var(--ib-lbl);
     font-weight: 700;
     font-family: inherit;
@@ -928,7 +813,7 @@
 .ib-a0row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-xs);
     padding: 3px 0;
     border-bottom: 1px solid var(--ib-grid);
     white-space: nowrap;
@@ -941,13 +826,13 @@
     flex: 1;
     min-width: 0;
     text-align: right;
-    font-weight: 800;
+    font-weight: 700;
     color: var(--ib-ink);
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.ib-a0blk { margin-bottom: 8px; }
+.ib-a0blk { margin-bottom: var(--space-xs); }
 
 /* TV 는 글자가 두 배라 「이번 주 + 이번 달」 12줄이 카드를 넘친다. 벽에 걸린 화면은
    아무도 굴려 주지 않는다 — 넘치면 안 보이는 것이다. 그래서 이 카드 안에서만
@@ -957,13 +842,13 @@
 .inbound-tv .ib-a0roll { --ib-lbl: clamp(9px, 1.30vh, 17px); font-size: var(--ib-lbl); }
 .inbound-tv .ib-a0roll .ib-cardbody { margin-top: 3px; }
 .inbound-tv .ib-a0roll .ib-a0row { padding: 0; }
-.inbound-tv .ib-a0roll .ib-a0blk { margin-bottom: 2px; }
+.inbound-tv .ib-a0roll .ib-a0blk { margin-bottom: var(--space-3xs); }
 .inbound-tv .ib-a0roll .ib-a0foot { display: none; }
 
 /* P9 r9 — 데스크톱 누계 카드도 스크롤 없이 12줄이 들어가야 한다(1920×911 기준).
    줄을 지우지 않는다 — 눈금과 여백만 줄인다. 1920×1080 에서는 예전과 거의 같다. */
 .inbound-screen:not(.inbound-tv) .ib-area-grid .ib-a0roll { --ib-lbl: clamp(9.5px, 1.20vh, 12px); font-size: var(--ib-lbl); }
-.inbound-screen:not(.inbound-tv) .ib-area-grid .ib-a0roll .ib-cardbody { margin-top: 4px; }
+.inbound-screen:not(.inbound-tv) .ib-area-grid .ib-a0roll .ib-cardbody { margin-top: var(--space-2xs); }
 .inbound-screen:not(.inbound-tv) .ib-area-grid .ib-a0roll .ib-a0row { padding: 1px 0; }
 .inbound-screen:not(.inbound-tv) .ib-area-grid .ib-a0roll .ib-a0blk { margin-bottom: 5px; }
 
@@ -1002,7 +887,7 @@
 .ib-tkrow {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: var(--space-xs);
     padding: 5px 0;
     border-bottom: 1px solid var(--ib-grid);
     white-space: nowrap;
@@ -1010,7 +895,7 @@
 
 .ib-tkrow > .d { flex: none; color: var(--ib-ink4); font-weight: 700; font-size: calc(var(--ib-lbl) * .92); }
 .ib-tkrow > .s { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ib-ink); font-weight: 700; }
-.ib-tkrow > .r { flex: none; font-weight: 800; font-size: calc(var(--ib-lbl) * .92); }
+.ib-tkrow > .r { flex: none; font-weight: 700; font-size: calc(var(--ib-lbl) * .92); }
 
 /* ── 오늘 불합격 0건 ── 큰 체크 하나. 목록 자리를 빈칸으로 두지 않는다. */
 .ib-a0zero {
@@ -1054,3 +939,70 @@
     .ib-progress > i { transition: none !important }
     .ib-tk-track.run { animation: none }
 }
+
+/* ── Hallmark · 범위 전체 규칙 ────────────────────────────────────────────────
+   화면 파일 곳곳의 Tailwind rounded-* 를 하나하나 고치지 않고 범위 안에서 한 번에 0 으로 만든다. */
+.inbound-screen [class*="rounded"] { border-radius: 0 !important; }
+.inbound-screen button:not(:disabled) { cursor: pointer; }
+.inbound-screen button:disabled { opacity: .55; cursor: not-allowed; }
+.inbound-screen button:active:not(:disabled) { transform: translateY(1px); }
+.ib-fig { font-family: var(--font-outlier); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ib-code { font-family: var(--font-outlier); font-weight: 500; }
+/* 조작부 8상태 — 기본·마우스 올림·초점·누름·끔은 위 범위 규칙과 여기서. 불러오는 중은 각 화면의 「불러오는 중…」 글자. */
+.ib-ctl { transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+@media (hover: hover) { .ib-ctl:not(:disabled):not([aria-current="page"]):not([aria-pressed="true"]):hover { background: var(--color-paper-2) !important; } }
+
+/* 불러오는 중 = 표 모양 뼈대(줄 다섯) + 무엇을 불러오는지 한 줄 */
+.ib-skel { display: flex; flex-direction: column; gap: 10px; padding: var(--space-lg) 0; }
+.ib-skel-t { font-size: var(--ib-body); color: var(--color-ink-3); }
+.ib-skel > i { display: block; height: 14px; background: var(--color-paper-2); }
+.ib-skel > i:nth-child(odd) { width: 92%; }
+.ib-skel > i:nth-child(even) { width: 78%; }
+
+/* 화면 머리의 설명 줄: 가운뎃점 대신 칸 사이를 띄워 나눈다 */
+.ib-meta > * { white-space: nowrap; }
+
+/* ── 오늘 현황 · 자료 없는 날 (Hallmark 업그레이드 ①) ── 안내판 3칸 + 최근 검사 1칸 */
+.ib-g0e { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ib-a0empty { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 14px; border-top: 4px solid var(--color-ink); }
+.ib-a0empty-h { font-size: var(--text-2xl); line-height: 1.25; color: var(--color-ink); }
+.ib-a0empty-p { font-size: var(--text-md); line-height: 1.6; color: var(--color-ink-2); max-width: 46ch; }
+.inbound-tv .ib-a0empty-h { font-size: clamp(24px, 4vh, 44px); }
+.inbound-tv .ib-a0empty-p { font-size: var(--ib-ttl); }
+.ib-primary { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 40px; padding: 0 18px; background: var(--color-ink); color: var(--color-paper); font-size: var(--ib-body); font-weight: 500; border: 1px solid var(--color-ink); }
+@media (hover: hover) { .ib-primary:not(:disabled):hover { background: var(--color-ink-2) !important; } }
+/* 큰 숫자 = 전사 글꼴(Inter) 표 숫자 */
+.ib-a0num { font-family: var(--font-outlier); font-weight: 500; }
+.ib-a0num small { font-family: var(--font-body); }
+/* 화면 = 종이 한 장. 전사 공용 틀(흰 바탕) 위에 경계가 분명한 판으로 앉힌다. */
+.inbound-screen:not(.inbound-tv) { padding: 20px var(--space-lg) var(--space-lg); border: var(--rule-hair) solid var(--color-rule); }
+.inbound-screen.ib-fill:not(.inbound-tv) { padding: var(--space-sm) var(--space-md) 14px; }
+.ib-area-grid.ib-g0e > .ib-card.ib-a0empty { justify-content: center; gap: var(--space-md); }
+.ib-g0e .ib-tkrow { flex: none !important; }
+.ib-dl { display: inline-flex; flex-wrap: wrap; column-gap: var(--space-sm); row-gap: 0; }
+/* Floor 5 — 격자 칸이 안의 넓은 표 때문에 화면 밖으로 밀려나지 않게(표는 제 칸 안에서 가로로 구른다) */
+.inbound-screen .grid > *, .inbound-screen .flex-1 { min-width: 0; }
+/* 화면의 최소 폭이 안쪽 넓은 표를 따라 커져 전사 틀(main)을 오른쪽으로 밀어내지 않게 — 폭은 틀이 정하고 표는 제 칸에서 구른다 */
+.inbound-screen { contain: inline-size; }
+/* 좁은 화면(1024 등) — 고정폭 숫자는 넓어서 칸을 넘는다. 숫자 눈금만 한 단 줄인다(TV 는 제 눈금을 쓴다). */
+@media (max-width: 1280px) {
+    .inbound-screen:not(.inbound-tv) { --ib-kpi: 23px; --ib-hero: 48px; --ib-big: 48px; --ib-heroring: 92px; }
+    .inbound-screen:not(.inbound-tv) .ib-card { padding: 14px !important; }
+    .inbound-screen:not(.inbound-tv) .ib-card span.whitespace-nowrap { white-space: normal; }
+    .inbound-screen:not(.inbound-tv) .ib-ppmvals { font-size: 10px; }
+}
+/* 한글은 낱말 단위로 줄을 바꾼다(「주식회사피 / 에스아이」처럼 글자 중간에서 끊기지 않게) */
+.inbound-screen { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* 입력칸: 테두리는 muted(3:1 이상), 초점 고리는 안쪽으로 — Tailwind focus:outline-none 을 범위 안에서 되살린다 */
+.inbound-screen input:not([type="checkbox"]):not([type="radio"]), .inbound-screen select { border-color: var(--color-muted) !important; border-radius: 0; }
+.inbound-screen input:focus-visible, .inbound-screen select:focus-visible { outline: 2px solid var(--color-focus) !important; outline-offset: -2px; }
+/* 단추 글자는 한 줄 */
+.inbound-screen .ib-ctl, .ib-areabar button { white-space: nowrap; }
+/* 보조 숫자(PPM 등 small)는 11px 아래로 내려가지 않는다 */
+.inbound-screen small { font-size: max(11px, .85em) !important; }
+
+/* 작은 글자 바닥 11~12px (Hallmark 75) — 화면 파일의 calc(--ib-lbl * .8x) 를 하나하나 고치지 않고 범위에서 받친다 */
+.inbound-screen:not(.inbound-tv) .ib-table td, .inbound-screen:not(.inbound-tv) .ib-table th { font-size: max(12px, 1em); }
+.inbound-screen:not(.inbound-tv) .ib-ppmvals, .inbound-screen:not(.inbound-tv) .ib-ppmkeys { font-size: 11px; }
+.inbound-screen .recharts-legend-item-text { color: var(--color-ink-2) !important; }

@@ -1,0 +1,15 @@
+/* Hallmark base · scaffold 의 base.css 를 인수검사 범위 안으로 옮긴 것.
+   html·body 에 거는 규칙(overflow-x: clip 등)은 잠금 파일 때문에 걸 수 없어 범위 뿌리(.inbound-screen)에 같은 뜻으로 건다. */
+.inbound-screen { overflow-x: clip; font-family: var(--font-body); color: var(--color-ink); -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.inbound-screen *, .inbound-screen *::before, .inbound-screen *::after { box-sizing: border-box; }
+.inbound-screen ::selection { background: color-mix(in oklab, var(--color-accent) 25%, transparent); }
+.inbound-screen :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.inbound-screen input:focus-visible, .inbound-screen select:focus-visible { outline-offset: -2px; }
+.inbound-screen a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+.inbound-screen h1, .inbound-screen h2, .inbound-screen h3 { margin: 0; font-weight: var(--weight-bold); overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+.inbound-screen p { margin: 0; text-wrap: pretty; }
+.inbound-screen button, .inbound-screen input, .inbound-screen select, .inbound-screen textarea { font: inherit; }
+.inbound-screen .num, .inbound-screen .tabular-nums { font-variant-numeric: tabular-nums; }
+.inbound-screen .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .inbound-screen *, .inbound-screen *::before, .inbound-screen *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+.inbound-screen { scrollbar-color: var(--color-muted) var(--color-paper); }

@@ -23,7 +23,7 @@
    공식 용어는 「부적합」이다. '불량유형' 같은 옛 표현을 화면에 쓰지 않는다.
    ───────────────────────────────────────────────────────────────────────────── */
 import React from 'react';
-import { Card, SectionTitle, RankBar, StackStrip, LegendRow, Empty, fmt, pctText, useInboundTheme } from '../ui';
+import { SERIES_COLORS, Card, SectionTitle, RankBar, StackStrip, LegendRow, Empty, fmt, pctText, useInboundTheme } from '../ui';
 import { PPM_TARGET, ppm, fmtRate, fmtPpm } from '../../../lib/inboundStats';
 
 /* 최근 불합격 목록에 그리는 줄 수. 카드가 구르지 않으므로 **화면이 정한다**.
@@ -34,7 +34,7 @@ const A3Nonconformance = ({ tv, TOP5, TY, DEFTYPE, FAILS, go }) => {
     const C = useInboundTheme();
     const shown = (FAILS || []).slice(0, SHOW);
     const rest = Math.max(0, (FAILS || []).length - shown.length);
-    const typeColors = [C.pri, C.ok2, C.warn2, C.pri3, '#a78bfa', '#94a3b8'];
+    const typeColors = SERIES_COLORS;
     /* P8 r8 : 색 기준도 관리선 하나다 — 100 PPM 이내 초록 / 넘으면 빨강. 가운데는 없다. */
     const rateTone = (o) => {
         const p = ppm(o.ngQty, o.inQty);
@@ -128,7 +128,7 @@ const A3Nonconformance = ({ tv, TOP5, TY, DEFTYPE, FAILS, go }) => {
                                                 <span className="block truncate" title={r.itemName}>{r.model}</span>
                                             </td>
                                             <td style={{ ...td, whiteSpace: 'nowrap' }} className="tabular-nums" title={r.itemName}>{r.size}</td>
-                                            <td style={{ ...td, textAlign: 'right', color: C.bad, fontWeight: 800 }} className="tabular-nums">{fmt(r.ngQty)}</td>
+                                            <td style={{ ...td, textAlign: 'right', color: C.bad, fontWeight: 700 }} className="tabular-nums">{fmt(r.ngQty)}</td>
                                         </tr>
                                     ))}
                                 </tbody>

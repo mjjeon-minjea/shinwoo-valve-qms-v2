@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as core from '../src/lib/spcCore.js';
+import { isViewer } from '../src/lib/ncrRoles.js';
 import {createHash} from 'node:crypto';
 const source=p=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
 function stats(api,fetch=()=>{throw new Error('network forbidden in offline tests');}) {
@@ -67,12 +68,12 @@ test('selected routes only and sync mock fallback absent; only ten-minute inboun
 const ledgerUrl='https://docs.google.com/spreadsheets/d/offline-old/export?gid=0&format=csv';
 const rawRow=(date='2026-07-13')=>({'업체명':'동일업체접두길게-가상','제품명':'Synthetic','입고일':date,'입고':'100','검사(함수)':'5','부적합':'0','인수검사 보고서 번호':`RI-${date.replaceAll('-','').slice(2)}-1`});
 const csv=row=>Object.keys(row).join(',')+'\n'+Object.values(row).join(',');
-function syncFixture({main=false,measurementMissing=false,existing=[]}={}) {
+function syncFixture({main=false,measurementMissing=false,existing=[],role=null}={}) {
     const calls={fetch:0,auth:0,businessWrites:0,monitorWrites:0};
     const client={auth:{getUser:async()=>{calls.auth++;return {data:{user:{id:'offline-actor'}},error:null};}},from:table=>{
-        const q={verb:'select',start:0,end:999,select(){return this;},order(){return this;},eq(){return this;},limit(){return this;},range(a,b){this.start=a;this.end=b;return this;},insert(){this.verb='insert';return this;},update(){this.verb='update';return this;},upsert(){this.verb='upsert';return this;},single(){return this.run(true);},then(resolve,reject){return this.run().then(resolve,reject);},async run(single){
+        const q={verb:'select',start:0,end:999,select(){return this;},order(){return this;},eq(){return this;},limit(){return this;},range(a,b){this.start=a;this.end=b;return this;},insert(){this.verb='insert';return this;},update(){this.verb='update';return this;},upsert(){this.verb='upsert';return this;},single(){return this.run(true);},maybeSingle(){return this.run(true);},then(resolve,reject){return this.run().then(resolve,reject);},async run(single){
             if(this.verb!=='select'){if(table==='sync_logs')calls.monitorWrites++;else{calls.businessWrites++;throw new Error('business writes forbidden in bad-source fixtures');}}
-            return {data:single?{id:'offline-log'}:table==='inspections'?existing.slice(this.start,this.end+1):[],error:null};
+            return {data:single?(table==='users'?(role?{role}:null):{id:'offline-log'}):table==='inspections'?existing.slice(this.start,this.end+1):[],error:null};
         }};return q;
     }};
     const env={VITE_SUPABASE_URL:main?'https://zuahpjdsypovxdplxryw.supabase.co':'https://offline.invalid',VITE_SUPABASE_ANON_KEY:'public-placeholder',SUPABASE_SERVICE_ROLE_KEY:'synthetic-noncredential',GOOGLE_SHEETS_CSV_URL:ledgerUrl};
@@ -80,7 +81,7 @@ function syncFixture({main=false,measurementMissing=false,existing=[]}={}) {
         ? {ok:!measurementMissing,status:measurementMissing?400:200,text:async()=>',품번,제품명,검사포인트,측정유형,기준치수,공차상,공차하,X1\nRI-260714-1,P,Synthetic,point,수치,10,1,-1,10'}
         : {ok:true,status:200,text:async()=>csv(rawRow('2026-07-14'))};};
     const code=source('api/sync-sheets.js').replace(/^import .*;$/gm,'').replace('export default','').replaceAll('export ','');
-    const mod=new Function('dotenv','fetch','createClient','createHash','process',`${code}\nreturn {handler,buildLedgerRecord,planLedgerSync,prepareMeasurementSnapshot,parseCSV,splitLedgerRows,buildMeasurementRecords,ledgerLookup};`)({config(){}},fetch,()=>client,createHash,{env});
+    const mod=new Function('dotenv','fetch','createClient','createHash','process','isViewer',`${code}\nreturn {handler,buildLedgerRecord,planLedgerSync,prepareMeasurementSnapshot,parseCSV,splitLedgerRows,buildMeasurementRecords,ledgerLookup};`)({config(){}},fetch,()=>client,createHash,{env},isViewer);
     return {...mod,env,calls,async request(){const res={statusCode:200,setHeader(){},status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;}};await mod.handler({method:'POST',headers:{authorization:'Bearer offline-fixture'}},res);return res;}};
 }
 test('MAIN unconditional source HOLD executes before any Auth/Sheets/DB write',async()=>{
@@ -201,7 +202,7 @@ test('skip and report missing dates wherever they occur; invalid nonempty dates 
 
 // Full handler + deterministic running-UNIQUE adapter. Not actual DB concurrency.
 function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,measurementMissing=false,ledgerError=null,main=false,ledger=null,emptyMeasurements=false,delayMeasurementWrite=false,throwAt=null}={}) {
-    const db={sync_logs:[],inspections:[],inspection_measurements:[],defect_category_map:[]};
+    const db={sync_logs:[],inspections:[],inspection_measurements:[],defect_category_map:[],users:[]};   // users = 보기 전용 확인(역할 없음 → 통과)
     const state={value:'10',reverse:false,measurementReads:0,lockedReads:0,ledgerReads:0,mapOps:[]};let nlog=0,nmeasurement=0;
     let resume,signalDelayed;const gate=new Promise(r=>{resume=r;});const delayed=new Promise(r=>{signalDelayed=r;});
     const client={auth:{getUser:async()=>({data:{user:{id:'offline-actor'}}})},from:table=>{
@@ -209,7 +210,7 @@ function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,
             eq(k,v){this.filters.push(r=>r[k]===v);return this;},gt(k,v){this.filters.push(r=>r[k]>v);return this;},in(k,values){this.filters.push(r=>values.includes(r[k]));return this;},
             order(){return this;},limit(n){this.end=n-1;return this;},range(a,b){this.start=a;this.end=b;return this;},select(){return this;},
             insert(p){this.verb='insert';this.payload=p;return this;},update(p){this.verb='update';this.payload=p;return this;},upsert(p){this.verb='upsert';this.payload=p;return this;},delete(){this.verb='delete';return this;},
-            single(){return this.run(true);},then(resolve,reject){return this.run(false).then(resolve,reject);},async run(single){
+            single(){return this.run(true);},maybeSingle(){return this.run(true);},then(resolve,reject){return this.run(false).then(resolve,reject);},async run(single){
                 if(table==='defect_category_map') state.mapOps.push(this.verb);
                 const rows=db[table];let hits=rows.filter(r=>this.filters.every(f=>f(r)));
                 if(this.verb==='insert') {
@@ -258,7 +259,7 @@ function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,
             prefix+createHash('sha256').update(urls.shift()).digest('hex')+"'");
         assert.equal(urls.length,0);
     }
-    const handler=new Function('dotenv','fetch','createClient','createHash','process',`${text};return handler;`)({config(){}},fetch,()=>client,createHash,{env});
+    const handler=new Function('dotenv','fetch','createClient','createHash','process','isViewer',`${text};return handler;`)({config(){}},fetch,()=>client,createHash,{env},isViewer);
     return {db,state,delayed,resume,async request(method='POST'){
         const res={statusCode:0,setHeader(){},status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;}};
         const auth=method==='GET' ? env.CRON_SECRET : 'offline-fixture';
@@ -607,5 +608,15 @@ test('예림 r4 사례(r5 기대): 누락 표시 뒤 돌아오는 측정이 붙�
         const before=structuredClone(f.db.inspections);
         f.state.ledger=ledgerCSV(next);const r=await f.request();                                          // 이번 판에 돌아온다
         assert.equal(r.statusCode,500,name);assert.match(r.body.error,hold,name);assert.deepEqual(f.db.inspections,before,name);
+    }
+});
+
+test('보기 전용(경영진 viewer·열람 reader) 토큰은 403 — 시트도 안 읽고 아무것도 안 씀', async () => {
+    for (const role of ['viewer', 'reader']) {
+        const f = syncFixture({ role });
+        const res = await f.request();
+        assert.equal(res.statusCode, 403);
+        assert.equal(f.calls.fetch, 0);
+        assert.equal(f.calls.businessWrites + f.calls.monitorWrites, 0);
     }
 });
