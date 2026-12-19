@@ -1134,6 +1134,12 @@ function measIsPlaceholder(row) {
       && measToNumberOrNull(row.tol_lower) === null;
 }
 
+/* 검사포인트·기준·공차·측정값·비고가 전부 빈 줄 — 잃을 값이 없는 자리 (12-20) */
+function measIsEmptySlot(row) {
+  return measIsPlaceholder(row)
+      && ['inspect_point', 'x1', 'x2', 'x3', 'x4', 'x5', 'note'].every(k => !measBlankToNull(row[k]));
+}
+
 /* (r3 ③) 규격 세 칸을 사람이 읽을 수 있게 한 줄로. review_reason 에 그대로 들어간다. */
 function measSpecText(row) {
   const f = (v) => { const x = measToNumberOrNull(v); return x === null ? '(빈칸)' : String(x); };
@@ -1383,6 +1389,16 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
       }
     }
 
+    /* ②-4 1.6차 (12-20) — 검사포인트까지 빈 미완성 자리(RI 만 적혀 품번·제품명만 자동으로 찬 줄)는
+          아직 짝이 없는 시트 줄이 **시트 순서대로** 채운다. 정정 확인(②-3)이 먼저 가져간 뒤의
+          나머지만이다. 근거는 1.5차와 같다 — 빈 자리는 Cpk 에 안 들어가므로 값이 틀어질 수 없다.
+          (12-18 09:10 에 RI 만 적힌 줄 9개가 들어온 뒤 채워지자 짝을 못 찾아 메인이 이틀 멈췄다) */
+    for (let i = 0; i < sheetRows.length; i++) {
+      if (chosen[i] !== null) continue;
+      const slot = slots.find(s => !s.used && s.empty);
+      if (slot) { slot.used = true; chosen[i] = slot.seq; taken.add(slot.seq); seqInherited++; seqFilledPlaceholder++; }
+    }
+
     /* ③ 2차 — 짝이 없는 **새 줄만** max(seq)+1 부터 새로 받는다.
           이미 물려받은 번호와 겹치지 않게 건너뛴다. */
     let next = maxSeq;
@@ -1447,7 +1463,8 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
   if (preserveActive) {
     const retained = new Set([...byKey.keys(), ...specReview.map(r => `${r.ri} ${r.seq}`)]);
     // ponytail: no upstream immutable ID; review is not replacement authority, unexplained non-missing loss HOLDs.
-    if (existing.rows.some(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`))) {
+    // 12-20: 아무것도 안 적힌 빈 자리가 시트에서 지워진 것은 잃을 값이 없으니 멈추지 않는다(누락 표시로 간다).
+    if (existing.rows.some(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`) && !measIsEmptySlot(r))) {
       throw new Error('active measurement identity change/deletion: HOLD');
     }
   }
@@ -1615,7 +1632,8 @@ async function loadMeasurementSnapshot(log) {
       kind: measBlankToNull(r.kind) || '',
       specText: measSpecText(r),                 // (r3 ③) 정정 확인 대상 기록용
       reviewReason: (r.review_reason === undefined) ? undefined : (r.review_reason || null),
-      placeholder: measIsPlaceholder(r)
+      placeholder: measIsPlaceholder(r),
+      empty: measIsEmptySlot(r)              // (12-20) 1.6차는 값·비고까지 전부 빈 자리만 채운다
     });
   }
   // seq 오름차순으로 정렬해 둔다 — 짝짓기가 **작은 번호부터 선착순**이 되게 한다.
