@@ -589,22 +589,6 @@ const InboundOverview = ({ setActiveTab, readOnly = false }) => {
             <div ref={rootRef} className="flex flex-col" style={{ flex: 1, minHeight: 0 }}>
                 <ScreenHeader
                     live compact
-                    /* P11 r11 : 살아있음 점 옆에 **자료를 받은 시각**을 적는다. 점만 뛰면
-                       "웹은 살아 있다"까지만 말한다 — TV 앞에서 알고 싶은 건 화면의
-                       숫자가 언제 것이냐다. 재조회가 실패했으면 그 시각을 호박색으로 덧붙인다. */
-                    eyebrow={<>
-                        <span>신우밸브 · 품질경영시스템</span>
-                        {tv && seenAt && (
-                            <span className="tabular-nums" style={{ color: 'var(--ib-ink4)' }}>
-                                화면 갱신 {hhmmss(seenAt)}
-                            </span>
-                        )}
-                        {tv && reErr && (
-                            <span className="tabular-nums" style={{ color: 'var(--ib-warn2)' }}>
-                                재조회 실패 {hhmm(reErr)}
-                            </span>
-                        )}
-                    </>}
                     /* E (차장 확정 09-02) : 제목은 어느 영역에서나 **한 문장**이다.
                        영역 이름은 바로 아래 세그먼트 바가 이미 말한다. 머리글까지 같이
                        바뀌면 TV 가 넘어갈 때마다 화면이 통째로 갈린 것처럼 보인다. */
@@ -619,6 +603,19 @@ const InboundOverview = ({ setActiveTab, readOnly = false }) => {
                         {!tv && <span className="tabular-nums">검사 기록 {fmt(st.rows.length)}건 · 자료 {span.min || '—'} ~ {span.max || '—'}</span>}
                         {/* P13 r13 : 멈춘 것은 **화면 넘김**뿐이라고 한 눈에 말한다.
                             자료는 그동안에도 1분마다 들어온다(바로 왼쪽 「화면 갱신」 시각이 는다). */}
+                        {/* P11 r11 : TV 에는 **자료를 받은 시각**을 적는다 — TV 앞에서 알고 싶은 건
+                           화면의 숫자가 언제 것이냐다. 재조회가 실패했으면 그 시각을 호박색으로 덧붙인다.
+                           (12-20 : 새 디자인 머리는 눈썹줄을 그리지 않아 여기 meta 줄로 옮김) */}
+                        {tv && seenAt && (
+                            <span className="tabular-nums" data-ib="seenat" style={{ color: 'var(--ib-ink4)' }}>
+                                화면 갱신 {hhmmss(seenAt)}
+                            </span>
+                        )}
+                        {tv && reErr && (
+                            <span className="tabular-nums" data-ib="reerr" style={{ color: 'var(--ib-warn2)' }}>
+                                재조회 실패 {hhmm(reErr)}
+                            </span>
+                        )}
                         {tv && paused && <span className="ib-tvpause" data-ib="tvpause">⏸ 일시정지</span>}
                         {/* 진행 점은 **켠 화면 수만큼**이다. 안 고른 화면 자리까지 찍히면
                             "왜 저기는 안 가지" 하고 고장으로 읽힌다. */}
