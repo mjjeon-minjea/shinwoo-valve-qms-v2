@@ -102,7 +102,7 @@ const AvgLine = ({ name, cur, sum, days, unit, dec }) => {
     const d = days > 0 ? days : 0;
     const avg = d > 0 ? sum / d : null;
     if (avg === null || avg === 0) {
-        return <div className="ib-a0avg">{name} 일평균 <span style={{ opacity: .8 }}>— 비교 자료 없음</span></div>;
+        return <div className="ib-a0avg">{name} 일평균 <span>(비교 자료 없음)</span></div>;
     }
     const diff = (cur - avg) / avg * 100;
     const flat = Math.abs(diff) < 0.5;
@@ -136,8 +136,8 @@ const RollRow = ({ k, v, chip }) => (
 const RollBlock = ({ title, sub, label, S, P }) => (
     <div className="ib-a0blk">
         <div className="flex flex-wrap items-baseline gap-x-2" style={{ marginBottom: 2 }}>
-            <b style={{ fontSize: 'var(--ib-lbl)', fontWeight: 800, color: 'var(--ib-ink)' }}>{title}</b>
-            <span style={{ fontSize: 'calc(var(--ib-lbl)*.9)', color: 'var(--ib-ink4)', fontWeight: 600 }}>{sub}</span>
+            <b style={{ fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink)' }}>{title}</b>
+            <span style={{ fontSize: 'calc(var(--ib-lbl)*.9)', color: 'var(--ib-ink4)', fontWeight: 500 }}>{sub}</span>
         </div>
         <RollRow k="검사" v={`${fmt(S.count)}건`} chip={<DeltaChip cur={S.count} prev={P.count} label={label} />} />
         <RollRow k="검사수량" v={`${fmt(S.inspQty)} EA`} chip={<DeltaChip cur={S.inspQty} prev={P.inspQty} label={label} />} />
@@ -197,32 +197,67 @@ const A0Today = ({ tv, T, asOf, onAsOf, sync, span, note }) => {
                         <input type="date" value={asOf} max={T.today} onChange={(e) => onAsOf(e.target.value)}
                             aria-label="기준일" className="tabular-nums" />
                     )
-                    : <b className="tabular-nums" style={{ color: 'var(--ib-ink)', fontWeight: 800 }}>{asOf}</b>}
+                    : <b className="tabular-nums" style={{ color: 'var(--ib-ink)', fontWeight: 700 }}>{asOf}</b>}
 
                 {/* P15 r15 — 기준일을 **자동으로 옮겼을 때만** 뜬다(「09-08 기준 · 오늘 자료 없음」).
                     벽걸이 TV 는 사람이 날짜를 못 고치므로 오늘 검사가 0건이면 최근 검사일로
                     옮긴다. 옮겼다는 말이 없으면 어제 숫자를 오늘 숫자로 읽는다 — 그게 더 위험하다. */}
                 {note && <StatusBadge tone="warn">{note}</StatusBadge>}
 
-                <StatusBadge tone={tone}>{TONE_TEXT[tone]} · 불합격 {fmt(T.D.ngCount)}건</StatusBadge>
+                {/* r1 — 자료 없는 날엔 판정 딱지를 띄우지 않는다(검사가 없었는데 「목표 이내」라고 읽히면 안 된다) */}
+                {!noData && <StatusBadge tone={tone}>{TONE_TEXT[tone]}, 불합격 {fmt(T.D.ngCount)}건</StatusBadge>}
 
                 <span className="tabular-nums">
                     {syncOk ? `마지막 동기화 ${hhmm}` : '동기화 시각 없음'}
                 </span>
                 {stale && <StatusBadge tone="warn">갱신 확인 필요</StatusBadge>}
-                {behind && (
+                {behind && !noData && (
                     <span style={{ color: 'var(--ib-ink4)' }} className="tabular-nums">
-                        기준일 자료 없음 · 최신 자료 {span.max}
+                        기준일 자료 없음, 최신 자료 {span.max}
                     </span>
                 )}
                 <span className="flex-1" />
                 {!tv && (
-                    <span style={{ color: 'var(--ib-ink4)', fontWeight: 600 }}>
-                        시각 없는 날짜 자료 · 동기화는 수동이다
+                    <span style={{ color: 'var(--ib-ink4)', fontWeight: 500 }}>
+                        날짜 자료에 시각이 없고, 동기화는 수동이다
                     </span>
                 )}
             </div>
 
+            {noData ? (
+                /* Hallmark 업그레이드 ① — 자료 없는 날. 0 네 개와 「비교 자료 없음」 열몇 줄 대신
+                   「이 날엔 자료가 없다 · 가장 최근은 ○○일」을 한 번만 말하고, 그 날짜로 가는 단추 하나를 둔다.
+                   단추는 기준일만 바꾼다(onAsOf = 화면의 setAsOf). 숫자는 예전 함수가 그대로 다시 센다. */
+                <div className="ib-area-grid ib-g0e">
+                    <Card className="ib-a0empty" delay={0.06}>
+                        <h2 className="ib-a0empty-h">
+                            <span className="ib-fig">{asOf}</span>에는 검사 자료가 없다
+                        </h2>
+                        {span && span.max ? (
+                            <p className="ib-a0empty-p">
+                                가장 최근 검사 자료는 <b className="ib-fig">{span.max}</b>이다.
+                                오늘 현황의 숫자·비교·불합격 목록은 그 날짜로 바꾸면 보인다.
+                            </p>
+                        ) : (
+                            <p className="ib-a0empty-p">검사 기록이 아직 한 건도 없다. 「지금 동기화」로 시트를 불러오면 채워진다.</p>
+                        )}
+                        {onAsOf && span && span.max && (
+                            <button type="button" className="ib-ctl ib-primary" onClick={() => onAsOf(span.max)}>
+                                <CalendarDays aria-hidden="true" style={{ width: 16, height: 16 }} />
+                                <span className="ib-fig">{span.max}</span> 자료 보기
+                            </button>
+                        )}
+                    </Card>
+                    <Card className="ib-a0tick" delay={0.09}>
+                        <SectionTitle title="최근 검사" subtitle={`최근 ${fmt(T.recent.length)}건 · 최신순`} />
+                        <div className="ib-cardbody">
+                            {T.recent.length === 0 ? <Empty t="검사 기록이 없다" /> : (
+                                <div className="ib-tk"><div className="ib-tk-track"><div className="ib-tk-set ib-tk-orig">{rows('a')}</div></div></div>
+                            )}
+                        </div>
+                    </Card>
+                </div>
+            ) : (
             <div className="ib-area-grid ib-g0">
                 {/* ── 1층 : 큰 숫자 넷 ── */}
                 <BigTile delay={0.06} lamp={tone} label="오늘 검사 건수" value={T.D.count} unit="건"
@@ -274,9 +309,9 @@ const A0Today = ({ tv, T, asOf, onAsOf, sync, span, note }) => {
                                         ? { width: 'clamp(44px, 8.5vh, 92px)', height: 'clamp(44px, 8.5vh, 92px)', flex: 'none' }
                                         : { width: 52, height: 52, flex: 'none' }}
                                     strokeWidth={1.6} aria-hidden="true" />
-                                <b style={{ fontSize: tv ? 'var(--ib-ttl)' : 'var(--ib-ttl)', fontWeight: 800 }}>오늘 불합격 0건</b>
+                                <b style={{ fontSize: tv ? 'var(--ib-ttl)' : 'var(--ib-ttl)', fontWeight: 700 }}>오늘 불합격 0건</b>
                                 {noData && (
-                                    <span style={{ fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink4)', fontWeight: 600 }}>
+                                    <span style={{ fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink4)', fontWeight: 500 }}>
                                         기준일에 등록된 검사 자료가 없다{span && span.max ? ` · 최신 자료 ${span.max}` : ''}
                                     </span>
                                 )}
@@ -299,7 +334,7 @@ const A0Today = ({ tv, T, asOf, onAsOf, sync, span, note }) => {
                                                 <td style={{ padding: '6px 8px 6px 0', color: 'var(--ib-ink)', fontWeight: 700 }}>{f.supplier}</td>
                                                 <td className="tabular-nums" style={{ padding: '6px 8px 6px 0', color: 'var(--ib-ink2)' }}>{f.itemCode}</td>
                                                 <td style={{ padding: '6px 8px 6px 0', color: 'var(--ib-ink2)' }}>{f.itemName}</td>
-                                                <td className="tabular-nums" style={{ padding: '6px 8px 6px 0', textAlign: 'right', fontWeight: 800, color: 'var(--ib-bad)' }}>{fmt(f.ngQty)}</td>
+                                                <td className="tabular-nums" style={{ padding: '6px 8px 6px 0', textAlign: 'right', fontWeight: 700, color: 'var(--ib-bad)' }}>{fmt(f.ngQty)}</td>
                                                 <td className="tabular-nums" style={{ padding: '6px 0', color: f.reportNo === '없음' ? 'var(--ib-ink4)' : 'var(--ib-ink2)' }}>{f.reportNo}</td>
                                             </tr>
                                         ))}
@@ -326,6 +361,7 @@ const A0Today = ({ tv, T, asOf, onAsOf, sync, span, note }) => {
                     </div>
                 </Card>
             </div>
+            )}
         </div>
     );
 };

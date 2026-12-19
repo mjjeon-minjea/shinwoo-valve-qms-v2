@@ -45,7 +45,7 @@
      "부적합 건수"와 "규격 밖 측정치 수"는 서로 맞지 않는다. 맞을 이유도 없다.
    ───────────────────────────────────────────────────────────────────────────── */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, AlertTriangle, ArrowUpDown } from 'lucide-react';
 import '../styles/inbound.css';
 import {
     loadInspections, byItemType, byItemCode, byModel, topDefectTypes, bySupplier, summarize,
@@ -55,7 +55,7 @@ import { loadInboundSpc, partGrades, reportDateMap, rowsInRange } from '../lib/i
 import { normPct, pyRound } from '../lib/spcCore';
 import InboundPeriodFilter, { useSharedPeriod } from './InboundPeriodFilter';
 import {
-    ScreenFrame, ScreenHeader, Card, SectionTitle, KpiTile, RankBar, StackStrip, LegendRow,
+    SERIES_COLORS, ScreenFrame, ScreenHeader, Card, SectionTitle, KpiTile, RankBar, StackStrip, LegendRow,
     GhostButton, AreaBar, GradeChip, Loading, ErrorCard, Empty, Pager, usePaged,
     fmt, fx, pctText, gradeColor, useInboundTheme, useStickyString,
 } from './inbound/ui';
@@ -98,7 +98,7 @@ const ITEM_TAB_KEY = 'inbound_item_tab';
 const SearchBox = ({ value, onChange, placeholder, hits, total }) => (
     <span className="inline-flex items-center gap-2 flex-none">
         <span className="inline-flex items-center gap-1.5 rounded-lg"
-            style={{ padding: '6px 10px', background: 'var(--ib-chip)', border: '1px solid var(--ib-grid)' }}>
+            style={{ minHeight: 34, padding: '0 10px', background: 'var(--color-plate)', border: '1px solid var(--color-muted)' }}>
             <Search className="w-3.5 h-3.5" style={{ color: 'var(--ib-ink4)' }} />
             <input type="search" value={value} onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder} aria-label={placeholder}
@@ -154,7 +154,7 @@ const InboundItems = ({ initialTab }) => {
     const head = (
         <ScreenHeader
             eyebrow="신우밸브 · 품질경영시스템"
-            title="인수검사 — 품목·부적합 관리"
+            title="인수검사 품목·부적합 관리"
             meta={<>
                 <span className="tabular-nums">검사 기록 {fmt(st.insp.length)}건</span>
                 <span>불량률 = 부적합 수량 ÷ 입고 수량 · 목표 {fmt(PPM_TARGET)} PPM</span>
@@ -273,7 +273,7 @@ const Body = ({ st, tab }) => {
         || String(x.part).toLowerCase().includes(s) || String(x.point).toLowerCase().includes(s)
     ));
 
-    const typeColors = [C.pri, C.ok2, C.warn2, C.pri3, '#a78bfa', '#94a3b8'];
+    const typeColors = SERIES_COLORS;
     /* P8 r8 부터 색 기준은 관리선 하나다 — 100 PPM 이내 초록 / 넘으면 빨강 */
     const rateTone = (o) => {
         const p = ppm(o.ngQty, o.inQty);
@@ -283,11 +283,13 @@ const Body = ({ st, tab }) => {
 
     const sortTh = (key, label, align) => (
         <th key={key} onClick={() => setSortItem((s) => (s.key === key ? { key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+            tabIndex={0} aria-sort={sortItem.key === key ? (sortItem.dir === 'desc' ? 'descending' : 'ascending') : 'none'}
             className={`cursor-pointer select-none ${align === 'r' ? 'text-right' : 'text-left'}`}
             style={{ padding: '9px 12px' }}>
             {label}
-            <span style={{ marginLeft: 4, fontSize: 10, color: C.pri2 }}>
-                {sortItem.key === key ? (sortItem.dir === 'desc' ? '▼' : '▲') : ''}
+            <span aria-hidden="true" style={{ marginLeft: 4, fontSize: 10, color: sortItem.key === key ? 'var(--color-ink)' : 'var(--color-muted)' }}>
+                {sortItem.key === key ? (sortItem.dir === 'desc' ? '▼' : '▲') : <ArrowUpDown style={{ display: 'inline', width: 11, height: 11 }} />}
             </span>
         </th>
     );
@@ -307,7 +309,7 @@ const Body = ({ st, tab }) => {
 
             <div className="grid grid-cols-12 gap-4">
                 {/* A. 품목유형 구성 */}
-                <Card className="col-span-12 xl:col-span-7" delay={0.20}>
+                <Card className="col-span-12 2xl:col-span-7" delay={0.20}>
                     <SectionTitle title="품목유형별 현황" subtitle="띠 길이 = 입고 건수 비중 · 우측은 유형별 불량률" />
                     <div style={{ marginTop: 14 }}>
                         {TY.length === 0 ? <Empty t="품목유형 자료가 없다" /> : (
@@ -356,7 +358,7 @@ const Body = ({ st, tab }) => {
                 </Card>
 
                 {/* B. 모델명 Top 10 (검사 건수) — P15 r15 : 품번이 아니라 모델명이다 */}
-                <Card className="col-span-12 xl:col-span-5" delay={0.24}>
+                <Card className="col-span-12 2xl:col-span-5" delay={0.24}>
                     <SectionTitle title={`모델명 Top ${TOP_N}`} subtitle="검사 건수 순 · 우측은 그 모델의 불량률(% · PPM)" />
                     <div style={{ marginTop: 12 }}>
                         {TOPMODEL.length === 0 ? <Empty t="이 기간에 입고된 품목이 없다" /> : (
@@ -375,7 +377,7 @@ const Body = ({ st, tab }) => {
                     <ul className="list-none m-0 p-0" style={{ marginTop: 10, fontSize: 'calc(var(--ib-lbl)*.95)', color: 'var(--ib-ink4)' }}>
                         {TOPMODEL.slice(0, 3).map((o) => (
                             <li key={o.key} className="truncate" title={o.topName}>
-                                {o.name} — 품번 {fmt(o.codes)}종 · {stripModelHead(o.name, o.topName) || '(품명 없음)'}
+                                {o.name}: 품번 {fmt(o.codes)}종, {stripModelHead(o.name, o.topName) || '(품명 없음)'}
                             </li>
                         ))}
                     </ul>
@@ -425,10 +427,10 @@ const Body = ({ st, tab }) => {
                                             <small style={{ display: 'block', fontSize: '.82em', fontWeight: 700, opacity: .85 }}>{fmtPpm(o.ngQty, o.inQty)}</small></td>
                                         <td className="text-right whitespace-nowrap" style={{ padding: '8px 12px' }}>
                                             {o.ppk === null ? (
-                                                <span style={{ color: 'var(--ib-ink4)' }}>—</span>
+                                                <span style={{ color: 'var(--ib-ink4)' }}>없음</span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-2">
-                                                    <b className="tabular-nums" style={{ color: gradeColor(o.grade).bar }}>{o.ppk.toFixed(2)}</b>
+                                                    <b className="tabular-nums" style={{ color: gradeColor(o.grade).text }}>{o.ppk.toFixed(2)}</b>
                                                     <GradeChip g={o.grade} />
                                                 </span>
                                             )}
@@ -459,7 +461,7 @@ const Body = ({ st, tab }) => {
             </div>
             {st.spcErr ? (
                 <div style={{ padding: '0 var(--ib-pad) var(--ib-pad)', fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)' }}>
-                    <span style={{ color: C.bad }}>⚠</span> 측정값을 불러오지 못했다 — {st.spcErr}
+                    <AlertTriangle aria-hidden="true" style={{ display: 'inline', width: 14, height: 14, color: C.bad, verticalAlign: '-2px' }} /> 측정값을 불러오지 못했다. {st.spcErr}
                 </div>
             ) : P3.hits.length === 0 ? <Empty t={OOS.length ? '찾는 측정치가 없다' : '이 기간에는 규격을 벗어난 측정치가 없다'} /> : (
                 <>
@@ -482,7 +484,7 @@ const Body = ({ st, tab }) => {
                                             {o.point || '—'}<em className="not-italic" style={{ color: 'var(--ib-ink4)', marginLeft: 6 }}>X{o.k}</em>
                                         </td>
                                         <td className="text-right tabular-nums" style={{ padding: '7px 12px', color: 'var(--ib-ink)' }}>{o.x}</td>
-                                        <td className="text-right tabular-nums" style={{ padding: '7px 12px', fontWeight: 800, color: C.bad }}>
+                                        <td className="text-right tabular-nums" style={{ padding: '7px 12px', fontWeight: 700, color: C.bad }}>
                                             {o.pct > 0 ? '+' : ''}{fx(o.pct, 1)}%
                                         </td>
                                     </tr>
@@ -588,7 +590,7 @@ const Body = ({ st, tab }) => {
                                         <td style={{ padding: '8px 12px', color: 'var(--ib-ink2)', maxWidth: 280 }}>
                                             <span className="block truncate" title={r.itemName}>{r.itemName}</span>
                                         </td>
-                                        <td className="text-right tabular-nums" style={{ padding: '8px 12px', fontWeight: 800, color: C.bad }}>{fmt(r.ngQty)}</td>
+                                        <td className="text-right tabular-nums" style={{ padding: '8px 12px', fontWeight: 700, color: C.bad }}>{fmt(r.ngQty)}</td>
                                         <td style={{ padding: '8px 12px', color: r.defectType ? 'var(--ib-ink2)' : 'var(--ib-ink4)', maxWidth: 200 }}>
                                             <span className="block truncate" title={r.defectType}>{r.defectType || '(미기재)'}</span>
                                         </td>

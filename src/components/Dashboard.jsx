@@ -50,7 +50,8 @@ import { isViewer } from '../lib/ncrRoles';
 /* 261210 부서별 · 열람 메뉴(테스트웹 087 · 261201 규칙을 메인에 맞춤). 사이드바 · 본문 · 주소창(#) 직접 진입이 모두 이 판정 하나를 쓴다.
    품질보증부 · 운영 계정(isFullOperator) · 관리자(is_admin)는 지금처럼 전부. 관리자 화면 3개는 메인 기존 판정(isAdmin · canManagePosts)이 그대로 정한다. */
 const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
-const READER_TABS = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];
+const INBOUND_TABS = ['inbound_overview', 'inbound_analysis', 'inspection_analysis', 'inbound_suppliers', 'inbound_items', 'inbound_status', 'inbound_history', 'inbound_records'];
+const READER_TABS = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', ...INBOUND_TABS];   // 261219 차장 — 열람 · 경영진도 인수검사 보기(「지금 동기화」 막기와 한 꾸러미)
 const EXEC_TABS = [...READER_TABS, 'weekly_status'];   // 261219 차장 — 경영진(viewer)은 주간업무현황도
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
 const canOpenTab = (tab, fullMenu, reader) =>
@@ -733,7 +734,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'resources': return <ResourceRoom user={user} isAdmin={canManageResources(user)} />;
             case 'inbound_analysis':
             case 'inspection_analysis':
-            case 'inbound_overview': return <InboundOverview setActiveTab={setActiveTab} />;
+            case 'inbound_overview': return <InboundOverview setActiveTab={setActiveTab} readOnly={!!reader} />;
             case 'inbound_suppliers': return <InboundSuppliers />;
             case 'inbound_items': return <InboundItems />;
             case 'inbound_history':
@@ -762,7 +763,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'weekly_report': return <WeeklyReport user={user} />;
             case 'weekly_status': return <WeeklyStatus />;
             case 'schedule': return <CalendarView user={user} />;
-            default: return <InboundOverview setActiveTab={setActiveTab} />;
+            default: return <InboundOverview setActiveTab={setActiveTab} readOnly={!!reader} />;
         }
     };
 

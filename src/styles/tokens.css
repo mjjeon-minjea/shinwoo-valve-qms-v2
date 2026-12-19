@@ -1,0 +1,43 @@
+/* Hallmark tokens · 구조는 Terrazzo(각진 판·선·판정 띠), **색과 글꼴은 QMS 기본값**(r1 · 2026-11-26 차장 지시 「우리꺼랑 기본 색 맞춰서」).
+   색의 출처 = 전사 공용 tailwind.config.js 의 primary(sky) · 왼쪽 메뉴의 slate 남색 · 인수검사 화면이 원래 쓰던 의미색(emerald·amber·rose).
+   글꼴의 출처 = 전사 공용 body 글꼴(Inter, sans-serif) — 다른 QMS 화면과 같은 글자로 보이게 따로 싣지 않는다.
+   전사 공용 :root 를 건드리지 않으려고 [data-theme="terrazzo"](인수검사 화면 뿌리 하나)에만 건다. */
+[data-theme="terrazzo"] {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.125rem; --text-xl: 1.266rem; --text-2xl: 1.424rem; --text-3xl: 1.602rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms;
+  --z-raised: 10; --z-sticky: 200; --z-modal: 400;
+  /* 바탕·글자 = slate (왼쪽 메뉴와 같은 계열) */
+  --color-paper: #f1f5f9; --color-paper-2: #e2e8f0; --color-paper-3: #cbd5e1;
+  --color-plate: #ffffff;
+  --color-ink: #0f172a; --color-ink-2: #1e293b; --color-ink-3: #334155; --color-muted: #475569;
+  --color-rule: #cbd5e1;
+  /* 강조 = QMS primary(sky). 선택·링크·초점·값 막대에 쓴다. */
+  --color-accent: #0369a1; --color-accent-soft: #e0f2fe; --color-accent-ink: #ffffff; --color-focus: #0284c7;
+  --color-series: #0369a1; --color-series-2: #0ea5e9; --color-series-3: #7dd3fc;
+  /* 의미색 — 정상 emerald · 주의 amber · 이상 rose. 글자용(진함)과 표시용(밝음) 두 단. */
+  --color-ok: #047857; --color-ok-mark: #059669; --color-ok-soft: #d1fae5;
+  --color-warn: #b45309; --color-warn-mark: #f59e0b; --color-warn-soft: #fef3c7;
+  --color-bad: #be123c; --color-bad-mark: #e11d48; --color-bad-soft: #ffe4e6;
+  --font-body: Inter, sans-serif;
+  --font-outlier: Inter, sans-serif;
+  --radius-card: 0; --rule-hair: 1px; --rule-bar: 2px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, .06); --shadow-card-hover: 0 2px 8px rgba(15, 23, 42, .14);
+  --weight-regular: 400; --weight-medium: 500; --weight-bold: 700;
+}
+/* TV 현황판 = 인수검사 화면이 원래 쓰던 어두운 남색 값. */
+[data-theme="terrazzo"][data-mode="dark"] {
+  color-scheme: dark;
+  --color-paper: #020617; --color-paper-2: #0f172a; --color-paper-3: #1e293b;
+  --color-plate: #0a1120;
+  --color-ink: #eaf2fb; --color-ink-2: #cbd5e1; --color-ink-3: #b6c6da; --color-muted: #94a3b8;
+  --color-rule: #334155;
+  --color-accent: #38bdf8; --color-accent-soft: #0c4a6e; --color-accent-ink: #020617; --color-focus: #7dd3fc;
+  --color-series: #38bdf8; --color-series-2: #0ea5e9; --color-series-3: #0369a1;
+  --color-ok: #34d399; --color-ok-mark: #34d399; --color-ok-soft: #064e3b;
+  --color-warn: #fbbf24; --color-warn-mark: #fbbf24; --color-warn-soft: #422006;
+  --color-bad: #fb7185; --color-bad-mark: #fb7185; --color-bad-soft: #4c0519;
+  --shadow-card: none; --shadow-card-hover: none;
+}

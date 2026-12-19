@@ -18,7 +18,8 @@ const tabsFor = (user, isAdmin = false) => ALL.filter(t => canOpenTab(t, fullMen
 const ALL = [...new Set([...src.matchAll(/case '([a-z_]+)':/g)].map(m => m[1]))];
 const ADMIN = ['post_approval', 'members', 'settings_home'];
 const OTHER = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
-const READER = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];
+const INBOUND = ['inbound_overview', 'inbound_analysis', 'inspection_analysis', 'inbound_suppliers', 'inbound_items', 'inbound_status', 'inbound_history', 'inbound_records'];
+const READER = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', ...INBOUND];   // 열람 = 6개 + 인수검사
 const EXEC = [...READER, 'weekly_status'];   // 261219 경영진 = 열람 6개 + 주간업무현황
 const operator = { status: 'Active', is_admin: true, profileId: 'hermes', email: 'hermes@shinwoovalve.com', company: '시스템운영', role: 'admin' };
 
@@ -43,7 +44,7 @@ test('같은 판정을 사이드바 · 본문 · 주소창(#) 진입이 함께 �
 test('경영진(viewer)은 열람 6개 + 주간업무현황 · 부서명 앞뒤 공백은 떼고 품질보증부로 본다', () => {
     assert.deepEqual(tabsFor({ company: '품질보증부', role: 'viewer' }).sort(), [...EXEC].sort());
     assert.deepEqual(tabsFor({ company: '경영진', role: 'viewer', is_admin: true }, true).sort(), [...EXEC].sort());
-    assert.ok(!tabsFor({ company: '경영진', role: 'viewer' }).some(t => t === 'weekly_report' || t.startsWith('inbound')));   // 주간업무보고(작성) · 인수검사는 안 보임
+    assert.ok(!tabsFor({ company: '경영진', role: 'viewer' }).includes('weekly_report'));   // 주간업무보고(작성)는 안 보임
     assert.deepEqual(tabsFor({ company: ' 품질보증부 ', role: 'employee' }), ALL);
     assert.deepEqual(tabsFor({ company: '품질보증부팀', role: 'employee' }).filter(t => !ADMIN.includes(t)).sort(), [...OTHER].sort());
     assert.match(src, /case 'ncr_create': return isQa \?/);
@@ -54,4 +55,9 @@ test('사이드바 업무 관리 묶음: 경영진에게는 주간업무현황�
     assert.match(src, /\{\(can\('weekly_report'\) \|\| can\('weekly_status'\)\) && \(/);
     assert.match(src, /\{can\('weekly_report'\) && \(\n\s+<button\n\s+onClick=\{\(\) => setActiveTab\('weekly_report'\)\}/);
     assert.match(src, /\{can\('schedule'\) && \(\n\s+<button\n\s+onClick=\{\(\) => setActiveTab\('schedule'\)\}/);
+});
+
+test('인수검사 첫 화면은 열람 · 경영진에게 보기 전용으로 넘긴다(본 경로 · 기본 경로 둘 다)', () => {
+    assert.equal(src.match(/<InboundOverview setActiveTab=\{setActiveTab\} readOnly=\{!!reader\} \/>/g).length, 2);
+    assert.ok(!/<InboundOverview setActiveTab=\{setActiveTab\} \/>/.test(src));
 });

@@ -197,11 +197,11 @@ const TrendChart = ({ data, tv }) => {
             <ComposedChart data={data} margin={{ top: tv ? 42 : 30, right: 8, left: 0, bottom: chg ? CHG_BAND(tv) : 0 }}>
                 <defs>
                     <linearGradient id="ibTrendBar" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={C.pri2} stopOpacity={0.95} />
-                        <stop offset="100%" stopColor={C.pri2} stopOpacity={0.18} />
+                        <stop offset="0%" stopColor={C.pri3} />
+                        <stop offset="100%" stopColor={C.pri3} />
                     </linearGradient>
                     <linearGradient id="ibTrendLine" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor={C.warn2} />
+                        <stop offset="0%" stopColor={C.bad2} />
                         <stop offset="100%" stopColor={C.bad2} />
                     </linearGradient>
                 </defs>
@@ -269,7 +269,7 @@ const RateChart = ({ data, tv }) => {
                 <ReferenceLine y={PPM_TARGET} stroke={C.ok2} strokeDasharray="5 4" strokeWidth={tv ? 2.6 : 1.8}
                     label={{
                         value: `목표 ${fmt(PPM_TARGET)} PPM`, position: 'insideTopRight', dy: tv ? -20 : -11,
-                        fill: C.ok, fontSize: tv ? 16 : 10.5, fontWeight: 800,
+                        fill: C.ok, fontSize: tv ? 16 : 10.5, fontWeight: 700,
                     }} />
                 <Line type="linear" dataKey="ppm" name="PPM" stroke={C.bad2} strokeWidth={tv ? 4 : 2.4}
                     connectNulls={false} isAnimationActive={false}
@@ -329,7 +329,8 @@ const VendorTrendChart = ({ vendors, data, tv }) => {
     const C = useInboundTheme();
     if (!vendors.length || !data.length) return <Empty t="이 기간에 입고가 없다" />;
     const chg = changeMarkOf(data);
-    const colors = [C.pri2, C.warn2, C.ok2];
+    /* 업체 셋 = 먹 농담 세 단(초록·주황은 정상·주의 뜻이라 업체 구분에 쓰지 않는다). 선 모양도 달리한다. */
+    const colors = [C.ink, C.pri2, C.pri3];
     const Tip = ({ active, payload, label }) => {
         if (!active || !payload || !payload.length) return null;
         return <TooltipBox title={label} rows={payload.map((p, i) => ({
@@ -345,10 +346,10 @@ const VendorTrendChart = ({ vendors, data, tv }) => {
                     tick={axisTick(tv, C)} tickFormatter={(v) => fx(v, 2)} />
                 <Tooltip content={<Tip />} cursor={{ stroke: C.grid }} />
                 <Legend verticalAlign="top" height={tv ? 30 : 20}
-                    wrapperStyle={{ fontSize: tv ? 15 : 10, color: C.ink3 }} />
+                    wrapperStyle={{ fontSize: tv ? 15 : 11, color: C.ink3 }} />
                 {vendors.map((v, i) => (
                     <Line key={v} type="linear" dataKey={v} name={v} stroke={colors[i % colors.length]}
-                        strokeWidth={tv ? 3.4 : 2.2} connectNulls={false} isAnimationActive={false}
+                        strokeWidth={tv ? 3.4 : 2.2} strokeDasharray={['', '6 3', '2 3'][i % 3]} connectNulls={false} isAnimationActive={false}
                         dot={{ r: tv ? 4.5 : 2.4, fill: colors[i % colors.length], strokeWidth: 0 }} />
                 ))}
                 {changeLine(chg, tv, C)}

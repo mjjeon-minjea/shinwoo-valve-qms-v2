@@ -27,7 +27,7 @@
    자격을 숨기고 순위만 보이면 칭찬이 거짓말이 된다.
    ───────────────────────────────────────────────────────────────────────────── */
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, AlertTriangle } from 'lucide-react';
 import {
     Card, SectionTitle, GaugeRing, GradeStrip, GradeChip, GhostButton, Loading, Empty,
     fmt, fx, gradeColor, useInboundTheme,
@@ -45,7 +45,7 @@ const VendorRow = ({ v, onPick, note, tv }) => (
         <span className="tabular-nums text-right flex-none"
             style={{
                 width: '2.8em', fontSize: tv ? 'calc(var(--ib-num)*.70)' : 'var(--ib-num)',
-                fontWeight: 800, letterSpacing: '-.03em', color: gradeColor(v.grade).bar,
+                fontWeight: 700, letterSpacing: '-.03em', color: gradeColor(v.grade).text,
             }}>
             {v.idx !== null && v.idx !== undefined ? v.idx.toFixed(2) : '—'}
         </span>
@@ -99,9 +99,9 @@ const A4Capability = ({ tv, go, onInfo }) => {
                 <SectionTitle title="공정능력(Cpk)" subtitle="측정값기록서 기준 · 인수검사 기록 통계와 별개 항목" />
                 <div className="ib-cardbody items-center gap-2"
                     style={{ flexDirection: 'row', fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)' }}>
-                    <span style={{ color: C.bad }}>⚠</span>{st.err}
-                    <button type="button" onClick={() => load(true)} className="rounded-lg"
-                        style={{ padding: '5px 11px', background: 'var(--ib-ink)', color: '#fff', fontWeight: 700 }}>다시 시도</button>
+                    <AlertTriangle aria-hidden="true" style={{ width: 16, height: 16, flex: 'none', color: C.bad }} />{st.err}
+                    <button type="button" onClick={() => load(true)} className="ib-ctl"
+                        style={{ minHeight: 32, padding: '0 12px', background: 'var(--ib-ink)', color: 'var(--color-paper)', fontWeight: 500 }}>다시 시도</button>
                 </div>
             </Card>
         </div>;
@@ -146,7 +146,7 @@ const A4Capability = ({ tv, go, onInfo }) => {
                 <div className="ib-cardbody ib-scroll justify-center">
                     <GradeStrip counts={partCnt} total={parts.length} unit="" tv={tv} height={tv ? 56 : 40} />
                     <div style={{ marginTop: 10, fontSize: 'calc(var(--ib-lbl)*.95)', color: 'var(--ib-ink4)', lineHeight: 1.5 }}>
-                        등급 = 회사 공식 5등급(특급 ≥1.67 · 1등급 ≥1.33 · 2등급 ≥1.00 · 3등급 ≥0.67 · 미만 4등급), 지수는 Ppk.
+                        등급 = 회사 공식 5등급(특급 ≥1.67, 1등급 ≥1.33, 2등급 ≥1.00, 3등급 ≥0.67, 미만 4등급), 지수는 Ppk.
                     </div>
                 </div>
             </Card>

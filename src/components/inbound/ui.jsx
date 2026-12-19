@@ -13,6 +13,7 @@
 
    ※ 새 npm 의존성은 하나도 늘리지 않았다. 스파크라인·게이지·랭킹막대는 인라인 SVG 다.
    ───────────────────────────────────────────────────────────────────────────── */
+import { AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 /* ── 숫자 표기 ── 값이 없으면 0 이 아니라 '—' 다. 0 으로 적으면 "없음"으로 잘못 읽힌다. */
@@ -25,11 +26,13 @@ export const pctText = (v, d) => (v === null || v === undefined ? '—' : `${fx(
    그대로 두었다 — 다른 화면이 아직 그 값을 쓸 수 있어서다. 인수검사 4화면은 이쪽을 쓴다. */
 export const GRADE_ORDER5 = ['특급', '1등급', '2등급', '3등급', '4등급'];
 export const GRADE_UI = {
-    '특급': { bar: '#047857', text: '#065f46', bg: 'rgba(4,120,87,.13)' },
-    '1등급': { bar: '#10b981', text: '#047857', bg: 'rgba(16,185,129,.14)' },
-    '2등급': { bar: '#0ea5e9', text: '#0369a1', bg: 'rgba(14,165,233,.14)' },
-    '3등급': { bar: '#f59e0b', text: '#b45309', bg: 'rgba(245,158,11,.16)' },
-    '4등급': { bar: '#f43f5e', text: '#be123c', bg: 'rgba(244,63,94,.13)' },
+    /* QMS 기본 색(r1) — 특급·1등급 emerald 두 단, 2등급 sky(QMS primary), 3등급 amber, 4등급 rose.
+       hex 인 까닭: SVG 표시 속성과 Recharts 에는 var() 가 안 풀린다. 값은 styles/tokens.css 와 같다. */
+    '특급': { bar: '#047857', text: '#047857', bg: '#d1fae5' },
+    '1등급': { bar: '#059669', text: '#047857', bg: '#d1fae5' },
+    '2등급': { bar: '#0284c7', text: '#0369a1', bg: '#e0f2fe' },
+    '3등급': { bar: '#f59e0b', text: '#b45309', bg: '#fef3c7' },
+    '4등급': { bar: '#e11d48', text: '#be123c', bg: '#ffe4e6' },
 };
 export const gradeColor = (g) => GRADE_UI[g] || GRADE_UI['4등급'];
 
@@ -40,17 +43,18 @@ export const gradeColor = (g) => GRADE_UI[g] || GRADE_UI['4등급'];
    var(--ib-*) 를 그대로 쓴다 — 그쪽은 진짜 CSS 라 잘 풀린다.
    ※ 두 곳의 값이 어긋나면 라이트/다크가 서로 다른 색이 된다. 고칠 땐 둘 다 고쳐라. */
 export const PALETTE = {
+    /* styles/tokens.css 의 --color-* 와 같은 값(라이트 = QMS slate·sky, 다크 = TV 남색). 고칠 땐 둘 다. */
     light: {
-        bg: '#eef2f9', ink: '#0f172a', ink2: '#475569', ink3: '#64748b', ink4: '#94a3b8',
-        card: 'rgba(255,255,255,.75)', pri: '#0369a1', pri2: '#0ea5e9', pri3: '#7dd3fc',
-        ok: '#047857', ok2: '#10b981', warn: '#b45309', warn2: '#f59e0b', bad: '#be123c', bad2: '#f43f5e',
-        grid: 'rgba(15,23,42,.09)', track: 'rgba(15,23,42,.09)',
+        bg: '#f1f5f9', ink: '#0f172a', ink2: '#1e293b', ink3: '#334155', ink4: '#475569',
+        card: '#ffffff', pri: '#0369a1', pri2: '#0ea5e9', pri3: '#7dd3fc',
+        ok: '#047857', ok2: '#059669', warn: '#b45309', warn2: '#f59e0b', bad: '#be123c', bad2: '#e11d48',
+        grid: '#cbd5e1', track: '#e2e8f0',
     },
     dark: {
-        bg: '#020617', ink: '#eaf2fb', ink2: '#b6c6da', ink3: '#94a3b8', ink4: '#64748b',
-        card: '#0a1120', pri: '#38bdf8', pri2: '#38bdf8', pri3: '#0ea5e9',
+        bg: '#020617', ink: '#eaf2fb', ink2: '#cbd5e1', ink3: '#b6c6da', ink4: '#94a3b8',
+        card: '#0a1120', pri: '#38bdf8', pri2: '#0ea5e9', pri3: '#0369a1',
         ok: '#34d399', ok2: '#34d399', warn: '#fbbf24', warn2: '#fbbf24', bad: '#fb7185', bad2: '#fb7185',
-        grid: 'rgba(148,163,184,.16)', track: 'rgba(148,163,184,.18)',
+        grid: '#334155', track: '#1e293b',
     },
 };
 const ThemeCtx = React.createContext(PALETTE.light);
@@ -59,9 +63,9 @@ export const useInboundTheme = () => React.useContext(ThemeCtx);
 
 /** 의미색 3단 — 화면 어디서나 같은 뜻이다 */
 export const TONE = {
-    ok: { fg: 'var(--ib-ok)', dot: 'var(--ib-ok2)', bg: 'rgba(16,185,129,.14)' },
-    warn: { fg: 'var(--ib-warn)', dot: 'var(--ib-warn2)', bg: 'rgba(245,158,11,.16)' },
-    bad: { fg: 'var(--ib-bad)', dot: 'var(--ib-bad2)', bg: 'rgba(244,63,94,.13)' },
+    ok: { fg: 'var(--color-ok)', dot: 'var(--color-ok-mark)', bg: 'var(--color-ok-soft)' },
+    warn: { fg: 'var(--color-warn)', dot: 'var(--color-warn-mark)', bg: 'var(--color-warn-soft)' },
+    bad: { fg: 'var(--color-bad)', dot: 'var(--color-bad-mark)', bg: 'var(--color-bad-soft)' },
     mute: { fg: 'var(--ib-ink3)', dot: 'var(--ib-ink4)', bg: 'var(--ib-chip)' },
 };
 
@@ -114,7 +118,7 @@ export function useCountUp(to, opt) {
 /** 카운트업 숫자. dec 를 주면 소수 자리, 없으면 천단위 콤마 정수 */
 export const CountUp = ({ value, dec }) => {
     const v = useCountUp(value);
-    if (value === null || value === undefined) return <>—</>;
+    if (value === null || value === undefined) return <>없음</>;
     return <>{dec ? v.toFixed(dec) : Math.round(v).toLocaleString('ko-KR')}</>;
 };
 
@@ -133,13 +137,19 @@ export const Card = ({ className = '', style, delay, children, ...rest }) => (
     </section>
 );
 
+/** 「A · B · C」 처럼 가운뎃점으로 이은 설명 줄을 칸으로 나눈다(Hallmark Floor 10 · 63).
+ *  글자는 그대로이고 점만 간격으로 바뀐다. 문자열이 아니면 손대지 않는다. */
+export const splitDots = (x) => (typeof x === 'string' && x.includes(' · ')
+    ? <span className="ib-dl">{x.split(' · ').map((p, i) => <span key={i}>{p}</span>)}</span>
+    : x);
+
 /** 카드 제목 + 부제(왜 이 숫자인지 한 줄). 부제가 없는 카드는 만들지 않는다. */
 export const SectionTitle = ({ title, subtitle, right }) => (
     <div className="flex items-start justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
-            <b style={{ color: 'var(--ib-ink)', fontSize: 'var(--ib-ttl)', fontWeight: 800, letterSpacing: '-.01em' }}>{title}</b>
+            <h2 style={{ color: 'var(--ib-ink)', fontSize: 'var(--ib-ttl)', fontWeight: 700, lineHeight: 1.3 }}>{title}</h2>
             {subtitle && (
-                <span style={{ color: 'var(--ib-ink4)', fontSize: 'calc(var(--ib-lbl) * .95)', fontWeight: 600 }}>{subtitle}</span>
+                <span style={{ color: 'var(--ib-ink4)', fontSize: 'var(--ib-lbl)', fontWeight: 400 }}>{splitDots(subtitle)}</span>
             )}
         </div>
         {right}
@@ -150,9 +160,8 @@ export const SectionTitle = ({ title, subtitle, right }) => (
 export const StatusBadge = ({ tone = 'mute', children }) => {
     const t = TONE[tone] || TONE.mute;
     return (
-        <span className="inline-flex items-center gap-1.5 rounded-full whitespace-nowrap"
-            style={{ padding: '4px 11px', fontSize: 'calc(var(--ib-lbl)*.95)', fontWeight: 800, background: t.bg, color: t.fg }}>
-            <i className="rounded-full" style={{ width: 7, height: 7, background: t.dot, boxShadow: `0 0 8px ${t.dot}` }} />
+        <span className="inline-flex items-center whitespace-nowrap"
+            style={{ padding: '3px 8px', fontSize: 'var(--ib-lbl)', fontWeight: 700, background: t.bg, color: t.fg, borderLeft: `3px solid ${t.dot}` }}>
             {children}
         </span>
     );
@@ -169,8 +178,8 @@ export const DeltaChip = ({ cur, prev, goodDown, label }) => {
            예전엔 「전월 —」 처럼 적어 "전월이 0이었다"로 읽혔다. 없는 건 없다고 적는다. */
         return (
             <span className="inline-flex items-center gap-1 rounded-full whitespace-nowrap"
-                style={{ padding: '3px 9px', fontSize: 'calc(var(--ib-lbl)*.95)', fontWeight: 700, background: 'var(--ib-chip)', color: 'var(--ib-ink3)' }}>
-                — 비교 자료 없음
+                style={{ padding: '2px 7px', fontSize: 'var(--ib-lbl)', fontWeight: 400, background: 'var(--ib-chip)', color: 'var(--ib-ink3)' }}>
+                비교 자료 없음
             </span>
         );
     }
@@ -181,9 +190,9 @@ export const DeltaChip = ({ cur, prev, goodDown, label }) => {
     const t = flat || good === null ? TONE.mute : (good ? TONE.ok : TONE.bad);
     return (
         <span className="inline-flex items-center gap-1 rounded-full whitespace-nowrap"
-            style={{ padding: '3px 9px', fontSize: 'calc(var(--ib-lbl)*.95)', fontWeight: 800, background: t.bg, color: t.fg }}>
+            style={{ padding: '2px 7px', fontSize: 'var(--ib-lbl)', fontWeight: 700, background: t.bg, color: t.fg }}>
             {up ? '▲' : '▼'} {Math.abs(d).toFixed(1)}%
-            <span style={{ fontWeight: 600, opacity: .75 }}>{label || 'vs 이전'}</span>
+            <span style={{ fontWeight: 400 }}>{label || 'vs 이전'}</span>
         </span>
     );
 };
@@ -276,7 +285,7 @@ export const Sparkline = ({ values, keys, unit, color, height = 38, marks }) => 
             <div className="ib-spark-svg">{svg}</div>
             <div className="ib-sparkfoot">
                 <span className="tabular-nums">{sparkKeyLabel(K[0])}</span>
-                <b className="tabular-nums" style={{ color }}>
+                <b className="tabular-nums" style={{ color: 'var(--color-ink-2)' }}>
                     {sparkKeyLabel(K[iMax])} · {fmt(vals[iMax])}{unit ? ` ${unit}` : ''}
                 </b>
                 <span className="tabular-nums">{sparkKeyLabel(K[n - 1])}</span>
@@ -310,9 +319,7 @@ export const MiniPpmBars = ({ rows, target = 100, height }) => {
                     <i key={r.key} title={`${r.key} · ${Math.round(r.ppm).toLocaleString('ko-KR')} PPM`}
                         style={{
                             height: `${pctOf(r.ppm)}%`,
-                            background: r.ppm > target
-                                ? `linear-gradient(180deg, ${C.bad2}, ${C.bad})`
-                                : `linear-gradient(180deg, ${C.ok2}, ${C.ok})`,
+                            background: r.ppm > target ? C.bad2 : C.ok2,
                         }} />
                 ))}
                 <span className="ib-ppmtarget" style={{ bottom: `max(2px, ${pctOf(target)}%)`, borderColor: C.ok2 }}>
@@ -334,11 +341,11 @@ export const KpiTile = ({
     delta, footnote, delay,
 }) => (
     <Card delay={delay}>
-        <div style={{ fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink3)' }}>{label}</div>
+        <div style={{ fontSize: 'var(--ib-lbl)', fontWeight: 500, color: 'var(--ib-ink3)' }}>{label}</div>
         <div className="tabular-nums"
-            style={{ marginTop: 8, fontSize: 'var(--ib-kpi)', fontWeight: 800, letterSpacing: '-.035em', lineHeight: 1.05, color: tone || 'var(--ib-ink)' }}>
+            style={{ marginTop: 8, fontSize: 'var(--ib-kpi)', fontFamily: 'var(--font-outlier)', fontWeight: 500, letterSpacing: '-.04em', lineHeight: 1.05, color: tone || 'var(--ib-ink)' }}>
             <CountUp value={value} dec={dec} />
-            {unit && <small style={{ fontSize: '.42em', fontWeight: 700, color: 'var(--ib-ink3)', marginLeft: 4 }}>{unit}</small>}
+            {unit && <small style={{ fontSize: '.42em', fontFamily: 'var(--font-body)', fontWeight: 500, letterSpacing: 0, color: 'var(--ib-ink3)', marginLeft: 4 }}>{unit}</small>}
         </div>
         {delta && <div style={{ marginTop: 7 }}>{delta}</div>}
         {spark && (
@@ -356,7 +363,7 @@ export const KpiTile = ({
                 </div>
             </>
         )}
-        {footnote && <div style={{ marginTop: 8, fontSize: 'calc(var(--ib-lbl)*.98)', color: 'var(--ib-ink3)', lineHeight: 1.45 }}>{footnote}</div>}
+        {footnote && <div style={{ marginTop: 8, fontSize: 'calc(var(--ib-lbl)*.98)', color: 'var(--ib-ink3)', lineHeight: 1.45 }}>{splitDots(footnote)}</div>}
     </Card>
 );
 
@@ -376,18 +383,12 @@ export const Ring = ({ pct, color, size = 150, label, sub }) => {
     }, [p, rm, dash]);
     return (
         <svg viewBox="0 0 150 150" style={{ width: size, flex: 'none', display: 'block' }} role="img" aria-label={`${label} ${sub}`}>
-            <defs>
-                <linearGradient id={`rg${uid}`} x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor={color} />
-                    <stop offset="100%" stopColor={C.pri2} />
-                </linearGradient>
-            </defs>
             <circle cx={c} cy={c} r={R} fill="none" stroke={C.track} strokeWidth={sw} />
-            <circle cx={c} cy={c} r={R} fill="none" stroke={`url(#rg${uid})`} strokeWidth={sw} strokeLinecap="round"
+            <circle cx={c} cy={c} r={R} fill="none" stroke={color} strokeWidth={sw} strokeLinecap="butt"
                 transform={`rotate(-90 ${c} ${c})`} strokeDasharray={dash} strokeDashoffset={off}
                 style={{ transition: rm ? 'none' : 'stroke-dashoffset 1.1s cubic-bezier(.22,1,.36,1)' }} />
-            <text x={c} y={c - 2} textAnchor="middle" fontSize="15" fontWeight="800" fill={C.ink} className="tabular-nums">{label}</text>
-            <text x={c} y={c + 17} textAnchor="middle" fontSize="10.5" fontWeight="600" fill={C.ink4}>{sub}</text>
+            <text x={c} y={c - 2} textAnchor="middle" fontSize="15" fontWeight="700" fill={C.ink} className="tabular-nums">{label}</text>
+            <text x={c} y={c + 17} textAnchor="middle" fontSize="10.5" fontWeight="500" fill={C.ink4}>{sub}</text>
         </svg>
     );
 };
@@ -406,15 +407,8 @@ export const GaugeRing = ({ value, domain = 1.8, bounds = [0.67, 1.00, 1.33, 1.6
     const gc = gradeColor(grade);
     return (
         <svg viewBox={`0 0 ${S} ${S * 0.82}`} style={{ width: '100%', maxWidth: size || 230, display: 'block' }} role="img" aria-label={`Ppk ${v.toFixed(2)} ${grade || ''}`}>
-            <defs>
-                <linearGradient id={`gg${uid}`} x1="0" y1="1" x2="1" y2="0">
-                    <stop offset="0%" stopColor={C.bad2} />
-                    <stop offset="55%" stopColor={C.warn2} />
-                    <stop offset="100%" stopColor={C.ok2} />
-                </linearGradient>
-            </defs>
-            <path d={arc(A0, A1, R)} fill="none" stroke={C.track} strokeWidth={sw} strokeLinecap="round" />
-            {p > 0 && <path d={arc(A0, va, R)} fill="none" stroke={`url(#gg${uid})`} strokeWidth={sw} strokeLinecap="round" />}
+            <path d={arc(A0, A1, R)} fill="none" stroke={C.track} strokeWidth={sw} strokeLinecap="butt" />
+            {p > 0 && <path d={arc(A0, va, R)} fill="none" stroke={gc.bar} strokeWidth={sw} strokeLinecap="butt" />}
             {bounds.map((b) => {
                 const a = A0 + (A1 - A0) * (b / domain);
                 return (
@@ -423,8 +417,8 @@ export const GaugeRing = ({ value, domain = 1.8, bounds = [0.67, 1.00, 1.33, 1.6
                         stroke={C.bg} strokeWidth="2.4" />
                 );
             })}
-            <text x={c} y={c + 8} textAnchor="middle" fontSize="46" fontWeight="800" fill={C.ink} className="tabular-nums">{v.toFixed(2)}</text>
-            <text x={c} y={c + 30} textAnchor="middle" fontSize="13" fontWeight="700" fill={gc.bar}>{(grade || '') + ' · Ppk'}</text>
+            <text x={c} y={c + 8} textAnchor="middle" fontSize="46" fontWeight="500" fill={C.ink} fontFamily="JetBrains Mono, ui-monospace, monospace" className="tabular-nums">{v.toFixed(2)}</text>
+            <text x={c} y={c + 30} textAnchor="middle" fontSize="13" fontWeight="700" fill={gc.text}>{(grade || '') + ' · Ppk'}</text>
             <text x={c + R * Math.cos(A0) - 4} y={c + R * Math.sin(A0) + 20} textAnchor="middle" fontSize="11" fill={C.ink4}>0</text>
             <text x={c + R * Math.cos(A1) + 4} y={c + R * Math.sin(A1) + 20} textAnchor="middle" fontSize="11" fill={C.ink4}>{domain.toFixed(1)}</text>
         </svg>
@@ -441,7 +435,7 @@ export const GradeStrip = ({ counts, total, unit = '', tv, height }) => {
                 style={{ height: height || (tv ? 34 : 24), background: 'var(--ib-track)' }}>
                 {GRADE_ORDER5.filter((g) => counts[g] > 0).map((g) => (
                     <i key={g} title={`${g} ${counts[g]}${unit}`} className="flex items-center justify-center overflow-hidden whitespace-nowrap not-italic"
-                        style={{ flex: counts[g], background: gradeColor(g).bar, color: '#fff', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 800 }}>
+                        style={{ flex: counts[g], background: gradeColor(g).bar, color: g === '3등급' ? 'var(--color-ink)' : 'var(--color-plate)', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 700 }}>
                         {counts[g] / tot >= th ? `${g} ${counts[g]}` : ''}
                     </i>
                 ))}
@@ -460,12 +454,12 @@ export const GradeStrip = ({ counts, total, unit = '', tv, height }) => {
 
 /** 등급 알약 */
 export const GradeChip = ({ g }) => {
-    if (!g) return <span style={{ color: 'var(--ib-ink4)' }}>—</span>;
+    if (!g) return <span style={{ color: 'var(--ib-ink4)' }}>없음</span>;
     const c = gradeColor(g);
     return (
         <span className="inline-flex items-center gap-1 rounded-full whitespace-nowrap"
-            style={{ padding: '3px 9px', fontSize: 'calc(var(--ib-lbl)*.92)', fontWeight: 800, background: c.bg, color: c.text }}>
-            <i className="rounded-sm" style={{ width: 6, height: 6, background: c.bar }} />{g}
+            style={{ padding: '2px 7px', fontSize: 'var(--ib-lbl)', fontWeight: 700, background: c.bg, color: c.text, borderLeft: `3px solid ${c.bar}` }}>
+            {g}
         </span>
     );
 };
@@ -476,7 +470,7 @@ export const GradeChip = ({ g }) => {
    데스크톱 28px · TV 는 화면 높이를 따라가는 clamp 다(styles/inbound.css).
    글자는 막대 안에서 세로 가운데 정렬이고 막대보다 커질 수 없다 —
    `font-size: min(계산값, 막대높이×0.62)` 로 한 번 더 잠가 둔다. */
-const MEDAL = ['#c8a227', '#94a3b8', '#a97142'];
+/* 1~3위는 먹 바탕 번호(금·은·동 장식색은 뺐다 — 순위는 숫자가 말한다). */
 export const RankBar = ({ rows, valueKey = 'count', valueUnit = '건', rightOf, onPick, nameWidth = 190 }) => {
     const rm = useReducedMotion();
     const [on, setOn] = useState(rm);
@@ -495,22 +489,23 @@ export const RankBar = ({ rows, valueKey = 'count', valueUnit = '건', rightOf, 
                         className={`ib-rankrow w-full flex items-center gap-3 text-left ${onPick ? 'cursor-pointer' : ''}`}>
                         <span className="flex items-center justify-center rounded-full flex-none"
                             style={{
-                                width: 24, height: 24, fontSize: 'calc(var(--ib-lbl)*.95)', fontWeight: 800,
-                                background: i < 3 ? MEDAL[i] : 'var(--ib-track)', color: i < 3 ? '#fff' : 'var(--ib-ink3)',
+                                width: 24, height: 24, fontSize: 'var(--ib-lbl)', fontWeight: 700, fontFamily: 'var(--font-outlier)',
+                                background: i < 3 ? 'var(--color-ink)' : 'var(--ib-track)', color: i < 3 ? 'var(--color-paper)' : 'var(--ib-ink3)',
                             }}>{i + 1}</span>
-                        <span className="min-w-0 flex-none truncate" style={{ width: nameWidth, fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink)' }} title={r.name}>{r.name}</span>
+                        <span className="min-w-0 flex-none truncate" style={{ width: nameWidth, fontSize: 'var(--ib-body)', fontWeight: 500, color: 'var(--ib-ink)' }} title={r.name}>{r.name}</span>
                         <span className="ib-rankbar relative flex-1 min-w-0 rounded-full overflow-hidden">
-                            <i className="absolute inset-y-0 left-0 rounded-full block"
+                            <i className="absolute inset-y-0 left-0 block"
                                 style={{
-                                    width: `${on ? w.toFixed(2) : 0}%`,
-                                    background: 'linear-gradient(90deg, var(--ib-pri), rgba(14,165,233,.55))',
-                                    transition: rm ? 'none' : `width .85s cubic-bezier(.22,1,.36,1) ${i * 0.06}s`,
+                                    width: `${w.toFixed(2)}%`,
+                                    transform: `scaleX(${on ? 1 : 0})`, transformOrigin: 'left center',
+                                    background: 'var(--color-series-3)',
+                                    transition: rm ? 'none' : `transform var(--dur-short) var(--ease-out) ${i * 0.03}s`,
                                 }} />
                             <span className="ib-rankval absolute inset-y-0 left-3 flex items-center tabular-nums">
                                 {fmt(r[valueKey])}{valueUnit}
                             </span>
                         </span>
-                        {right && <span className="flex-none text-right tabular-nums" style={{ minWidth: 90, fontSize: 'var(--ib-lbl)', fontWeight: 800 }}>{right}</span>}
+                        {right && <span className="flex-none text-right tabular-nums" style={{ minWidth: 90, fontSize: 'var(--ib-lbl)', fontWeight: 700 }}>{right}</span>}
                     </Tag>
                 );
             })}
@@ -519,7 +514,8 @@ export const RankBar = ({ rows, valueKey = 'count', valueUnit = '건', rightOf, 
 };
 
 /* ── 누적 띠(품목유형 구성) ───────────────────────────────────────────────── */
-export const SERIES_COLORS = ['var(--ib-pri)', 'var(--ib-ok2)', 'var(--ib-warn2)', 'var(--ib-pri3)', '#a78bfa', '#94a3b8'];
+/* 분류(품목유형 등) 색 = 먹 농담 한 줄(data-viz: 한 색조의 명도 계단). 초록·주황은 뜻이 있는 색이라 분류에 쓰지 않는다. */
+export const SERIES_COLORS = ['var(--color-series)', 'var(--color-series-2)', 'var(--color-series-3)', 'var(--color-paper-3)', 'var(--color-rule)', 'var(--color-muted)'];
 export const StackStrip = ({ rows, valueKey = 'count', colors = SERIES_COLORS, height = 24 }) => {
     const tot = (rows || []).reduce((a, r) => a + (Number(r[valueKey]) || 0), 0) || 1;
     return (
@@ -535,9 +531,9 @@ export const StackStrip = ({ rows, valueKey = 'count', colors = SERIES_COLORS, h
 /** 범례 한 줄 (이름 / 값 / 보조값) */
 export const LegendRow = ({ color, name, value, extra, tone }) => (
     <li className="flex items-center gap-2.5" style={{ padding: '5px 0', borderBottom: '1px solid var(--ib-grid)' }}>
-        <i className="rounded-sm flex-none" style={{ width: 10, height: 10, background: color }} />
-        <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--ib-ink2)', fontWeight: 600 }}>{name}</span>
-        <span className="tabular-nums" style={{ fontWeight: 800, color: 'var(--ib-ink)' }}>{value}</span>
+        <i className="flex-none" style={{ width: 10, height: 10, background: color, boxShadow: 'inset 0 0 0 1px var(--color-rule)' }} />
+        <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--ib-ink2)', fontWeight: 500 }} title={typeof name === 'string' ? name : undefined}>{name}</span>
+        <span className="tabular-nums" style={{ fontWeight: 700, color: 'var(--ib-ink)' }}>{value}</span>
         {extra !== undefined && extra !== null && (
             /* P9 r9 : 보조값이 「51,418 EA 0.31% · 3,073 PPM」처럼 한 줄로 길어졌다.
                78px 로는 줄이 접혀 카드가 두 배로 높아진다 — 자리를 미리 잡아 둔다. */
@@ -549,30 +545,31 @@ export const LegendRow = ({ color, name, value, extra, tone }) => (
 /* ── 작은 컨트롤 ──────────────────────────────────────────────────────────── */
 export const Chip = ({ on, children, ...rest }) => (
     <button type="button"
-        className="rounded-full transition-colors"
+        className="ib-ctl"
+        aria-pressed={on ? true : undefined}
         style={{
-            padding: '6px 13px', fontSize: 'var(--ib-lbl)', fontWeight: 600,
-            border: on ? '1px solid transparent' : '1px solid rgba(15,23,42,.12)',
-            background: on ? 'linear-gradient(135deg, var(--ib-pri), var(--ib-pri2))' : 'rgba(255,255,255,.6)',
-            color: on ? '#fff' : 'var(--ib-ink2)',
-            boxShadow: on ? '0 3px 10px rgba(2,132,199,.32)' : 'none',
+            minHeight: 32, padding: '0 12px', fontSize: 'var(--ib-lbl)', fontWeight: on ? 700 : 500,
+            border: '1px solid var(--color-ink)',
+            background: on ? 'var(--color-ink)' : 'var(--color-plate)',
+            color: on ? 'var(--color-paper)' : 'var(--ib-ink2)',
         }}
         {...rest}>{children}</button>
 );
 
 export const Segmented = ({ items, value, onChange, ariaLabel }) => (
     <div role="group" aria-label={ariaLabel} className="inline-flex overflow-hidden"
-        style={{ borderRadius: 11, border: '1px solid rgba(15,23,42,.12)', background: 'rgba(255,255,255,.6)' }}>
+        style={{ border: '1px solid var(--color-ink)', background: 'var(--color-plate)' }}>
         {items.map((it, i) => {
             const on = it.key === value;
             return (
                 <button key={it.key} type="button" onClick={() => onChange(it.key)}
                     aria-pressed={on}
+                    className="ib-ctl"
                     style={{
-                        padding: '6px 14px', fontSize: 'var(--ib-lbl)', fontWeight: 600,
-                        borderLeft: i === 0 ? '0' : '1px solid rgba(15,23,42,.09)',
-                        background: on ? 'var(--ib-ink)' : 'transparent',
-                        color: on ? '#fff' : 'var(--ib-ink2)',
+                        minHeight: 32, padding: '0 14px', fontSize: 'var(--ib-lbl)', fontWeight: on ? 700 : 500,
+                        borderLeft: i === 0 ? '0' : '1px solid var(--color-ink)',
+                        background: on ? 'var(--color-ink)' : 'transparent',
+                        color: on ? 'var(--color-paper)' : 'var(--ib-ink2)',
                     }}>{it.label}</button>
             );
         })}
@@ -581,12 +578,10 @@ export const Segmented = ({ items, value, onChange, ariaLabel }) => (
 
 export const GhostButton = ({ children, ...rest }) => (
     <button type="button"
-        className="inline-flex items-center gap-1.5 rounded-full transition-colors"
+        className="ib-ctl inline-flex items-center gap-1.5"
         style={{
-            padding: '7px 14px', fontSize: 'var(--ib-lbl)', fontWeight: 700, color: 'var(--ib-ink)',
-            background: 'var(--ib-card)', border: '1px solid var(--ib-cardline)',
-            boxShadow: 'var(--ib-shadow), 0 0 0 1px var(--ib-ring)',
-            WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)',
+            minHeight: 36, padding: '0 14px', fontSize: 'var(--ib-lbl)', fontWeight: 500, color: 'var(--ib-ink)',
+            background: 'var(--color-plate)', boxShadow: 'inset 0 0 0 1px var(--color-ink)',
         }}
         {...rest}>{children}</button>
 );
@@ -637,25 +632,26 @@ export const Pager = ({ page, last, onGo, from, to, total, unit = '건' }) => {
         );
     }
     const btn = (on) => ({
-        minWidth: 30, padding: '5px 9px', borderRadius: 8, fontSize: 'var(--ib-lbl)', fontWeight: on ? 800 : 600,
-        background: on ? 'var(--ib-ink)' : 'var(--ib-chip)', color: on ? '#fff' : 'var(--ib-ink2)',
+        minWidth: 32, minHeight: 32, padding: '0 8px', fontSize: 'var(--ib-lbl)', fontWeight: on ? 700 : 500, fontFamily: 'var(--font-outlier)',
+        background: on ? 'var(--color-ink)' : 'var(--color-plate)', color: on ? 'var(--color-paper)' : 'var(--ib-ink2)',
+        border: '1px solid var(--color-ink)',
     });
     return (
         <div className="flex flex-wrap items-center gap-2" style={line}>
             <span className="tabular-nums" style={cnt}>
-                {fmt(total)}{unit} 중 {fmt(from)}–{fmt(to)}
+                {fmt(total)}{unit} 중 {fmt(from)}~{fmt(to)}
             </span>
             <span className="flex-1" />
             <button type="button" onClick={() => onGo(page - 1)} disabled={page <= 1} aria-label="이전 쪽"
-                style={{ ...btn(false), opacity: page <= 1 ? .45 : 1 }}>‹</button>
+                className="ib-ctl" style={btn(false)}><ChevronLeft aria-hidden="true" style={{ width: 14, height: 14, margin: '0 auto' }} /></button>
             {pageList(page, last).map((p, i) => (
                 p === '…'
                     ? <span key={`d${i}`} style={{ color: 'var(--ib-ink4)', padding: '0 2px' }}>…</span>
                     : <button key={p} type="button" onClick={() => onGo(p)} aria-current={p === page ? 'page' : undefined}
-                        className="tabular-nums" style={btn(p === page)}>{p}</button>
+                        className="ib-ctl tabular-nums" style={btn(p === page)}>{p}</button>
             ))}
             <button type="button" onClick={() => onGo(page + 1)} disabled={page >= last} aria-label="다음 쪽"
-                style={{ ...btn(false), opacity: page >= last ? .45 : 1 }}>›</button>
+                className="ib-ctl" style={btn(false)}><ChevronRight aria-hidden="true" style={{ width: 14, height: 14, margin: '0 auto' }} /></button>
         </div>
     );
 };
@@ -694,8 +690,8 @@ export function usePaged(list, q, matches) {
  */
 export const ScreenFrame = ({ tv, fill, children, className = '' }) => (
     <ThemeCtx.Provider value={tv ? PALETTE.dark : PALETTE.light}>
-        <div className={`inbound-screen ${tv ? 'inbound-tv' : ''} ${fill ? 'ib-fill' : ''} ${className}`}>
-            <AuroraBg />
+        <div className={`inbound-screen ${tv ? 'inbound-tv' : ''} ${fill ? 'ib-fill' : ''} ${className}`}
+            data-theme="terrazzo" data-mode={tv ? 'dark' : undefined}>
             <div className={`relative ${fill ? 'ib-fillbody' : ''}`}
                 style={{ zIndex: 1, padding: tv ? (fill ? '16px 26px 20px' : '30px 34px 34px') : '0' }}>{children}</div>
         </div>
@@ -711,18 +707,14 @@ export const ScreenHeader = ({ eyebrow, title, meta, right, live, compact }) => 
     <div className="ib-fade flex flex-wrap items-start justify-between gap-4 flex-none"
         style={{ marginBottom: compact ? 9 : 18, animationDelay: '.02s' }}>
         <div className="flex-1 min-w-0" style={{ minWidth: 300 }}>
-            <div className="flex items-center gap-2"
-                style={{ fontSize: 'calc(var(--ib-lbl)*.95)', fontWeight: 700, letterSpacing: '.08em', color: 'var(--ib-pri)' }}>
-                {live && <span className="ib-dot" />}{eyebrow}
-            </div>
             <h1 style={{
-                margin: compact ? '3px 0 0' : '6px 0 0',
-                fontSize: `calc(var(--ib-kpi) * ${compact ? 0.66 : 0.78})`,
-                fontWeight: 800, letterSpacing: '-.03em', lineHeight: 1.1, color: 'var(--ib-ink)',
+                margin: 0,
+                fontSize: compact ? 'var(--text-xl)' : 'var(--text-2xl)',
+                fontWeight: 700, lineHeight: 1.15, color: 'var(--ib-ink)',
             }}>{title}</h1>
             {meta && (
-                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1"
-                    style={{ marginTop: compact ? 4 : 7, fontSize: 'calc(var(--ib-lbl)*.95)', color: 'var(--ib-ink3)' }}>{meta}</div>
+                <div className="ib-meta flex flex-wrap items-center gap-x-5 gap-y-1"
+                    style={{ marginTop: compact ? 4 : 6, fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)' }}>{meta}</div>
             )}
         </div>
         {right && <div className="flex items-center gap-2 flex-none">{right}</div>}
@@ -731,34 +723,36 @@ export const ScreenHeader = ({ eyebrow, title, meta, right, live, compact }) => 
 
 /** 불러오는 중 / 실패 — 화면 넷이 같은 모양을 쓴다 */
 export const Loading = ({ t }) => (
-    <div style={{ padding: '48px 8px', color: 'var(--ib-ink4)', fontSize: 'var(--ib-ttl)' }}>{t}</div>
+    <div className="ib-skel" role="status" aria-live="polite">
+        <span className="ib-skel-t">{t}</span>
+        {[0, 1, 2, 3, 4].map((i) => <i key={i} aria-hidden="true" />)}
+    </div>
 );
 export const ErrorCard = ({ msg, onRetry }) => (
     <Card>
-        <div className="flex items-center gap-2" style={{ fontWeight: 800, color: 'var(--ib-ink)', marginBottom: 8 }}>
-            <span style={{ color: 'var(--ib-bad)' }}>⚠</span>불러오지 못했다
+        <div className="flex items-center gap-2" style={{ fontWeight: 700, color: 'var(--ib-ink)', marginBottom: 8 }}>
+            <AlertTriangle aria-hidden="true" style={{ width: 18, height: 18, color: 'var(--ib-bad)' }} />불러오지 못했다
         </div>
         <p style={{ fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink3)' }}>{msg}</p>
         {onRetry && (
-            <button type="button" onClick={onRetry} className="mt-4 rounded-lg"
-                style={{ padding: '7px 14px', background: 'var(--ib-ink)', color: '#fff', fontSize: 'var(--ib-lbl)', fontWeight: 700 }}>
+            <button type="button" onClick={onRetry} className="ib-ctl mt-4"
+                style={{ minHeight: 36, padding: '0 14px', background: 'var(--color-ink)', color: 'var(--color-paper)', fontSize: 'var(--ib-lbl)', fontWeight: 500 }}>
                 다시 시도
             </button>
         )}
     </Card>
 );
 export const Empty = ({ t }) => (
-    <div style={{ padding: '40px 0', textAlign: 'center', fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink4)' }}>{t}</div>
+    <div className="ib-empty" style={{ padding: '32px 0', textAlign: 'center', fontSize: 'var(--ib-body)', color: 'var(--ib-ink3)' }}>{t}</div>
 );
 
 /* ── Recharts 툴팁 공통 껍데기 ────────────────────────────────────────────── */
 export const TooltipBox = ({ title, rows }) => (
-    <div className="rounded-xl" style={{
-        background: 'var(--ib-card)', border: '1px solid var(--ib-cardline)', boxShadow: 'var(--ib-shadow)',
+    <div style={{
+        background: 'var(--color-plate)', border: '1px solid var(--color-ink)', boxShadow: '4px 4px 0 var(--color-paper-3)',
         padding: '9px 12px', fontSize: 'var(--ib-lbl)', color: 'var(--ib-ink2)',
-        WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)',
     }}>
-        <div style={{ fontWeight: 800, color: 'var(--ib-ink)', marginBottom: 4 }}>{title}</div>
+        <div style={{ fontWeight: 700, color: 'var(--ib-ink)', marginBottom: 4 }}>{title}</div>
         {rows.map((r, i) => (
             <div key={i} className="flex items-center gap-2">
                 <i className="rounded-sm" style={{ width: 8, height: 8, background: r.color }} />
@@ -1035,8 +1029,8 @@ export const TvStartDialog = ({ areas, plan, asOf, autoAsOfDay, min = TV_SEC_MIN
             <form className="ib-modal ib-modal-tv" role="dialog" aria-modal="true" aria-label="TV 현황판 시작"
                 onSubmit={submit}
                 onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}>
-                <b style={{ fontSize: 15, fontWeight: 800, display: 'block' }}>TV 현황판 시작</b>
-                <p style={{ marginTop: 6, fontSize: 11.5, lineHeight: 1.55, color: '#64748b' }}>
+                <b style={{ fontSize: 15, fontWeight: 700, display: 'block' }}>TV 현황판 시작</b>
+                <p style={{ marginTop: 6, fontSize: 11.5, lineHeight: 1.55, color: 'var(--color-muted)' }}>
                     띄울 화면을 고르고 머무를 시간을 정한다. 하나만 고르면 그 화면만 계속 띄운다.
                 </p>
 
@@ -1064,14 +1058,14 @@ export const TvStartDialog = ({ areas, plan, asOf, autoAsOfDay, min = TV_SEC_MIN
                 {/* P15 r15 — 기준일. 벽걸이 TV 는 사다리를 놓지 않으면 못 고치므로 여기서 정한다.
                     비워 두면 자동이다 : 오늘 검사가 0건이면 **가장 최근 검사일**로 옮기고,
                     옮겼다는 사실을 화면에 적는다(「09-08 기준 · 오늘 자료 없음」). */}
-                <div className="flex flex-wrap items-center gap-2" style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(15,23,42,.10)' }}>
-                    <label htmlFor="ib-tvasof" style={{ fontSize: 12, fontWeight: 800, color: '#0f172a' }}>기준일</label>
+                <div className="flex flex-wrap items-center gap-2" style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--color-rule)' }}>
+                    <label htmlFor="ib-tvasof" style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-ink)' }}>기준일</label>
                     <input id="ib-tvasof" type="date" className="tabular-nums" value={day}
                         onChange={(e) => setDay(e.target.value)} aria-label="오늘 현황 기준일"
-                        style={{ padding: '5px 8px', borderRadius: 8, border: '1px solid rgba(15,23,42,.16)', fontSize: 12, fontFamily: 'inherit', color: '#0f172a' }} />
+                        style={{ padding: '5px 8px', border: '1px solid var(--color-muted)', fontSize: 12, fontFamily: 'inherit', color: 'var(--color-ink)' }} />
                     <button type="button" className="ib-tvmini" onClick={() => setDay('')} disabled={!day}
                         style={day ? undefined : { opacity: .45 }}>비우기</button>
-                    <span style={{ fontSize: 11.5, color: '#64748b', lineHeight: 1.45 }}>
+                    <span style={{ fontSize: 11.5, color: 'var(--color-muted)', lineHeight: 1.45 }}>
                         {day
                             ? '이 날짜로 고정된다'
                             : `자동 — 오늘 검사가 0건이면 최근 검사일${autoAsOfDay ? ` (지금은 ${autoAsOfDay})` : ''}`}
@@ -1084,16 +1078,16 @@ export const TvStartDialog = ({ areas, plan, asOf, autoAsOfDay, min = TV_SEC_MIN
                     <button type="button" className="ib-tvmini" onClick={reset}>기본값</button>
                 </div>
                 {badRows.length > 0 && (
-                    <div style={{ marginTop: 8, fontSize: 11.5, color: '#be123c' }}>
+                    <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--color-bad)' }}>
                         {`${min} ~ ${max} 사이의 초 단위 값이어야 한다.`}
                     </div>
                 )}
 
                 <div className="flex items-center justify-end gap-2" style={{ marginTop: 14 }}>
                     <button type="button" onClick={onCancel} className="rounded-lg"
-                        style={{ padding: '8px 14px', fontSize: 12.5, fontWeight: 700, color: '#475569', background: 'rgba(15,23,42,.06)' }}>취소</button>
+                        style={{ padding: '8px 14px', fontSize: 12.5, fontWeight: 700, color: 'var(--color-ink-2)', background: 'var(--color-paper-2)' }}>취소</button>
                     <button type="submit" disabled={!canStart} className="rounded-lg"
-                        style={{ padding: '8px 16px', fontSize: 12.5, fontWeight: 800, color: '#fff', background: canStart ? '#0f172a' : '#94a3b8' }}>시작</button>
+                        style={{ padding: '8px 16px', fontSize: 12.5, fontWeight: 700, color: 'var(--color-paper)', background: canStart ? 'var(--color-ink)' : 'var(--color-muted)' }}>시작</button>
                 </div>
             </form>
         </div>
