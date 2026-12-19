@@ -51,9 +51,10 @@ import { isViewer } from '../lib/ncrRoles';
    품질보증부 · 운영 계정(isFullOperator) · 관리자(is_admin)는 지금처럼 전부. 관리자 화면 3개는 메인 기존 판정(isAdmin · canManagePosts)이 그대로 정한다. */
 const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
 const READER_TABS = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];
+const EXEC_TABS = [...READER_TABS, 'weekly_status'];   // 261219 차장 — 경영진(viewer)은 주간업무현황도
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
 const canOpenTab = (tab, fullMenu, reader) =>
-    reader ? READER_TABS.includes(tab) : (fullMenu || NON_QA_TABS.includes(tab) || ADMIN_TABS.includes(tab));
+    reader ? (reader === 'viewer' ? EXEC_TABS : READER_TABS).includes(tab) : (fullMenu || NON_QA_TABS.includes(tab) || ADMIN_TABS.includes(tab));
 import CertAalberts from './CertAalberts';
 // --- Helper Functions ---
 
@@ -610,7 +611,7 @@ const Home = ({ setActiveTab }) => {
 
 const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAddMember, onRefresh }) => {
     const canManagePosts = isFullOperator(user) || (user?.status === 'Active' && user?.legacy_post_manager === true);
-    const reader = isViewer(user);   // 261210 차장 결정 — 경영진(viewer)도 메인에서는 열람(reader)과 같은 6개 메뉴
+    const reader = isViewer(user) && user.role;   // 'reader' · 'viewer' · false — 261219 차장: 경영진 = 열람 6개 + 주간업무현황(261210 「같은 6개」에서 바뀜)
     const isQa = String(user?.company ?? '').trim() === '품질보증부';   // DB 규칙처럼 앞뒤 공백을 떼고 비교
     const fullMenu = isQa || isFullOperator(user) || isAdmin === true;
     const can = (tab) => canOpenTab(tab, fullMenu, reader);
@@ -1087,11 +1088,12 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                             </div>
                         )}
 
-                        {can('weekly_report') && (
+                        {(can('weekly_report') || can('weekly_status')) && (   /* 261219 경영진에게는 이 묶음에서 주간업무현황만 보인다 */
                         <div className="pt-4 mt-4 border-t border-slate-700/50">
                             <h3 className="px-3 text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">
                                 업무 관리
                             </h3>
+                            {can('weekly_report') && (
                             <button
                                 onClick={() => setActiveTab('weekly_report')}
                                 className={`w-full flex items-center px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${activeTab === 'weekly_report'
@@ -1104,6 +1106,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                     주간업무보고
                                 </div>
                             </button>
+                            )}
                             <button
                                 onClick={() => setActiveTab('weekly_status')}
                                 className={`w-full flex items-center px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${activeTab === 'weekly_status'
@@ -1116,6 +1119,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                     주간업무현황
                                 </div>
                             </button>
+                            {can('schedule') && (
                             <button
                                 onClick={() => setActiveTab('schedule')}
                                 className={`w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${activeTab === 'schedule'
@@ -1128,6 +1132,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                     일정 (Calendar)
                                 </div>
                             </button>
+                            )}
                         </div>
                         )}
                     </nav>
