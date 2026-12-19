@@ -157,9 +157,12 @@ function runGuard(userKey, hash) {
 
 const sorted = a => [...a].sort();
 
-test('경영진: 메뉴와 주소 직접 진입은 조회 허용목록만 사용한다', () => {
-    const menu = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
-    assert.deepEqual(sidebarTabs('viewer').tabs, sorted(menu));
+test('경영진: 메뉴와 주소 직접 진입은 조회 허용목록만 사용한다(261219 주간업무현황 추가)', () => {
+    const menu = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_status'];
+    const side = sidebarTabs('viewer');
+    assert.deepEqual(side.tabs, sorted(menu));
+    assert.ok(side.html.includes('주간업무현황'));
+    for (const label of ['주간업무보고', '일정 (Calendar)', '건의사항', '결재함']) assert.equal(side.html.includes(label), false, `viewer: 「${label}」 숨김`);
     for (const tab of [...menu, 'inbound_status']) {
         assert.ok(render('viewer', `#${tab}`).html.includes(CONTENT_MARK[tab]), tab);
         assert.deepEqual(runGuard('viewer', `#${tab}`).redirects, [], tab);
@@ -238,18 +241,20 @@ test('주소창: 관리자 화면은 isAdmin AND 품질일 때만 — 품질 직
     for (const tab of QA_TABS) assert.deepEqual(runGuard('qaStaff', `#${tab}`).redirects, [], `qaStaff #${tab}`);
 });
 
-test('261201 열람(reader): 메뉴·주소 직접 진입은 6개 화면만(인수검사·결재함·건의사항·관리자 화면 없음)', () => {
-    const menu = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];
+test('261201 열람(reader): 메뉴·주소 직접 진입은 6개 화면 + 인수검사(261219)만(결재함·건의사항·주간·관리자 화면 없음)', () => {
+    const menu = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records'];
+    const direct = [...menu, 'inbound_status'];   // 사이드바 버튼은 없고 주소창(#)으로만 여는 화면
     for (const key of ['reader', 'readerAdminFlag']) {   // is_admin 이 잘못 켜져 있어도 같다
         const { tabs, html } = sidebarTabs(key);
         assert.deepEqual(tabs, sorted(menu), key);
-        for (const label of ['결재함', '건의사항', '인수검사', '공정검사', '최종검사', '보고서 작성', '주간업무보고', '관리자 설정', '개발자 노트', '일정 (Calendar)'])
+        assert.ok(html.includes('인수검사'), `${key}: 「인수검사」 표시`);
+        for (const label of ['결재함', '건의사항', '공정검사', '최종검사', '보고서 작성', '주간업무보고', '주간업무현황', '관리자 설정', '개발자 노트', '일정 (Calendar)'])
             assert.equal(html.includes(label), false, `${key}: 「${label}」 숨김`);
-        for (const tab of menu) {
+        for (const tab of direct) {
             assert.ok(render(key, `#${tab}`).html.includes(CONTENT_MARK[tab]), `${key} #${tab}`);
             assert.deepEqual(runGuard(key, `#${tab}`).redirects, [], `${key} #${tab}`);
         }
-        for (const tab of Object.keys(CONTENT_MARK).filter(t => !menu.includes(t))) {
+        for (const tab of Object.keys(CONTENT_MARK).filter(t => !direct.includes(t))) {
             assert.equal(render(key, `#${tab}`).html.includes(CONTENT_MARK[tab]), false, `${key} #${tab} 본문 차단`);
             const { redirects, pushed } = runGuard(key, `#${tab}`);
             assert.deepEqual(redirects, ['home'], `${key} #${tab} → home(#ncr_create 도 결재함이 아니라 홈)`);
