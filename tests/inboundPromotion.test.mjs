@@ -487,7 +487,7 @@ test('⑤ MAIN: any vanished active measurement HOLDs, recent RI or not (no rela
 test('⑤-2 MAIN: RI만 적힌 빈 자리는 채운 줄이 시트 순서대로 물려받고, 남은 빈 자리가 지워져도 멈추지 않는다 (12-18 RI-261215-18 사례)',()=>{
     const f=syncFixture();
     const blank=s=>({ri_no:'RI-261215-18',seq:s,id:`b${s}`,part_no:'P',item_name:'Synthetic',inspect_point:null,kind:'수치',nominal:null,tol_upper:null,tol_lower:null,x1:null});
-    const snapOf=rows=>({rows,byRi:new Map([['RI-261215-18',{maxSeq:rows.length,entries:rows.map(r=>({seq:r.seq,id:r.id,key:`blank${r.seq}`,exact:`blank${r.seq}`,point:'',kind:'수치',specText:'',placeholder:true,empty:!r.inspect_point&&!r.x1&&!r.note}))}]])});
+    const snapOf=rows=>({rows,byRi:new Map([['RI-261215-18',{maxSeq:rows.length,entries:rows.map(r=>({seq:r.seq,id:r.id,key:`blank${r.seq}`,exact:`blank${r.seq}`,point:'',kind:'수치',specText:'',placeholder:true,empty:!r.inspect_point&&!r.x1&&!r.note&&!r.judgment}))}]])});
     const filled=[['외경','7.8','7.66'],['두께','6.5','6.5']].map(([pt,nom,x],i)=>({ri_no:'RI-261215-18',part_no:'P',item_name:'Synthetic',inspect_point:pt,kind:'수치',nominal:nom,tol_upper:'0.3',tol_lower:'-0.3',x1:x,__source_row:i+2}));
     const out=f.buildMeasurementRecords(filled,'b',snapOf([1,2,3].map(blank)),true);
     assert.deepEqual(out.records.map(r=>[r.seq,r.inspect_point]),[[1,'외경'],[2,'두께']]);
@@ -495,8 +495,11 @@ test('⑤-2 MAIN: RI만 적힌 빈 자리는 채운 줄이 시트 순서대로 �
     const withValue=[1,2,3].map(blank); withValue[2].x1='7.7';
     assert.throws(()=>f.buildMeasurementRecords(filled,'b',snapOf(withValue),true),/active measurement identity change\/deletion: HOLD/);
     // 예림 07:30 반례 — 첫 자리에 측정값이나 비고가 있으면 그 자리는 채우지 않는다(덮어쓰기 금지) → 그 줄이 남아 HOLD
-    for (const k of ['x1','note']) {
-        const first=[1,2,3].map(blank); first[0][k]='7.7';
+    // 예림 08:56 반례 — 판정(NG)만 있는 자리도 값 있는 자리다
+    for (const k of ['x1','note','judgment']) {
+        const last=[1,2,3].map(blank); last[2][k]='NG';
+        assert.throws(()=>f.buildMeasurementRecords(filled,'b',snapOf(last),true),/active measurement identity change\/deletion: HOLD/);
+        const first=[1,2,3].map(blank); first[0][k]='NG';
         assert.throws(()=>f.buildMeasurementRecords(filled,'b',snapOf(first),true),/active measurement identity change\/deletion: HOLD/);
         const extra=[...filled,{...filled[0],inspect_point:'높이',__source_row:9}];
         assert.deepEqual(f.buildMeasurementRecords(extra,'b',snapOf(first),false).records.map(r=>r.seq),[2,3,4]);

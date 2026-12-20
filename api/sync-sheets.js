@@ -1134,10 +1134,12 @@ function measIsPlaceholder(row) {
       && measToNumberOrNull(row.tol_lower) === null;
 }
 
-/* 검사포인트·기준·공차·측정값·비고가 전부 빈 줄 — 잃을 값이 없는 자리 (12-20) */
+/* 검사포인트·기준·공차·측정값·판정·비고가 전부 빈 줄 — 잃을 값이 없는 자리 (12-20) */
+// (r3) 빈 자리로 봐도 되는 칸만 적는다 — 판정·측정값 등 그 밖의 칸(앞으로 생길 칸 포함)은 값이 있으면 빈 자리가 아니다.
+const MEAS_SLOT_META = new Set(['id', 'ri_no', 'seq', 'part_no', 'item_name', 'kind',
+  'missing_since', 'missing_seen', 'missing_confirmed_at', 'review_reason']);
 function measIsEmptySlot(row) {
-  return measIsPlaceholder(row)
-      && ['inspect_point', 'x1', 'x2', 'x3', 'x4', 'x5', 'note'].every(k => !measBlankToNull(row[k]));
+  return Object.entries(row).every(([k, v]) => MEAS_SLOT_META.has(k) || measBlankToNull(v) === null);
 }
 
 /* (r3 ③) 규격 세 칸을 사람이 읽을 수 있게 한 줄로. review_reason 에 그대로 들어간다. */
