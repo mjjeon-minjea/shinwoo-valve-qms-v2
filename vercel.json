@@ -2,7 +2,15 @@
     "crons": [
         {
             "path": "/api/sync-sheets",
-            "schedule": "*/10 * * * *"
+            "schedule": "*/10 22-23 * * 0-4"
+        },
+        {
+            "path": "/api/sync-sheets",
+            "schedule": "*/10 0-8 * * 1-5"
+        },
+        {
+            "path": "/api/sync-sheets",
+            "schedule": "0 9 * * 1-5"
         }
     ],
     "headers": [
