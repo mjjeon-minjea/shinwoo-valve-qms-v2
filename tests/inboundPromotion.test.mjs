@@ -63,7 +63,7 @@ test('selected routes only and sync mock fallback absent; only ten-minute inboun
     const d=source('src/components/Dashboard.jsx');for(const name of ['inbound_overview','inbound_suppliers','inbound_items','inbound_records'])assert.match(d,new RegExp(`case '${name}'`));
     assert.match(d,/case 'inbound_status': return <InboundItems initialTab="ncr"/);assert.doesNotMatch(d,/qms_test_account/);
     assert.doesNotMatch(source('api/sync-sheets.js'),/MOCK_CSV|가상 Mock/);
-    assert.deepEqual(JSON.parse(source('vercel.json')).crons,[{path:'/api/sync-sheets',schedule:'*/10 * * * *'}]);
+    assert.deepEqual(JSON.parse(source('vercel.json')).crons,[{path:'/api/sync-sheets',schedule:'*/10 22-23 * * 0-4'},{path:'/api/sync-sheets',schedule:'*/10 0-8 * * 1-5'},{path:'/api/sync-sheets',schedule:'0 9 * * 1-5'}]);
 });
 const ledgerUrl='https://docs.google.com/spreadsheets/d/offline-old/export?gid=0&format=csv';
 const rawRow=(date='2026-07-13')=>({'업체명':'동일업체접두길게-가상','제품명':'Synthetic','입고일':date,'입고':'100','검사(함수)':'5','부적합':'0','인수검사 보고서 번호':`RI-${date.replaceAll('-','').slice(2)}-1`});
