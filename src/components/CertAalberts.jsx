@@ -20,6 +20,8 @@ const STEPS = ['출하지시서', '부동태 성적서', '품질보증서', '고
 const SEND = { matched: ['확인됨', 'ok'], recorded: ['기록 있음', 'warn'], unknown: ['미확인', 'rest'] };
 const sendOf = (r) => SEND[r.customer_check] || SEND.unknown;
 const stepsOf = (r) => [r.notice_date ? 'ok' : 'rest', (r.report_nos || []).length ? 'ok' : 'rest', r.coc_file ? 'ok' : 'rest', sendOf(r)[1]];
+/* 번호가 아직 없는 줄 = 「발급 전」(헤르메스가 출하지시서 단계부터 올린다) — 화면엔 번호 자리에 이 말을, 키·선택은 id 로 */
+const noOf = (r) => r.coc_no || '발급 전';
 const doneOf = (r) => stepsOf(r).filter((s) => s === 'ok').length;
 /* 지금 멈춰 있는 자리 — 네 단계 중 아직 안 끝난 첫 단계(1~3), 다 끝났으면 4 */
 const STAGES = [null, '성적서 기다림', '보증서 발급 대기', '송부 확인 대기', '다 마침'];
@@ -83,8 +85,8 @@ const Detail = ({ r }) => {
     const st = stepsOf(r);
     const [label, tone] = sendOf(r);
     return (
-        <section className="plate detail noprint" aria-label={`${r.coc_no} 상세`}>
-            <div className="card-head"><div><h2 className="num">{r.coc_no} 상세</h2><span className="hint">이 출하 한 건이 네 단계 중 어디까지 왔는지</span></div></div>
+        <section className="plate detail noprint" aria-label={`${noOf(r)} 상세`}>
+            <div className="card-head"><div><h2 className="num">{noOf(r)} 상세</h2><span className="hint">이 출하 한 건이 네 단계 중 어디까지 왔는지</span></div></div>
             <ol className="flow">
                 <li className={st[0]}>
                     <h3>출하지시서</h3><b className="num">{r.notice_date || '아직 없음'}</b>
@@ -97,9 +99,9 @@ const Detail = ({ r }) => {
                     {r.report_file && <button type="button" className="link" onClick={() => openFile(r.report_file)}>성적서 원본 열기</button>}
                 </li>
                 <li className={st[2]}>
-                    <h3>품질보증서</h3><b className="num">{r.coc_no} {r.rev}</b>
+                    <h3>품질보증서</h3><b className="num">{noOf(r)} {r.rev}</b>
                     <span>{r.item} {r.flow}, {Number(r.qty).toLocaleString()}개</span>
-                    {r.coc_file ? <button type="button" className="link" onClick={() => openFile(r.coc_file)}>보증서 원본 열기</button> : <span>아직 발급 전</span>}
+                    {r.coc_file ? <button type="button" className="link" onClick={() => openFile(r.coc_file)}>보증서 원본 열기</button> : r.coc_no && <span>아직 발급 전</span>}
                 </li>
                 <li className={st[3]}>
                     <h3>고객 송부</h3><b><span className={`tag ${tone}`}>{label}</span>{r.customer_ref && <span className="ref num">{r.customer_ref}</span>}</b>
@@ -150,12 +152,13 @@ const CertAalberts = () => {
     const inP = useMemo(() => all.filter((r) => period[0] === 'all' || (r.notice_date || '').startsWith(period[1])), [all, period]);
     const kpi = useMemo(() => {
         const sum = (list) => list.reduce((s, r) => s + (Number(r.qty) || 0), 0);
-        const n = (k) => inP.filter((r) => r.customer_check === k).length;
+        const iss = inP.filter((r) => r.coc_no);   // 숫자 카드는 발급된 줄만 센다(단계 막대는 전체)
+        const n = (k) => iss.filter((r) => r.customer_check === k).length;
         const days = inP.map((r) => r.notice_date).filter(Boolean).sort();
         return {
-            count: inP.length, qty: sum(inP), orders: new Set(inP.map((r) => r.po)).size,
-            ssac: sum(inP.filter((r) => String(r.item).startsWith('SSAC'))), snac: sum(inP.filter((r) => String(r.item).startsWith('SNAC'))),
-            matched: n('matched'), recorded: n('recorded'), todo: inP.length - n('matched'),
+            count: iss.length, qty: sum(iss), orders: new Set(iss.map((r) => r.po)).size,
+            ssac: sum(iss.filter((r) => String(r.item).startsWith('SSAC'))), snac: sum(iss.filter((r) => String(r.item).startsWith('SNAC'))),
+            matched: n('matched'), recorded: n('recorded'), todo: iss.length - n('matched'),
             from: days[0], to: days[days.length - 1],
             last: stamp(all.map((r) => r.updated_at).filter(Boolean).sort().pop()),
         };
@@ -167,14 +170,14 @@ const CertAalberts = () => {
         return inP
             .filter((r) => !stage || stageOf(r) === stage)
             .filter((r) => !key || [r.coc_no, r.po, r.order_no, r.item, r.flow, ...(r.report_nos || []), r.customer_ref].join(' ').toLowerCase().includes(key))
-            .sort((a, b) => { const x = v(a), y = v(b); return (x < y ? -1 : x > y ? 1 : String(a.coc_no).localeCompare(String(b.coc_no))) * d; });
+            .sort((a, b) => { const x = v(a), y = v(b); return (!!a.coc_no - !!b.coc_no) || (x < y ? -1 : x > y ? 1 : String(a.coc_no ?? '').localeCompare(String(b.coc_no ?? ''))) * d; });   // 발급 전 줄은 정렬과 상관없이 맨 위
     }, [inP, key, sort, stage]);
     /* 성적서 한 장이 어느 보증서에 쓰였는지 — 보증서 줄에서 뒤집어 센다(성적서 표를 따로 두지 않는다) */
     const reports = useMemo(() => {
         const m = new Map();
         inP.forEach((r) => (r.report_nos || []).forEach((no) => {
             const x = m.get(no) || { no, certs: [], items: new Set(), first: r.notice_date, last: r.notice_date, file: null };
-            x.certs.push(r.coc_no); x.items.add(r.item); x.file = x.file || r.report_file;
+            x.certs.push(noOf(r)); x.items.add(r.item); x.file = x.file || r.report_file;
             if (r.notice_date < x.first) x.first = r.notice_date;
             if (r.notice_date > x.last) x.last = r.notice_date;
             m.set(no, x);
@@ -187,7 +190,8 @@ const CertAalberts = () => {
     /* 대시보드 — 단계별 건수 · 최근 5부 · 월별 부수(사이에 빈 달은 0으로 채운다) */
     const dash = useMemo(() => {
         const by = {};
-        inP.forEach((r) => { const m = (r.notice_date || '').slice(0, 7); if (m) by[m] = (by[m] || 0) + 1; });
+        const iss = inP.filter((r) => r.coc_no);   // 월별 · 최근 발급은 발급된 줄만
+        iss.forEach((r) => { const m = (r.notice_date || '').slice(0, 7); if (m) by[m] = (by[m] || 0) + 1; });
         const keys = Object.keys(by).sort();
         const months = [];
         if (keys.length) {
@@ -201,7 +205,7 @@ const CertAalberts = () => {
         }
         return {
             stages: [1, 2, 3, 4].map((s) => [s, inP.filter((r) => stageOf(r) === s).length]),
-            recent: [...inP].sort((a, b) => `${b.notice_date}${b.coc_no}`.localeCompare(`${a.notice_date}${a.coc_no}`)).slice(0, 5),
+            recent: [...iss].sort((a, b) => `${b.notice_date}${b.coc_no}`.localeCompare(`${a.notice_date}${a.coc_no}`)).slice(0, 5),
             months, top: Math.max(1, ...months.map((x) => x[1])),
         };
     }, [inP]);
@@ -352,7 +356,7 @@ const CertAalberts = () => {
                                     {sel && (
                                         <div className="picked-box noprint">
                                             {stage > 0 && <span className="chip">걸러 보기 <b>{STAGES[stage]}</b><button type="button" className="link" onClick={first(() => setStage(0))}>풀기</button></span>}
-                                            <span className="chip">선택 <b className="num">{sel.coc_no}</b></span>
+                                            <span className="chip">선택 <b className="num">{noOf(sel)}</b></span>
                                             {sel.coc_file && <button type="button" className="btn" onClick={() => openFile(sel.coc_file)}>보증서 원본</button>}
                                             {sel.report_file && <button type="button" className="btn" onClick={() => openFile(sel.report_file)}>성적서 원본</button>}
                                         </div>
@@ -380,7 +384,7 @@ const CertAalberts = () => {
                                                         const on = sel && sel.id === r.id;
                                                         return (
                                                             <tr key={r.id} data-on={on ? '' : undefined} onClick={() => setSelId(r.id)}>
-                                                                <td data-label="보증서 번호"><div><button type="button" className="pick num" aria-pressed={!!on}>{r.coc_no}</button><span className="rev">{r.rev}</span></div></td>
+                                                                <td data-label="보증서 번호"><div><button type="button" className="pick num" aria-pressed={!!on}>{noOf(r)}</button>{r.rev && <span className="rev">{r.rev}</span>}</div></td>
                                                                 <td data-label="출하 통보일" className="num nowrap">{r.notice_date}</td>
                                                                 <td data-label="고객 PO"><div className="num">{r.po}</div><div className="sub num">당사 수주 {r.order_no}</div></td>
                                                                 <td data-label="품목"><div>{r.item}</div><div className="sub">{r.flow}</div></td>

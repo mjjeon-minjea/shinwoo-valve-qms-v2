@@ -38,6 +38,10 @@
             "destination": "/api/ncr-notify.js"
         },
         {
+            "source": "/api/cert-ledger",
+            "destination": "/api/cert-ledger.js"
+        },
+        {
             "source": "/(.*)",
             "destination": "/index.html"
         }
