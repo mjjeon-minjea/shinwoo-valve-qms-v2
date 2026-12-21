@@ -385,6 +385,17 @@ server.post('/api/ncr-notify', async (req, res) => {
     }
 });
 
+// POST /api/ncr-pdf — 부적합 보고서 「PDF 저장」(Vercel 함수 호출 대행, 261222)
+server.post('/api/ncr-pdf', async (req, res) => {
+    try {
+        const pdf = await import('./api/ncr-pdf.js');
+        await pdf.default(req, res);
+    } catch (error) {
+        console.error('[Local PDF Route Error]', error);
+        if (!res.headersSent) res.status(500).json({ error: error.message });
+    }
+});
+
 server.use(router);
 
 server.listen(PORT, '0.0.0.0', () => {

@@ -18,6 +18,7 @@
     "prepare": "husky || true"
   },
   "dependencies": {
+    "@sparticuz/chromium": "158.0.1",
     "@supabase/supabase-js": "^2.91.0",
     "cors": "^2.8.6",
     "date-fns": "^4.1.0",
@@ -35,6 +36,7 @@
     "nodemailer": "^8.0.3",
     "pdfjs-dist": "4.10.38",
     "pg": "^8.20.0",
+    "puppeteer-core": "26.3.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^7.12.0",
