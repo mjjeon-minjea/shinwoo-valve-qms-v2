@@ -24,6 +24,12 @@
             ]
         }
     ],
+    "functions": {
+        "api/ncr-pdf.js": {
+            "maxDuration": 60,
+            "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
+        }
+    },
     "rewrites": [
         {
             "source": "/api/sync-sheets",
@@ -36,6 +42,10 @@
         {
             "source": "/api/ncr-notify",
             "destination": "/api/ncr-notify.js"
+        },
+        {
+            "source": "/api/ncr-pdf",
+            "destination": "/api/ncr-pdf.js"
         },
         {
             "source": "/(.*)",
