@@ -213,6 +213,17 @@ server.post('/api/ncr-notify', async (req, res) => {
     }
 });
 
+// POST /api/ncr-pdf — 부적합 보고서 「PDF 저장」(Vercel 함수 호출 대행, 261222)
+server.post('/api/ncr-pdf', async (req, res) => {
+    try {
+        const pdf = await import('./api/ncr-pdf.js');
+        await pdf.default(req, res);
+    } catch (error) {
+        console.error('[Local PDF Route Error]', error);
+        if (!res.headersSent) res.status(500).json({ error: error.message });
+    }
+});
+
 // raw json-server의 신원 변경/비공개 노트 우회는 router 전에 거부한다.
 export async function localIdentityBoundary(req, res, next) {
     let parts;

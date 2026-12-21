@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X } from 'lucide-react';
-import { api } from '../lib/api';
+import { FileDown, Printer, X } from 'lucide-react';
+import { api, supabase } from '../lib/api';
 import { concessionTypeLabel, costTotals, dispositionLabel, isNewFlow, isProvisionalDisp, latestSpecialRequestApprovalCycle, reviewedDispLabel, statusLabel, voidKeepsBody } from '../lib/ncrFlow';
 import { attUrl, isImageAtt, isPdfAtt } from '../lib/attach.jsx';
 
@@ -274,6 +274,38 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
     }, [attachments]);
     /* 다 바뀔 때까지 「인쇄하기」를 막는다 — 덜 된 채 뽑으면 본문 없는 종이가 나온다 */
     const pdfBusy = (attachments || []).some(a => hasPdfBody(a) && !pdfBody.has(a));
+
+    /* 261222 「PDF 저장」 — 이 종이(.ncrp-sheet)를 서버(api/ncr-pdf)로 보내 크롬 인쇄 엔진으로 PDF 를 받는다.
+       「인쇄하기 → PDF로 저장」과 같은 결과를 인쇄 창 없이 — 부서원은 버튼 한 번, AI 도 사람 손 없이 정본 PDF 를 받는다. */
+    const sheetRef = useRef(null);
+    const [pdfSaving, setPdfSaving] = useState(false);
+    const savePdf = async () => {
+        setPdfSaving(true);
+        try {
+            const css = [...document.querySelectorAll('style, link[rel="stylesheet"]')].map(n => n.outerHTML).join('');
+            const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><base href="${location.origin}/">${css}</head>`
+                + `<body><div class="ncrp-root">${sheetRef.current.outerHTML}</div></body></html>`;
+            // 서버 한도(api/ncr-pdf.js MAX_HTML_BYTES · 바이트 기준)를 넘으면 보내지 않고 안내 — 넘친 요청은 Vercel 이 알 수 없는 오류로 끊는다
+            if (new Blob([html]).size > 4_200_000) throw new Error('첨부가 많아 PDF 저장 한도를 넘었습니다 — 「인쇄하기」에서 「PDF로 저장」을 써 주세요.');
+            const { data: { session } } = await supabase.auth.getSession();
+            const r = await fetch('/api/ncr-pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+                body: JSON.stringify({ html })
+            });
+            if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || `서버 응답 ${r.status}`);
+            const href = URL.createObjectURL(await r.blob());
+            const a = document.createElement('a');
+            a.href = href;
+            a.download = `${report.ncr_no}_${String(report.item_name || '').replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`.replace(/_\.pdf$/, '.pdf');
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(href), 10000);
+        } catch (e) {
+            alert(`PDF 저장에 실패했습니다.\n${e.message}`);
+        } finally {
+            setPdfSaving(false);
+        }
+    };
 
     /* 설정(코드표 등) 자체 로드 */
     const [settings, setSettings] = useState(null);
@@ -947,6 +979,10 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
             {!embed && <div className="ncrp-toolbar ncrp-noprint" onClick={e => e.stopPropagation()}>
                 <span style={{ fontSize: 13, fontWeight: 700 }}>인쇄 미리보기 — {report.ncr_no} (FORM 933-07)</span>
                 <span style={{ display: 'flex', gap: 8 }}>
+                    <button onClick={savePdf} disabled={pdfBusy || pdfSaving}
+                        style={{ display: 'flex', alignItems: 'center', gap: 6, background: pdfBusy || pdfSaving ? '#64748b' : '#0f766e', color: '#fff', border: 0, borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 700, cursor: pdfBusy || pdfSaving ? 'wait' : 'pointer' }}>
+                        <FileDown size={15} /> {pdfSaving ? 'PDF 만드는 중…' : 'PDF 저장'}
+                    </button>
                     <button onClick={() => window.print()} disabled={pdfBusy}
                         style={{ display: 'flex', alignItems: 'center', gap: 6, background: pdfBusy ? '#64748b' : '#2563eb', color: '#fff', border: 0, borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'wait' : 'pointer' }}>
                         <Printer size={15} /> {pdfBusy ? '첨부 본문 불러오는 중…' : '인쇄하기'}
@@ -958,7 +994,7 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
                 </span>
             </div>}
 
-            <div className="ncrp-sheet" onClick={e => e.stopPropagation()}>
+            <div className="ncrp-sheet" ref={sheetRef} onClick={e => e.stopPropagation()}>
                 {/* ── 1쪽: 933-07 본문 서식 ── */}
                 <div className="ncrp-head">
                     <div>
