@@ -642,3 +642,42 @@ test('보기 전용(경영진 viewer·열람 reader) 토큰은 403 — 시트도
         assert.equal(f.calls.businessWrites + f.calls.monitorWrites, 0);
     }
 });
+
+test('12-22 사례: 측정이 붙은 줄의 빈 순번·도면을 채우면 같은 줄로 바꿔 끼운다. 품번도 바뀌거나 후보가 둘이면 멈춘다', async () => {
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const make = (n, mark, part = 'P') => { const x = withRi(inbound(n, mark, 10, today), 'RI-260714-1'); x[0] = part; return x; };
+    for (const [name, next, ok] of [['채움', [make('13', 'D13')], true], ['채우면서 품번 변경', [make('13', 'D13', 'Q')], false], ['후보 둘', [make('13', 'D13'), make('14', 'D14')], false]]) {
+        const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([make('', '')]) });
+        assert.equal((await f.request('GET')).statusCode, 200, name);
+        const strip = ({ id, ...rest }) => rest, old = structuredClone(f.db.inspections), meas = f.db.inspection_measurements.length;
+        f.state.ledger = ledgerCSV(next);
+        assert.equal((await f.request('GET')).statusCode, ok ? 200 : 500, name);
+        if (!ok) { assert.deepEqual(f.db.inspections, old, name); continue; }
+        assert.notEqual(f.db.inspections[0].id, old[0].id);
+        assert.deepEqual(f.db.inspections.map(strip), old.map(strip));
+        assert.equal(f.db.inspection_measurements.length, meas);
+        assert.equal((await f.request('GET')).statusCode, 200, '다음 판도 정상');
+    }
+});
+
+test('12-24 예림 PR #14 사례: 입고일 공란과 겹침·이미 번호 있던 다른 입고·수량 다름은 채움이 아니다(HOLD, 쓰기 없음)', async () => {
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const make = (n, mark, qty, date = '2026-12-01') => withRi(inbound(n, mark, qty, date), 'RI-261201-02');
+    const base = withRi(inbound('1', 'A1', 10, today), 'RI-260714-1'), blank = make('', '', 10), other = make('9', 'D9', 4), undated = make('', '', 10, '');
+    for (const [name, prev, next, ok] of [
+        ['채움', [base, blank], [base, make('9', 'D9', 10)], true],
+        ['입고일 공란과 겹침', [base, blank], [base, undated, other], false],
+        ['입고일 공란과 겹침(수량 같음)', [base, blank], [base, undated, make('9', 'D9', 10)], false],
+        ['이미 번호 있던 다른 입고', [base, blank, other], [base, other], false],
+        ['이미 번호 있던 같은 수량 입고', [base, blank, make('9', 'D9', 10)], [base, make('9', 'D9', 10)], false],
+        ['수량 다름', [base, blank], [base, other], false],
+    ]) {
+        const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV(prev) });
+        assert.equal((await f.request('GET')).statusCode, 200, name);
+        const old = structuredClone(f.db.inspections), meas = structuredClone(f.db.inspection_measurements);
+        f.state.ledger = ledgerCSV(next);
+        assert.equal((await f.request('GET')).statusCode, ok ? 200 : 500, name);
+        assert.equal(f.db.inspections.length, ok ? 2 : old.length, name);
+        if (!ok) { assert.deepEqual(f.db.inspections, old, name); assert.deepEqual(f.db.inspection_measurements, meas, name); }
+    }
+});
