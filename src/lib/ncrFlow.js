@@ -173,11 +173,18 @@ export const techSettled = (report) => !!report?.tech_reply && !['wait', 'staffD
 export const techRejected = (report) => techSettled(report) && report.reviews?.['응용기술팀']?.opinion === 'reject';
 /* 지금 판단안 — 유형 없이 상신된 옛 문서는 승인 때 고른 유형(concession_type)으로 채운다 */
 const planOf = (report) => (report?.judge_plan ? { ...report.judge_plan, conc: report.judge_plan.conc || report.concession_type } : null);
-/* 지금도 유효한 결정인지 — 뒤에 문서를 되돌리거나(회수 · 품질반려 · 발행요청) 다시 판단한(특채판단 상신 · 특채요청 채택) 이력이 있으면 옛 결정이다.
-   이력 제목 · 체크 · 맨 위 상자가 모두 이 기준 하나를 쓴다. */
-const isLive = (rows, h) => !rows.slice(rows.indexOf(h) + 1).some(x => /^(회수|품질반려|발행요청|특채판단 상신|특채요청 채택)/.test(x.action));
+/* 지금도 유효한 결정인지 — 이력 제목 · 체크 · 맨 위 상자가 모두 이 기준 하나를 쓴다.
+   ① 뒤에 문서를 되돌리거나(회수 · 품질반려 · 발행요청) 다시 판단한(특채판단 상신 · 특채요청 채택) 이력이 있으면 옛 결정이다.
+   ② 품질 결정(특채승인)은 정한 처리방안이 지금 문서의 처리방안과 같을 때만 유효하다 — 최종반려는 처리방안을 원래대로 돌릴 때도, 그대로 둘 때도 있다.
+   ③ 특채 요청 판단은 최종반려가 그 요청을 다시 열고, 새 상신 · 처분방안 변경이 덮는다. */
+const isLive = (rows, h, report) => {
+    const later = rows.slice(rows.indexOf(h) + 1);
+    if (later.some(x => /^(회수|품질반려|발행요청|특채판단 상신|특채요청 채택)/.test(x.action))) return false;
+    if (h.action === '특채승인') return !report?.judge_plan?.disp || report.judge_plan.disp === report.disposition;
+    return !later.some(x => /^(최종반려|특채요청 검토 상신|처분방안 변경)$/.test(x.action));
+};
 export const actionLabel = (h, report, rows = [h]) => {
-    if (h?.action === '특채승인') return isLive(rows, h) ? `품질 결정 · ${judgeText(planOf(report))}` : '이전 품질 결정';
+    if (h?.action === '특채승인') return isLive(rows, h, report) ? `품질 결정 · ${judgeText(planOf(report))}` : '이전 품질 결정';
     /* 기술회신이 여러 번이면 지금 회신(tech_reply 시각 이후)에만 결과를 붙인다 */
     if (h?.action === '기술회신' && techRejected(report) && h.at >= report.tech_reply.at) return '기술회신 · 반려';
     return h?.action;
@@ -192,10 +199,10 @@ export const historyMark = (rows, i, report) => {
     if (/^\[기술 검토·반려 의견\]/.test(h?.comment || '')) return { kind: 'no', past: redone(h.actor_company, /^회수$/) };
     if (/검토·반려 의견\]/.test(h?.comment || '')) return { kind: 'no', past: redone(h.actor_company) };
     if (actionLabel(h, report) === '기술회신 · 반려') return { kind: 'no', past: false };
-    if (a === '특채요청 승인불가') return { kind: 'no', past: !isLive(rows, h) };
+    if (a === '특채요청 승인불가') return { kind: 'no', past: !isLive(rows, h, report) };
     if (a === '재질의') return { kind: 'ask', past: redone(/재질의 → ([^\]]+)\]/.exec(h.comment || '')?.[1]) };
     /* 「채택·기술검토」는 결정이 아니라 기술검토를 시작한 것이라 체크를 붙이지 않는다 */
-    if (/^(특채승인|특채요청 채택·품질판단)$/.test(a) && isLive(rows, h)) return { kind: 'ok', past: false };
+    if (/^(특채승인|특채요청 채택·품질판단)$/.test(a) && isLive(rows, h, report)) return { kind: 'ok', past: false };
     return null;
 };
 
@@ -205,8 +212,8 @@ export const priorDecisions = (report, history) => {
     const tech = report?.reviews?.['응용기술팀'];
     if (techSettled(report)) out.push({ dept: '응용기술팀', verdict: techRejected(report) ? '반려' : tech?.opinion === 'approve' ? '승인 의견' : '회신', no: techRejected(report), text: report.tech_reply.summary, by: tech?.head_name || tech?.staff_name || '', at: report.tech_reply.at });
     const rows = Array.isArray(history) ? history : [];
-    const q = rows.filter(h => /^(특채승인|특채요청 (채택|승인불가))/.test(h.action)).pop();
-    if (q && isLive(rows, q)) {
+    const q = rows.filter(h => /^(특채승인|특채요청 (채택|승인불가))/.test(h.action) && isLive(rows, h, report)).pop();
+    if (q) {
         const verdict = q.action === '특채승인' ? judgeText(planOf(report))
             : q.action === '특채요청 채택·품질판단' ? judgeText({ kind: 'special', conc: report.concession_type })
             : q.action === '특채요청 채택·기술검토' ? '특채 요청 채택 — 기술검토 뒤 결정' : '특채 요청 불가 — 원래 처리방안대로';
