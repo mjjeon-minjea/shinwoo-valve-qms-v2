@@ -76,7 +76,7 @@ test('261223 앞에서 결정된 내용 — 26-079 는 기술 반려 + 품질 �
     assert.deepEqual(priorDecisions(report, h).map(d => [d.dept, d.verdict, d.no]), [['응용기술팀', '반려', true], ['품질보증부', '특채(현상태 사용) 진행', false]]);
     assert.equal(priorDecisions({ ...report, tech_reply: null }, [...h, { action: '회수' }, { action: '발행요청' }]).length, 0);
     assert.equal(actionLabel(h[1], report), '품질 결정 · 특채(현상태 사용) 진행');
-    assert.equal(actionLabel(h[1], { judge_plan: { kind: 'normal', disp: '폐기' } }), '품질 결정 · 폐기 진행');   // 일반 처리 전환도 같은 이력명(특채승인)을 쓴다
+    assert.equal(actionLabel(h[1], { disposition: '폐기', judge_plan: { kind: 'normal', disp: '폐기' } }), '품질 결정 · 폐기 진행');   // 일반 처리 전환도 같은 이력명(특채승인)을 쓴다
     assert.equal(actionLabel({ action: '기술회신', at: '2026-11-01' }, report), '기술회신');                      // 지난 회신에는 안 붙인다
     assert.equal(actionComment(h[1]), '이 결정으로 부서 회람 시작 (생산부)');
     const M = (rows, i, r) => { const m = historyMark(rows, i, r); return m && m.kind + (m.past ? ' 끝남' : ''); };
@@ -94,7 +94,7 @@ test('261223 앞에서 결정된 내용 — 26-079 는 기술 반려 + 품질 �
     assert.equal(M([...h, { action: '회수' }], 1, report), null);
     /* 예림 12-23 — 특채 결정 → 회수 → 재발행 → 폐기 결정: 옛 결정이 새 결정으로 바뀌어 보이면 안 된다 */
     const again = [...h, { action: '회수' }, { action: '발행요청' }, { action: '특채판단 상신' }, { action: '특채승인', comment: '폐기 진행 결정 — 부서 회람 시작 (생산부)' }];
-    const scrap = { judge_plan: { kind: 'normal', disp: '폐기' } };
+    const scrap = { disposition: '폐기', judge_plan: { kind: 'normal', disp: '폐기' } };
     assert.equal(actionLabel(again[1], scrap, again), '이전 품질 결정');
     assert.equal(actionLabel(again.at(-1), scrap, again), '품질 결정 · 폐기 진행');
     assert.equal(M(again, 1, scrap), null);
@@ -117,6 +117,28 @@ test('261223 앞에서 결정된 내용 — 26-079 는 기술 반려 + 품질 �
         assert.equal(actionLabel(rows[1], scrap, rows), '품질 결정 · 폐기 진행', next);
         assert.equal(M(rows, 1, scrap), 'ok', next);
     }
+    /* 최종반려(예림 12-23 3차) — 처리방안이 원래대로 돌아가면 옛 결정, 종합검토만 다시 하면 그대로 유효 */
+    const C = '특채(Concession)', FR = { action: '최종반려' }, q = (r, rows) => priorDecisions(r, rows).map(d => d.verdict);
+    const adopt = [{ action: '특채요청 검토 상신' }, { action: '특채요청 채택·품질판단' }];
+    assert.deepEqual(q({ disposition: C, concession_type: '현상태 사용' }, adopt), ['특채(현상태 사용) 진행']);
+    assert.deepEqual(q({ disposition: '폐기', concession_type: '' }, [...adopt, FR]), []);
+    assert.equal(M([...adopt, FR], 1, { disposition: '폐기' }), null);
+    const special = { disposition: C, concession_type: '수리', judge_plan: { kind: 'special', disp: C, conc: '수리' } };
+    assert.deepEqual(q(special, [...h, FR]), ['특채(특채-수리) 진행']);
+    assert.equal(M([...h, FR], 1, special), 'ok');
+    const undone = { ...special, disposition: '폐기', concession_type: '' };
+    assert.deepEqual(q(undone, [...h, FR]), []);
+    assert.equal(M([...h, FR], 1, undone), null);
+    assert.equal(actionLabel(h[1], undone, [...h, FR]), '이전 품질 결정');
+    /* 결정 뒤 처리방안 변경(폐기 → 반송) · 최종반려로 다시 폐기 */
+    const changed = [...h, { action: '처분방안 변경' }, { action: '종합검토 상신' }];
+    assert.deepEqual(q({ ...scrap, disposition: '불채용(반송)' }, changed), []);
+    assert.deepEqual(q(scrap, [...changed, FR]), ['폐기 진행']);
+    /* 특채 요청 불가 — 최종반려가 요청을 다시 열면 앞의 폐기 결정만 남는다 */
+    const denied = [...h, { action: '특채요청 검토 상신' }, { action: '특채요청 승인불가' }];
+    assert.deepEqual(q(scrap, denied), ['특채 요청 불가 — 원래 처리방안대로']);
+    assert.deepEqual(q(scrap, [...denied, FR]), ['폐기 진행']);
+    assert.equal(M([...denied, FR], 3, scrap), 'no 끝남');
     /* 26-079 — 기술 반려 뒤에 품질이 상신 · 결정해도 반려는 빨간 그대로 */
     const tech079 = [{ action: '회람회신', actor_company: '응용기술팀', comment: '[기술 검토·반려 의견] 안 됨' }, { action: '기술회신', at: '2026-12-01T07:06' }, { action: '특채판단 상신' }, { action: '특채승인' }, { action: '발행요청' }];
     assert.equal(M(tech079, 0, report), 'no');
@@ -131,7 +153,7 @@ test('261223 앞에서 결정된 내용 — 26-079 는 기술 반려 + 품질 �
         assert.equal(actionLabel({ action: '기술회신', at: '2026-12-01T07:06' }, pending), '기술회신');
     }
     /* 유형 없이 상신된 옛 문서 — 승인 때 고른 유형이 위 상자와 이력에 같이 보인다 */
-    const old = { judge_plan: { kind: 'special', disp: '특채(Concession)', conc: '' }, concession_type: '수리' };
+    const old = { disposition: '특채(Concession)', judge_plan: { kind: 'special', disp: '특채(Concession)', conc: '' }, concession_type: '수리' };
     assert.equal(actionLabel(h[1], old, h), '품질 결정 · 특채(특채-수리) 진행');
     assert.equal(priorDecisions(old, h).at(-1).verdict, '특채(특채-수리) 진행');
 });
