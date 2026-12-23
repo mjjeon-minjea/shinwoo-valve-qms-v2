@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, ChevronLeft, ChevronRight, CheckCircle2, XCircle, Printer, Undo2, Stamp, FlaskConical, Users, ClipboardCheck, Ban, Coins, Plus, Trash2, File as FileIcon } from 'lucide-react';
+import { X, Check, ChevronLeft, ChevronRight, CheckCircle2, XCircle, Printer, Undo2, Stamp, FlaskConical, Users, ClipboardCheck, Ban, Coins, Plus, Trash2, File as FileIcon } from 'lucide-react';
 import { api, supabase } from '../lib/api';
-import { activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, isLegacyFlow, isProvisionalDisp, isNewFlow, lastSubmitRow, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
+import { actionComment, actionLabel, activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, historyMark, isLegacyFlow, isProvisionalDisp, isNewFlow, judgeText, lastSubmitRow, priorDecisions, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, techRejected, techSettled, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
 import { roleOf, canApprove, techApprovalDecision, myTurnV101, filterNcrCandidates } from '../lib/ncrRoles';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { loadReplyDraft, saveReplyDraft, clearReplyDrafts } from '../lib/ncrReplyDraft';
@@ -59,6 +59,13 @@ const ACTION_DOT = {
     /* 레거시 */
     '발행': F.dot, '승인': F.dotPos, '재발행': F.dot,
     '특채 상신': F.dot, '특채 승인': F.dotPos, '특채 불가': F.dotNeg
+};
+
+/* 261223 이력에서 먼저 봐야 할 줄의 점 — 반려 · 재질의 · 품질 결정(끝난 일은 회색) */
+const HISTORY_MARK = {
+    no: { Icon: X, cls: 'bg-[#c4242a] text-white', label: '반려' },
+    ask: { Icon: Undo2, cls: 'bg-[#1d5fbf] text-white', label: '재질의' },
+    ok: { Icon: Check, cls: 'bg-[#1d1f20] text-white', label: '품질 결정' }
 };
 
 /* ── 설정 로드 ──
@@ -511,7 +518,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
         const conc = p.conc || okConc;
         if (String(p.disp || '').startsWith('특채') && !conc) return setErr('특채 유형을 선택하세요 — 유형 없이는 특채를 확정할 수 없습니다.');
         const rv = startNextReviewRound(reviews, p.depts, allDepts, { disp: p.disp, conc });   // 새 차수가 검토할 안 = 이번 patch의 처리방안
-        const base = comment || `특채 판단 승인 — 본회람 발사 (${p.depts.join('·')})`;
+        const base = comment || `${judgeText({ ...p, conc })} 결정 — 부서 회람 시작 (${p.depts.join('·')})`;
         act('특채승인', { status: '회람중', reviews: rv, disposition: p.disp, concession_type: conc }, `${base}${dTag(g.deputy)}`);
     };
     const doSpecialReject = () => {
@@ -977,6 +984,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     const noDeptCosts = (report.cost_stage1?.items || []).filter(c => !c.dept);               // ③ 회람 표에 안 잡히는 비용
     const keyEvid = [...pairs.map(p => p.bad).filter(Boolean).map(a => ['불량 사진', a]), ...reqDocs.map(a => ['특채 요청서', a]),
         ...techDocs.map(a => ['기술 증거', a]), ...closedEvid.map(a => ['처리확인 증빙', a])];   // ⑤ 머리 근처 바로가기
+    const decided = newFlow && !isClosedDone ? priorDecisions(report, history) : [];         // 261223 맨 위 「앞에서 결정된 내용」
     const closedAt = (history || []).filter(h => h.action === '종결승인').pop()?.at || report.closed?.at;
 
     /* ── H-③ 처리확인 증빙 담기 (완료확인 패널 전용) ──
@@ -1254,6 +1262,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <span className={`${F.docNo} text-base`}>{report.ncr_no}</span>
                         <span className={`${STATUS_BADGE[report.status] || STATUS_BADGE['작성중']}`}>{statusLabel(report.status)}</span>
                         {report.tech_flag && <span className={F.pillHue}>기술문의</span>}
+                        {newFlow && techRejected(report) && <span className={F.pillNeg}>기술 반려</span>}
                         {report.status === '무효승인 대기' && report.void_req && <span className={F.pillNeu}>무효 상신 · {report.void_req.kind}</span>}
                         {(report.disposition || '').startsWith('특채') && !isProvisionalDisp(report) && <span className={F.pillHue}>특채</span>}
                         {!newFlow && <span className={F.pillMuted}>구 흐름 문서</span>}
@@ -1279,6 +1288,23 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         </div>
                     )}
 
+                    {/* 261223 긴급회의 — 회람 받는 부서가 앞 단계 결정을 제목처럼 먼저 보게 한다 */}
+                    {decided.length > 0 && (
+                        <div className="rounded-[8px] bg-[#fffbeb] border border-[#fde68a] px-4 py-3 space-y-2.5">
+                            <div className="text-xs font-semibold text-[#3d3d3d]">앞에서 결정된 내용</div>
+                            {decided.map(d => (
+                                <div key={d.dept}>
+                                    <div className="flex flex-wrap items-baseline gap-x-2">
+                                        <span className="text-sm font-semibold text-[#3d3d3d]">{d.dept}</span>
+                                        <span className={`text-xl font-bold ${d.no ? 'text-[#c4242a]' : 'text-[#0a0a0a]'}`}>{d.verdict}</span>
+                                        <span className="text-xs text-[#3d3d3d]">{d.by} · {fmtDT(d.at)}</span>
+                                    </div>
+                                    {d.text && <div className="text-sm text-[#0a0a0a] whitespace-pre-wrap">{d.text}</div>}
+                                </div>
+                            ))}
+                            {techRejected(report) && <div className="text-sm font-semibold text-[#c4242a]">⚠ 응용기술팀이 반려한 방법은 승인된 것이 아닙니다.</div>}
+                        </div>
+                    )}
                     <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-sm">
                         <div><div className={F.k}>발생일</div><div className={F.v}>{report.occur_date || report.date || '—'}</div></div>
                         <div><div className={F.k}>업체(발생처)</div><div className={F.v}>{report.supplier}{report.supplier_code ? <span className="ml-1 text-[11px] tabular-nums text-[#636363]">{report.supplier_code}</span> : null}</div></div>
@@ -1327,9 +1353,9 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <div className="text-sm text-[#0a0a0a] bg-[#fafafa] border border-[#e6e6e6] rounded-[8px] px-4 py-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{report.defect_desc || '—'}</div>
                     </div>
 
-                    {newFlow && report.tech_reply && (
+                    {newFlow && report.tech_reply && (!decided.some(d => d.dept === '응용기술팀') || techDocs.length > 0) && (
                         <div className="text-sm px-4 py-3 rounded-[8px] bg-white border border-[#e6e6e6]">
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-1 flex items-center"><FlaskConical className="w-3.5 h-3.5 mr-1" /> 응용기술팀 회신 (자동 첨부)</div>
+                            <div className="text-xs font-semibold text-[#0a0a0a] mb-1 flex items-center"><FlaskConical className="w-3.5 h-3.5 mr-1" /> {techSettled(report) ? '응용기술팀 회신 (자동 첨부)' : '이전 응용기술팀 회신 — 지금 다시 검토 중입니다'}</div>
                             <div className="text-[#0a0a0a]">{report.tech_reply.summary}</div>
                             {techDocs.length > 0 && <div className="mt-2 space-y-1"><div className="text-xs font-semibold text-[#3d3d3d]">증거자료 {techDocs.length}건 (첨부#6)</div>{techDocs.map((a, i) => <AttView key={a.id ?? i} a={a} />)}</div>}
                         </div>
@@ -1353,6 +1379,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                         <div className="flex sm:flex-col items-center sm:items-start gap-1.5 sm:w-28 shrink-0">
                                             <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold ${archived ? 'bg-[#eeeeee] text-[#3d3d3d]' : 'bg-[#f5f8fd] text-[#1d5fbf]'}`}>{round}차</span>
                                             <span className="font-semibold text-[#0a0a0a] whitespace-nowrap">{d}</span>
+                                            {!archived && rv.state === 'wait' && rv.staff_at && <span className="text-[11px] font-semibold text-[#c4242a] whitespace-nowrap">다시 회신 대기</span>}
                                         </div>
                                         <div className="flex-1 min-w-0 space-y-1.5">
                                             {rv.state === 'skip' ? <span className="text-[#c9ccd1] tracking-widest">회 람 제 외</span> : (<>
@@ -1504,14 +1531,15 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <div className="text-xs font-semibold text-[#0a0a0a] mb-2">결재 이력</div>
                         {history === null ? <div className="text-xs text-[#636363]">이력을 불러오는 중...</div> : history.length === 0 ? <div className="text-xs text-[#636363]">이력이 없습니다.</div> : (
                             <ol className="relative border-l border-[#e6e6e6] ml-1.5 space-y-3">
-                                {history.map((h, i) => (
-                                    <li key={i} className="ml-4">
-                                        <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${ACTION_DOT[h.action] || F.dot}`} />
-                                        <div className="text-sm"><b className="text-[#0a0a0a]">{h.action}</b> <span className="text-[#636363]">{h.actor_name} ({h.actor_company})</span></div>
-                                        {h.comment && <div className="text-xs text-[#3d3d3d] mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">“{shortTech(h.comment)}”</div>}
+                                {history.map((h, i) => { const m = historyMark(history, i, report), M = m && HISTORY_MARK[m.kind]; return (
+                                    <li key={i} className="ml-[22px]">
+                                        {m ? <span role="img" aria-label={M.label + (m.past ? ' (처리됨)' : '')} className={`absolute -left-[11px] w-[22px] h-[22px] rounded-full ring-[3px] ring-white flex items-center justify-center ${m.past ? 'bg-[#e6e6e6] text-[#636363]' : M.cls}`}><M.Icon className="w-3 h-3" strokeWidth={3} /></span>
+                                            : <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${ACTION_DOT[h.action] || F.dot}`} />}
+                                        <div className="text-sm"><b className={!m || m.past ? 'font-medium text-[#3d3d3d]' : m.kind === 'no' ? 'text-[#c4242a]' : 'text-[#0a0a0a]'}>{actionLabel(h, report, history)}</b> <span className="text-[#636363]">{h.actor_name} ({h.actor_company})</span></div>
+                                        {h.comment && <div className="text-xs text-[#3d3d3d] mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">“{shortTech(actionComment(h))}”</div>}
                                         <div className="text-xs text-[#636363] mt-0.5">{fmtDT(h.at)}</div>
                                     </li>
-                                ))}
+                                ); })}
                             </ol>
                         )}
                     </div>
@@ -1559,7 +1587,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                 </div>
                             </div>
                         </Panel> :
-                        mode === 'specialOk' ? <Panel {...panelBase} title="특채 판단 승인 — 본회람 발사" onSubmit={doSpecialApprove} submitLabel="특채 승인 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]">
+                        mode === 'specialOk' ? <Panel {...panelBase} title={`품질 결정 · ${judgeText(report.judge_plan)} — 부서 회람을 시작합니다`} onSubmit={doSpecialApprove} submitLabel="결정 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]">
                             {String(report.judge_plan?.disp || '').startsWith('특채') && !report.judge_plan?.conc && (
                                 <div className="space-y-1">
                                     <div className="text-xs font-semibold text-[#92400e]">특채 유형 * <span className="font-normal text-[#636363]">(구 버전 상신 문서 — 확정 전 지정 필요)</span></div>
@@ -1811,7 +1839,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             {newFlow && myTurn && report.status === '특채판단' && (<button onClick={() => { const prior = activeReviewDepartments(reviews, judgeRouteDepts); openPanel('judge'); setJudgeConc(provisionalConc); setJudgeDepts(prior.length ? prior : (settings?.routing?.default_depts || []).filter(d => judgeRouteDepts.includes(d))); }} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>특채 여부 판단 상신</button>)}
                             {newFlow && myTurn && report.status === '특채승인 대기' && ro.isQaApprover && (<>
                                 <button onClick={() => openPanel('specialNo')} className={F.btnDanger}>반려</button>
-                                <button onClick={() => openPanel('specialOk')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 특채 승인 — 본회람 발사</button>
+                                <button onClick={() => openPanel('specialOk')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> {judgeText(report.judge_plan)} 결정 · 부서 회람 시작</button>
                             </>)}
                             {newFlow && myTurn && report.status === '특채요청 결재 대기' && ro.isQaApprover && (
                                 <button onClick={() => openPanel('requestDecision')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 특채요청서 결재</button>
