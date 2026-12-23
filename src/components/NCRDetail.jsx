@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Check, ChevronLeft, ChevronRight, CheckCircle2, XCircle, Printer, Undo2, Stamp, FlaskConical, Users, ClipboardCheck, Ban, Coins, Plus, Trash2, File as FileIcon } from 'lucide-react';
 import { api, supabase } from '../lib/api';
-import { actionComment, actionLabel, activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, historyMark, isLegacyFlow, isProvisionalDisp, isNewFlow, judgeText, lastSubmitRow, priorDecisions, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, techRejected, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
+import { actionComment, actionLabel, activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, historyMark, isLegacyFlow, isProvisionalDisp, isNewFlow, judgeText, lastSubmitRow, priorDecisions, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, techRejected, techSettled, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
 import { roleOf, canApprove, techApprovalDecision, myTurnV101, filterNcrCandidates } from '../lib/ncrRoles';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { loadReplyDraft, saveReplyDraft, clearReplyDrafts } from '../lib/ncrReplyDraft';
@@ -1353,9 +1353,9 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <div className="text-sm text-[#0a0a0a] bg-[#fafafa] border border-[#e6e6e6] rounded-[8px] px-4 py-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{report.defect_desc || '—'}</div>
                     </div>
 
-                    {newFlow && report.tech_reply && (decided.length === 0 || techDocs.length > 0) && (
+                    {newFlow && report.tech_reply && (!decided.some(d => d.dept === '응용기술팀') || techDocs.length > 0) && (
                         <div className="text-sm px-4 py-3 rounded-[8px] bg-white border border-[#e6e6e6]">
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-1 flex items-center"><FlaskConical className="w-3.5 h-3.5 mr-1" /> 응용기술팀 회신 (자동 첨부)</div>
+                            <div className="text-xs font-semibold text-[#0a0a0a] mb-1 flex items-center"><FlaskConical className="w-3.5 h-3.5 mr-1" /> {techSettled(report) ? '응용기술팀 회신 (자동 첨부)' : '이전 응용기술팀 회신 — 지금 다시 검토 중입니다'}</div>
                             <div className="text-[#0a0a0a]">{report.tech_reply.summary}</div>
                             {techDocs.length > 0 && <div className="mt-2 space-y-1"><div className="text-xs font-semibold text-[#3d3d3d]">증거자료 {techDocs.length}건 (첨부#6)</div>{techDocs.map((a, i) => <AttView key={a.id ?? i} a={a} />)}</div>}
                         </div>
@@ -1535,7 +1535,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                     <li key={i} className="ml-[22px]">
                                         {m ? <span role="img" aria-label={M.label + (m.past ? ' (처리됨)' : '')} className={`absolute -left-[11px] w-[22px] h-[22px] rounded-full ring-[3px] ring-white flex items-center justify-center ${m.past ? 'bg-[#e6e6e6] text-[#636363]' : M.cls}`}><M.Icon className="w-3 h-3" strokeWidth={3} /></span>
                                             : <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${ACTION_DOT[h.action] || F.dot}`} />}
-                                        <div className="text-sm"><b className={!m || m.past ? 'font-medium text-[#3d3d3d]' : m.kind === 'no' ? 'text-[#c4242a]' : 'text-[#0a0a0a]'}>{actionLabel(h, report)}</b> <span className="text-[#636363]">{h.actor_name} ({h.actor_company})</span></div>
+                                        <div className="text-sm"><b className={!m || m.past ? 'font-medium text-[#3d3d3d]' : m.kind === 'no' ? 'text-[#c4242a]' : 'text-[#0a0a0a]'}>{actionLabel(h, report, history)}</b> <span className="text-[#636363]">{h.actor_name} ({h.actor_company})</span></div>
                                         {h.comment && <div className="text-xs text-[#3d3d3d] mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">“{shortTech(actionComment(h))}”</div>}
                                         <div className="text-xs text-[#636363] mt-0.5">{fmtDT(h.at)}</div>
                                     </li>

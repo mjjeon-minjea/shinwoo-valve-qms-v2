@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { actionComment, actionLabel, historyMark, priorDecisions, costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
+import { actionComment, actionLabel, historyMark, priorDecisions, techSettled, costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
 
 test('회람 차수 — 시작 때 찍은 처리방안이 보존 차수에 그대로 남는다', () => {
     const r1 = { 생산부: { state: 'done', staff_name: '갑', opinion: 'approve' } };             // 작성 화면이 만든 1차(disp 없음)
@@ -92,4 +92,46 @@ test('261223 앞에서 결정된 내용 — 26-079 는 기술 반려 + 품질 �
     assert.equal(M([{ action: '기술회신', at: '2026-12-01T07:06' }], 0, report), 'no');
     assert.equal(M(h, 1, report), 'ok');
     assert.equal(M([...h, { action: '회수' }], 1, report), null);
+    /* 예림 12-23 — 특채 결정 → 회수 → 재발행 → 폐기 결정: 옛 결정이 새 결정으로 바뀌어 보이면 안 된다 */
+    const again = [...h, { action: '회수' }, { action: '발행요청' }, { action: '특채판단 상신' }, { action: '특채승인', comment: '폐기 진행 결정 — 부서 회람 시작 (생산부)' }];
+    const scrap = { judge_plan: { kind: 'normal', disp: '폐기' } };
+    assert.equal(actionLabel(again[1], scrap, again), '이전 품질 결정');
+    assert.equal(actionLabel(again.at(-1), scrap, again), '품질 결정 · 폐기 진행');
+    assert.equal(M(again, 1, scrap), null);
+    assert.equal(M(again, again.length - 1, scrap), 'ok');
+    assert.equal(actionLabel(h[1], { judge_plan: null }, [...h, { action: '회수' }]), '이전 품질 결정');        // 회수만 한 때(judge_plan 비워짐)
+    const rejudge = [...h, { action: '특채요청 채택·기술검토' }, { action: '특채판단 상신' }];                       // 회수 없이 다시 판단하는 길
+    assert.equal(actionLabel(rejudge[1], scrap, rejudge), '이전 품질 결정');
+    assert.equal(M(rejudge, 1, scrap), null);
+    assert.equal(M([{ action: '특채요청 채택·기술검토' }], 0, {}), null);
+    assert.equal(M([{ action: '특채요청 채택·품질판단' }], 0, {}), 'ok');
+    /* 제목 · 체크 · 위 상자가 같은 기준으로 옛 결정을 가른다(예림 12-23 2차) */
+    for (const next of ['회수', '품질반려', '발행요청', '특채판단 상신', '특채요청 채택·기술검토', '특채요청 채택·품질판단']) {
+        const rows = [...h, { action: next }];
+        assert.equal(actionLabel(rows[1], scrap, rows), '이전 품질 결정', next);
+        assert.equal(M(rows, 1, scrap), null, next);
+        assert.equal(priorDecisions(scrap, rows).some(d => d.verdict === '폐기 진행'), false, next);
+    }
+    for (const next of ['회람회신', '부서승인', '재질의', '종합검토 상신', '최종승인', '특채요청 검토 상신', '특채요청 승인불가']) {
+        const rows = [...h, { action: next }];
+        assert.equal(actionLabel(rows[1], scrap, rows), '품질 결정 · 폐기 진행', next);
+        assert.equal(M(rows, 1, scrap), 'ok', next);
+    }
+    /* 26-079 — 기술 반려 뒤에 품질이 상신 · 결정해도 반려는 빨간 그대로 */
+    const tech079 = [{ action: '회람회신', actor_company: '응용기술팀', comment: '[기술 검토·반려 의견] 안 됨' }, { action: '기술회신', at: '2026-12-01T07:06' }, { action: '특채판단 상신' }, { action: '특채승인' }, { action: '발행요청' }];
+    assert.equal(M(tech079, 0, report), 'no');
+    assert.equal(M(tech079, 1, report), 'no');
+    assert.equal(M([...tech079, { action: '회수' }], 0, report), 'no 끝남');
+    assert.equal(M([{ action: '특채요청 승인불가' }, { action: '특채요청 채택·품질판단' }], 0, {}), 'no 끝남');
+    /* 기술검토를 다시 맡긴 동안 — 옛 회신이 새 회신처럼 보이면 안 된다 */
+    for (const state of ['wait', 'staffDone']) {
+        const pending = { ...report, reviews: { '응용기술팀': { ...report.reviews['응용기술팀'], state } } };
+        assert.equal(priorDecisions(pending, []).length, 0);
+        assert.equal(techSettled(pending), false);
+        assert.equal(actionLabel({ action: '기술회신', at: '2026-12-01T07:06' }, pending), '기술회신');
+    }
+    /* 유형 없이 상신된 옛 문서 — 승인 때 고른 유형이 위 상자와 이력에 같이 보인다 */
+    const old = { judge_plan: { kind: 'special', disp: '특채(Concession)', conc: '' }, concession_type: '수리' };
+    assert.equal(actionLabel(h[1], old, h), '품질 결정 · 특채(특채-수리) 진행');
+    assert.equal(priorDecisions(old, h).at(-1).verdict, '특채(특채-수리) 진행');
 });
