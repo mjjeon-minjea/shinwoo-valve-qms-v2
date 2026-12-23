@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
+import { actionComment, actionLabel, historyMark, priorDecisions, costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
 
 test('회람 차수 — 시작 때 찍은 처리방안이 보존 차수에 그대로 남는다', () => {
     const r1 = { 생산부: { state: 'done', staff_name: '갑', opinion: 'approve' } };             // 작성 화면이 만든 1차(disp 없음)
@@ -68,4 +68,28 @@ test('261217 상신자 판단 — 덧붙임 이력(처분방안 변경)은 건�
     assert.equal(lastSubmitRow([{ action: '발행요청', actor_name: '전민재' }]).actor_name, '전민재');
     assert.equal(lastSubmitRow([]), undefined);
     assert.equal(lastSubmitRow(null), undefined);
+});
+
+test('261223 앞에서 결정된 내용 — 26-079 는 기술 반려 + 품질 결정, 회수 전 결정은 빠진다', () => {
+    const report = { tech_reply: { summary: '공차 수정 부적합', at: '2026-12-01T07:05' }, reviews: { 응용기술팀: { opinion: 'reject', head_name: '이현섭' } }, judge_plan: { kind: 'special', conc: '현상태 사용', note: '회신대로' } };
+    const h = [{ action: '발행요청' }, { action: '특채승인', comment: '특채 판단 승인 — 본회람 발사 (생산부)', actor_name: '손양수', at: '2026-12-01T07:55' }];
+    assert.deepEqual(priorDecisions(report, h).map(d => [d.dept, d.verdict, d.no]), [['응용기술팀', '반려', true], ['품질보증부', '특채(현상태 사용) 진행', false]]);
+    assert.equal(priorDecisions({ ...report, tech_reply: null }, [...h, { action: '회수' }, { action: '발행요청' }]).length, 0);
+    assert.equal(actionLabel(h[1], report), '품질 결정 · 특채(현상태 사용) 진행');
+    assert.equal(actionLabel(h[1], { judge_plan: { kind: 'normal', disp: '폐기' } }), '품질 결정 · 폐기 진행');   // 일반 처리 전환도 같은 이력명(특채승인)을 쓴다
+    assert.equal(actionLabel({ action: '기술회신', at: '2026-11-01' }, report), '기술회신');                      // 지난 회신에는 안 붙인다
+    assert.equal(actionComment(h[1]), '이 결정으로 부서 회람 시작 (생산부)');
+    const M = (rows, i, r) => { const m = historyMark(rows, i, r); return m && m.kind + (m.past ? ' 끝남' : ''); };
+    assert.equal(M([{ action: '발행요청' }, { action: '발행반려' }], 1), 'no');                                   // 아직 안 고친 반려
+    assert.equal(M([{ action: '발행반려' }, { action: '발행요청', comment: '반려 문서 수정 후 재발행 요청' }], 0), 'no 끝남');
+    assert.equal(M([{ action: '발행반려' }, { action: '발행요청', comment: '반려 문서 수정 후 재발행 요청' }], 1), null);
+    const rej = { action: '회람회신', actor_company: '자재부', comment: '[처분방안 변경 요청 → 특채(Concession)] [자재부 검토·반려 의견] 안 됨' };
+    assert.equal(M([rej, { action: '회람회신', actor_company: '생산부' }], 0), 'no');
+    assert.equal(M([rej, { action: '회람회신', actor_company: '자재부' }], 0), 'no 끝남');
+    const ask = { action: '재질의', actor_company: '품질보증부', comment: '[재질의 → 생산부] 다시' };
+    assert.equal(M([ask], 0), 'ask');
+    assert.equal(M([ask, { action: '회람회신', actor_company: '생산부' }], 0), 'ask 끝남');
+    assert.equal(M([{ action: '기술회신', at: '2026-12-01T07:06' }], 0, report), 'no');
+    assert.equal(M(h, 1, report), 'ok');
+    assert.equal(M([...h, { action: '회수' }], 1, report), null);
 });

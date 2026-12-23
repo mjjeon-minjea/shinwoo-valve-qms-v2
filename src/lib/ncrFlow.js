@@ -165,6 +165,46 @@ export const reopenLatestDispositionRequests = (reviews) => {
     return { reviews: next, count };
 };
 
+/* 261223 긴급회의 — 「특채 판단 승인」이 응용기술팀 반려 건에서도 「그 방법이 승인됐다」로 읽혀 가공 지시로 이어졌다(NCR 26-079).
+   저장값(action · comment)은 그대로 두고 화면에 보여 줄 말만 바꾼다. */
+export const judgeText = (plan) => (plan?.kind === 'special' ? `특채${plan.conc ? `(${concessionTypeLabel(plan.conc)})` : ''} 진행` : `${dispositionLabel(plan?.disp) || '처리방안'} 진행`);
+export const techRejected = (report) => !!report?.tech_reply && report?.reviews?.['응용기술팀']?.opinion === 'reject';
+export const actionLabel = (h, report) => {
+    if (h?.action === '특채승인') return `품질 결정 · ${judgeText(report?.judge_plan)}`;
+    /* 기술회신이 여러 번이면 지금 회신(tech_reply 시각 이후)에만 결과를 붙인다 */
+    if (h?.action === '기술회신' && techRejected(report) && h.at >= report.tech_reply.at) return '기술회신 · 반려';
+    return h?.action;
+};
+export const actionComment = (h) => String(h?.comment || '').replace('특채 판단 승인 — 본회람 발사', '이 결정으로 부서 회람 시작');
+/* 이력 왼쪽 점의 표시 — no 반려 · ask 재질의 · ok 품질 결정. past = 이미 다시 올리거나 다시 회신해 끝난 일(회색) */
+export const historyMark = (rows, i, report) => {
+    const h = rows[i], later = rows.slice(i + 1), a = h?.action || '';
+    const redone = (dept) => later.some(x => x.action === '회수' || (x.action === '회람회신' && x.actor_company === dept));
+    if (/반려/.test(a)) return { kind: 'no', past: later.length > 0 };                       // 문서를 되돌린 반려는 뒤 이력이 있으면 다시 진행된 것
+    if (/검토·반려 의견\]/.test(h?.comment || '')) return { kind: 'no', past: redone(h.actor_company) };
+    if (actionLabel(h, report) === '기술회신 · 반려' || a === '특채요청 승인불가') return { kind: 'no', past: redone() };
+    if (a === '재질의') return { kind: 'ask', past: redone(/재질의 → ([^\]]+)\]/.exec(h.comment || '')?.[1]) };
+    if (/^(특채승인|특채요청 채택)/.test(a) && !redone()) return { kind: 'ok', past: false };
+    return null;
+};
+
+/* 회람 받는 부서가 맨 위에서 먼저 볼 「앞에서 결정된 내용」 — 응용기술팀 회신과 그 뒤 품질 결정(회수 · 재발행 전 것은 뺀다) */
+export const priorDecisions = (report, history) => {
+    const out = [];
+    const tech = report?.reviews?.['응용기술팀'];
+    if (report?.tech_reply) out.push({ dept: '응용기술팀', verdict: techRejected(report) ? '반려' : tech?.opinion === 'approve' ? '승인 의견' : '회신', no: techRejected(report), text: report.tech_reply.summary, by: tech?.head_name || tech?.staff_name || '', at: report.tech_reply.at });
+    const rows = Array.isArray(history) ? history : [];
+    const from = rows.map(h => ['발행요청', '회수'].includes(h.action)).lastIndexOf(true);
+    const q = rows.slice(from + 1).filter(h => /^(특채승인|특채요청 (채택|승인불가))/.test(h.action)).pop();
+    if (q) {
+        const verdict = q.action === '특채승인' ? judgeText(report.judge_plan)
+            : q.action === '특채요청 채택·품질판단' ? judgeText({ kind: 'special', conc: report.concession_type })
+            : q.action === '특채요청 채택·기술검토' ? '특채 요청 채택 — 기술검토 뒤 결정' : '특채 요청 불가 — 원래 처리방안대로';
+        out.push({ dept: '품질보증부', verdict, no: q.action === '특채요청 승인불가', text: q.action === '특채승인' ? (report.judge_plan?.note || '') : String(q.comment || '').replace(/^\[특채 유형: [^\]]*\]\s*/, ''), by: q.actor_name, at: q.at });
+    }
+    return out;
+};
+
 const SPECIAL_REQUEST_DECISIONS = new Set([
     '특채요청 채택·기술검토',
     '특채요청 채택·품질판단',
