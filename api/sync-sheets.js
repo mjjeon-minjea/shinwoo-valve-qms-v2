@@ -289,7 +289,7 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
     sourceCategories.set(term, sourceCategories.has(term) && sourceCategories.get(term) !== category ? null : category);
   }
   for (const row of existing) { const key=body(row); matches.set(key,[...(matches.get(key)||[]),row.id]); }
-  const seen = new Map(), used = new Set(), blankOf = new Map();   // blankOf: 순번·도면이 빈칸이던 때의 id → 지금 줄들의 품번
+  const seen = new Map(), used = new Set(), blankOf = new Map();   // blankOf: 순번·도면이 빈칸이던 때의 id → 지금 줄들
   let partFixes = 0;
   const planned = records.map(({receiptOrder = '', drawingMark = '', ...row}) => {
     // M/O는 식별 전용이다. 입고수량·시트 행번호는 키에 넣지 않고, DB에 별도 열을 쓰지 않는다.
@@ -307,7 +307,7 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
     if (before.has(id) && (mode === 'legacy' ? body(before.get(id))!==body(row)
       : before.get(id).item_code !== row.item_code && (!isRecentDate(row.date, today) || ++partFixes > RECENT_EDIT_MAX))) fail();
     if (used.has(id)) fail(); used.add(id);
-    if (mode === 'source') { const blank = `sheet_${hash(JSON.stringify([source,JSON.stringify([...fields.slice(0,4),'',''].map(v => String(v ?? ''))),0]))}`; blankOf.set(blank,[...(blankOf.get(blank)||[]),row.item_code]); }
+    if (mode === 'source') { const blank = `sheet_${hash(JSON.stringify([source,JSON.stringify([...fields.slice(0,4),'',''].map(v => String(v ?? ''))),0]))}`; blankOf.set(blank,[...(blankOf.get(blank)||[]),{...row,id}]); }
     if (row.result === '판정 보류') return {...row,id};
     if (mode === 'source') {
       const term = String(row.defectType || '').replace(/^\[[^\]]*\]\s*/, '');
@@ -322,13 +322,13 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
   });
   // shortcut: no immutable sheet row ID — only recent sheet_ rows (≤10) may vanish and be deleted; older/larger loss HOLDs, history_ never.
   const vanished = mode === 'source' ? existing.filter(row => row.id.startsWith('sheet_') && !used.has(row.id)) : [];
-  // 빈칸이던 순번·도면을 나중에 채운 줄(입고일·업체·품명·RI·품번 같음, 후보 하나)은 삭제가 아니라 같은 줄이다 — 12-22 메인이 멈춘 일. 다른 번호로 바꾼 것은 예전처럼 정정.
-  const filled = new Set(vanished.filter(row => { const now = blankOf.get(row.id); return now?.length === 1 && now[0] === row.item_code; }).map(row => row.id));
+  // 빈칸이던 순번·도면을 나중에 채운 줄(입고일·업체·품명·RI·품번·입고수량 같음, 후보 하나, DB 에 없던 새 줄)은 삭제가 아니라 같은 줄이다 — 12-22 메인이 멈춘 일. 다른 번호로 바꾼 것은 예전처럼 정정.
+  const filled = new Set(vanished.filter(row => { const now = blankOf.get(row.id); return now?.length === 1 && !before.has(now[0].id) && now[0].item_code === row.item_code && Number(now[0].totalQuantity || 0) === Number(row.totalQuantity || 0); }).map(row => row.id));
   const gone = vanished.filter(row => !filled.has(row.id));
   // 입고일 공란(입력 중) 줄과 업체·품명·RI 가 같은 옛 행이 사라졌으면 판 전체 HOLD — 날짜를 다시 채우면 원래 id 로 맞아 풀린다.
   const undatedKey = r => JSON.stringify([r.supplier, r.itemName, r.inspectionReportNo]);
   const undatedKeys = new Set(undated.map(undatedKey));
-  const overlap = gone.some(row => undatedKeys.has(undatedKey(row)));
+  const overlap = vanished.some(row => undatedKeys.has(undatedKey(row)));
   if (overlap || gone.length > RECENT_EDIT_MAX || gone.some(row => !isRecentDate(row.date, today))) {
     const e = new Error(`source identity change/deletion${overlap ? ' (입고일 공란 줄과 겹침)' : ''}: HOLD`); e.code = 'LEDGER_SOURCE_HOLD'; throw e;
   }
