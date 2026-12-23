@@ -47,7 +47,7 @@ const NCRLedger = ({ user, onProcess }) => {
        차장 요청: 사용자가 절차서 용어(「처리확인」·「회신완료」)로 대장을 찾을 수 있어야 한다.
        저장값(처리중·종합검토)도 같이 넣어 둔다 — 구 용어를 쓰던 사람도 그대로 찾을 수 있게(둘 다 통과). */
     const matchesQuery = r => !q.trim() ||
-        [r.ncr_no, r.item_name, r.supplier, r.defect_desc, r.author_name, statusLabel(r.status), r.status]
+        [r.ncr_no, r.item_name, r.supplier, r.defect_desc, r.code, settings?.codes?.[r.code], r.code_etc, r.author_name, statusLabel(r.status), r.status]
             .join(' ').toLowerCase().includes(q.trim().toLowerCase());
     /* 기간(연도)은 완료·전체에만 건다 — 「내 진행중」은 작년에 시작한 건도 빠지면 안 된다. 종이 건은 결재가 없으니 완료 쪽. */
     const years = [...new Set(rows.map(ledgerYear).filter(Boolean))].sort().reverse();
@@ -98,14 +98,15 @@ const NCRLedger = ({ user, onProcess }) => {
     /* 071 — 차장 요청(9/25): CSV 대신 엑셀(.xlsx). 범위는 CSV와 같음 = 탭과 상관없이 검색 결과 전체(066 결정). 수량·비용은 숫자 칸, 빈 값은 빈 칸. */
     const excel = () => {
         /* 기존 열 순서는 그대로 두고 뒤에만 붙인다(피벗·서식이 열 위치를 쓰고 있을 수 있다). */
-        const head = ['NCR번호', '발생일', '업체', '품명', '도면번호', '전체수량', '부적합수량', '부적합내용', '처리방안', '처리방안변경', '특채유형', '상태', '작성자', '품질비용', '처리방안비용', '추가비용', '부적합코드', '출처', '종이 처리방안(원문)', '발견장소', '발견자', '고객/공사', '회수'];
+        const head = ['NCR번호', '발생일', '업체', '품명', '도면번호', '전체수량', '부적합수량', '부적합내용', '처리방안', '처리방안변경', '특채유형', '상태', '작성자', '품질비용', '처리방안비용', '추가비용', '부적합코드', '출처', '종이 처리방안(원문)', '발견장소', '발견자', '고객/공사', '회수', '기타 내용'];
         const data = allFiltered.map(r => [
             r.ncr_no, r.occur_date, r.supplier, r.item_name, r.drawing_no || '',
             r.qty_total == null ? (isPaper(r) ? '' : '파악중') : r.qty_total, /^\d+$/.test(String(r.qty_defect ?? '').trim()) ? Number(r.qty_defect) : r.qty_defect,
             r.defect_desc || '', dispCell(r), dispChgCell(r), ctLabel(r), statusLabel(r.status), r.author_name,
             ...costCells(r), codeName(r.code), isPaper(r) ? '종이' : 'QMS', r.paper_disposition || r.paper?.paper_disposition || '',   // 같은 번호로 합친 줄은 종이 원문이 r.paper 에
             ...['found_place', 'finder', 'customer_project'].map(k => r[k] || r.legacy?.[k] || r.paper?.legacy?.[k] || ''),
-            isPaper(r) ? '' : r.closed ? (r.closed.recovery_total || 0) : r.cost_stage1 ? costTotals(r.cost_stage1.items).recovery : ''
+            isPaper(r) ? '' : r.closed ? (r.closed.recovery_total || 0) : r.cost_stage1 ? costTotals(r.cost_stage1.items).recovery : '',
+            r.code_etc || ''
         ].map(v => (v === '' ? null : v)));
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...data]), '부적합대장');
@@ -141,7 +142,7 @@ const NCRLedger = ({ user, onProcess }) => {
                 </select>
                 <div className="relative">
                     <Search className="absolute left-3 top-2 w-4 h-4 text-[#475569]" />
-                    <input value={q} onChange={e => setQ(e.target.value)} placeholder="번호·품명·업체·내용·작성자 검색"
+                    <input value={q} onChange={e => setQ(e.target.value)} placeholder="번호·품명·업체·내용·코드·작성자 검색"
                         className={`w-full md:w-96 pl-9 ${S.field}`} />
                 </div>
             </div>
@@ -166,7 +167,7 @@ const NCRLedger = ({ user, onProcess }) => {
                                 <td className={`${S.td} ${S.num}`}>{r.occur_date}</td>
                                 <td className={S.tdLine} title={r.supplier}>{r.supplier}</td>
                                 <td className={S.tdLine} title={r.item_name}>{r.item_name}</td>
-                                <td className={S.tdLine} title={codeName(r.code)}>{r.code ? <><span className={`${S.num} font-medium`}>{r.code}</span> <span className={S.codeName}>{settings?.codes?.[r.code] || ''}</span></> : '—'}</td>
+                                <td className={S.tdLine} title={[codeName(r.code), r.code_etc].filter(Boolean).join(' · ')}>{r.code ? <><span className={`${S.num} font-medium`}>{r.code}</span> <span className={S.codeName}>{r.code_etc || settings?.codes?.[r.code] || ''}</span></> : '—'}</td>
                                 <td className={`${S.tdLine} ${S.num}`} title={`${r.qty_defect} / ${r.qty_total ?? '—'}`}><span className="font-semibold">{r.qty_defect}</span><span className={S.muted}> / {r.qty_total == null ? (isPaper(r) ? '—' : '파악중') : r.qty_total}</span></td>
                                 <td className={S.tdLine} title={isPaper(r) ? `종이 원문: ${r.paper_disposition || '—'}` : `${dispCell(r)}${r.concession_type ? ` (${r.concession_type})` : ''}`}>{dispCell(r).replace(/\(Concession\)/, '') || '—'}{r.concession_type ? <span className={S.hue}>({r.concession_type}{r.paper_repair ? '·종이' : ''})</span> : null}</td>
                                 <td className={`${S.tdLine} ${S.note}`} title={dispChgCell(r) || undefined}>{dispChgCell(r).replace(/\(Concession\)/g, '') || '—'}</td>

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { FileText, Save, Send, AlertTriangle, ChevronDown, ChevronRight, Plus, Trash2, ImagePlus, File as FileIcon, FilePlus2, RotateCcw, Info, Users } from 'lucide-react';
 import { api, supabase } from '../lib/api';
 import { isNcrRouteStaff, filterNcrCandidates } from '../lib/ncrRoles';
-import { dispositionLabel } from '../lib/ncrFlow';
+import { codeError, dispositionLabel, isEtcCode } from '../lib/ncrFlow';
 import { isNcrAttachmentRestoreReady } from '../lib/ncrAttachmentRestore';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { nextNcrNo, normNcrNo, ncrKey } from '../lib/ncrNo';
@@ -178,7 +178,7 @@ const blankForm = () => ({
     found_place: '', finder: '', customer_project: '',
     qty_total: '', qty_unknown: false, qty_defect: '',
     defect_desc: '', disposition: '', dept: '',
-    code: '', tech_flag: false, routing_depts: [], concession_type: '',
+    code: '', code_etc: '', tech_flag: false, routing_depts: [], concession_type: '',
     /* 933-07 「Recommended by」 — 처리방안 마련자. 발행 시점에 확정해야 회람 부서가 문의처를 안다. */
     disposition_by: ''
 });
@@ -199,6 +199,7 @@ const NCRCreate = ({ user }) => {
 
     /* v10.1: ncr_settings(codes·dispositions·routing) + users 원본(부서별 담당자 select용) */
     const [codeMap, setCodeMap] = useState({});
+    const [etcList, setEtcList] = useState([]);     // 전에 적은 기타 내용 — 같은 불량을 다른 말로 적지 않게 골라 쓴다
     const [dispList, setDispList] = useState([]);
     const [routingCfg, setRoutingCfg] = useState({ default_depts: [], reply_hours: 24 });
     const [concTypes, setConcTypes] = useState([]);   // v10.2 특채 하위유형(절차서 5.3.4·5.3.7)
@@ -299,6 +300,7 @@ const NCRCreate = ({ user }) => {
         try {
             const res = await api.fetch('/ncr_reports');
             const rows = await res.json();
+            setEtcList([...new Set((rows || []).map(r => r.code_etc).filter(Boolean))].sort());
             setDrafts((rows || [])
                 /* v10.1: 레거시 '반려' + 신규 '발행반려' 문서도 이어쓰기 후보로 유지 */
                 .filter(r => r.author_email === user?.email && ['작성중', '반려', '발행반려'].includes(r.status))
@@ -322,7 +324,7 @@ const NCRCreate = ({ user }) => {
                 default_depts: Array.isArray(rt.default_depts) ? rt.default_depts : [],
                 reply_hours: rt.reply_hours || 24
             });
-        } catch { /* 설정 로드 실패 — 코드·처리방안 미선택 상태로 진행(발행 필수값 아님). manualNo 는 null 로 남아 신규 저장이 막힌다 */ }
+        } catch { /* 설정 로드 실패 — 코드·처리방안 미선택 상태로 진행(발행은 codeError 가 막는다). manualNo 는 null 로 남아 신규 저장이 막힌다 */ }
         finally { setSettingsReady(true); }
     };
 
@@ -442,7 +444,7 @@ const NCRCreate = ({ user }) => {
                 qty_defect: r.qty_defect == null ? '' : String(r.qty_defect),
                 defect_desc: r.defect_desc || '', disposition: r.disposition || '', concession_type: r.concession_type || '', dept: r.dept || '',
                 disposition_by: r.disposition_by || '',
-                code: r.code || '',
+                code: r.code || '', code_etc: r.code_etc || '',
                 /* A영역 회귀 실측(08-22) — 레거시 특채 문서(tech_flag=false)를 이어쓰기로 열면
                    techLocked는 켜지는데 체크는 꺼진 채라 「꺼진 상태로 잠김」이 됐다.
                    화면은 「특채 → 기술 문의 트랙 필수(잠금)」라고 말하면서 실제로는 켤 수도 끌 수도 없고,
@@ -528,6 +530,9 @@ const NCRCreate = ({ user }) => {
         if (form.qty_defect === '') return '부적합 수량은 필수입니다.';
         if (!form.qty_unknown && form.qty_total === '') return '전체 수량을 입력하거나 [파악중]을 체크하세요.';
         if (qtyError) return qtyError;
+        /* 261224 부적합 코드는 발행 필수(절차서 5.2.1) · 기타는 내용까지 — 모아서 새 코드를 만든다 */
+        const codeErr = issuing && codeError(codeMap, form.code, form.code_etc);
+        if (codeErr) return codeErr;
         /* P1-4: 부적합 내용은 발행 필수값 */
         if (issuing && !form.defect_desc.trim()) return '발행승인을 요청하려면 부적합 내용을 입력하세요.';
         /* v10.1: 회람 대상 1곳 이상 (기술트랙은 특채판단 단계에서 지정 — 검사 제외) */
@@ -620,6 +625,7 @@ const NCRCreate = ({ user }) => {
                 disposition: form.disposition,
                 concession_type: form.tech_flag ? '' : (form.disposition === CONCESSION ? form.concession_type : ''),
                 code: form.code || '',
+                code_etc: form.code_etc.trim() || null,
                 tech_flag: !!form.tech_flag,
                 dept: form.dept || (form.tech_flag ? '' : (form.routing_depts[0]?.dept || '')),
                 reviews: buildReviews(),
@@ -904,9 +910,9 @@ const NCRCreate = ({ user }) => {
                 {/* ── v10.1: 부적합 코드(설정 30종) + 기술 문의 필요 ── */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className={F.label}>부적합 코드 <span className={F.opt}>(권장 — 발행 필수 아님)</span></label>
-                        <select className={inputCls} value={form.code} onChange={e => set('code', e.target.value)}>
-                            <option value="">— 미분류 —</option>
+                        <label className={F.label}>부적합 코드 <span className={F.req}>*</span> <span className={F.opt}>(발행 필수)</span></label>
+                        <select className={inputCls} value={form.code} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, code: v, code_etc: isEtcCode(codeMap, v) ? f.code_etc : '' })); }}>
+                            <option value="">— 선택 —</option>
                             {groupedCodes.map(g => g.items.length > 0 && (
                                 <optgroup key={g.key} label={g.label}>
                                     {g.items.map(([k, v]) => <option key={k} value={k}>{`${k} — ${v}`}</option>)}
@@ -920,6 +926,14 @@ const NCRCreate = ({ user }) => {
                             {/* 이어쓰기 시 설정에서 사라진 레거시 코드도 값 보존 */}
                             {form.code && !codeMap[form.code] && <option value={form.code}>{form.code} (설정 외)</option>}
                         </select>
+                        {isEtcCode(codeMap, form.code) && (
+                            <div className="mt-3">
+                                <label className={F.label} htmlFor="ncr-code-etc">기타 내용 <span className={F.req}>*</span> <span className={F.opt}>(어떤 불량인지 2~30자)</span></label>
+                                <input id="ncr-code-etc" className={inputCls} value={form.code_etc} onChange={e => set('code_etc', e.target.value)}
+                                    maxLength={30} list="ncr-code-etc-list" autoComplete="off" placeholder="예: 버(BURR) 남음" />
+                                <datalist id="ncr-code-etc-list">{etcList.map(t => <option key={t} value={t} />)}</datalist>
+                            </div>
+                        )}
                     </div>
                     <div className="flex items-end">
                         <label className={`w-full flex items-start gap-2 px-3 py-2 rounded-none border text-sm select-none ${form.tech_flag ? 'bg-[#e0f2fe] border-[#7dd3fc] text-[#0f172a]' : 'bg-white border-[#475569] text-[#0f172a]'} ${techLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
@@ -1133,6 +1147,7 @@ const NCRCreate = ({ user }) => {
                                         ['업체', form.supplier || '—'],
                                         ['품명', form.item_name || '—'],
                                         ['부적합수량 / 전체', `${form.qty_defect || '—'} / ${form.qty_unknown ? '파악중' : (form.qty_total || '—')}`],
+                                        ['부적합 코드', [form.code, codeMap[form.code], form.code_etc.trim()].filter(Boolean).join(' · ') || '—'],
                                         ['처리방안', form.tech_flag
                                             ? `${dispositionLabel(form.disposition) || '미지정'} — 기술 회신 뒤 특채판단에서 확정`
                                             : (dispositionLabel(form.disposition) || '미지정') + (form.disposition === CONCESSION && form.concession_type ? ` · ${form.concession_type}` : '')],
