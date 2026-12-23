@@ -193,8 +193,8 @@ const EMBED_CSS = NCRP_CSS.replace('body > *:not(.ncrp-root){display:none!import
 const printCss = (label) => `@media print{
   @page{size:A4 portrait;margin:10mm 10mm 12mm;
     @top-left{content:"";} @top-center{content:"";} @top-right{content:"";}   /* 크롬 기본 머리글(날짜 · 제목) 대신 빈 상자 */
-    @bottom-left{content:"부적합 현황판 · ${label}";font-size:8pt;color:#636363;}
-    @bottom-right{content:counter(page) " / " counter(pages);font-size:8pt;color:#636363;}}
+    @bottom-left{content:"부적합 현황판 · ${label}";font-size:8pt;color:#475569;}
+    @bottom-right{content:counter(page) " / " counter(pages);font-size:8pt;color:#475569;}}
   body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff!important;}
   .fixed,footer{display:none!important;}
   main{margin:0!important;padding:0!important;min-height:0!important;}

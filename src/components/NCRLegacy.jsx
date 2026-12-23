@@ -17,13 +17,13 @@ const FIELDS = [
 const COLS = [
     ['번호', 64, r => <span className="tabular-nums whitespace-nowrap font-medium">{r.ncr_no}</span>],
     ['발행일', 86, r => <span className="tabular-nums whitespace-nowrap">{r.issue_date}</span>],
-    ['제품', 96, r => <span className="text-[#0a0a0a]">{r.product}</span>],
-    ['부품', 84, r => <span className="text-[#0a0a0a]">{r.part}</span>],
-    ['규격', 88, r => <span className="text-[#0a0a0a]">{r.spec}</span>],
+    ['제품', 96, r => <span className="text-[#0f172a]">{r.product}</span>],
+    ['부품', 84, r => <span className="text-[#0f172a]">{r.part}</span>],
+    ['규격', 88, r => <span className="text-[#0f172a]">{r.spec}</span>],
     ['수량', 56, r => <span className="tabular-nums font-semibold">{r.qty_defect}</span>],
-    ['업체', 82, r => <span className="text-[#0a0a0a]">{r.supplier}</span>],
-    ['부적합내용', 92, r => <span className="text-[#0a0a0a]">{r.defect_desc}</span>],
-    ['처리방안', 88, r => <span className="text-[#0a0a0a]">{r.disposition || '—'}</span>],
+    ['업체', 82, r => <span className="text-[#0f172a]">{r.supplier}</span>],
+    ['부적합내용', 92, r => <span className="text-[#0f172a]">{r.defect_desc}</span>],
+    ['처리방안', 88, r => <span className="text-[#0f172a]">{r.disposition || '—'}</span>],
     ['품질비용', 84, r => <span className="tabular-nums whitespace-nowrap">{fmtCost(r.quality_cost) || '—'}</span>],
     ['완료', 70, r => <ClosedBadge closed={r.closed} />],
 ];
@@ -65,13 +65,13 @@ export const LegacyDetail = ({ r, onClose }) => {
     return (
         <div className={S.modalBack} onClick={onClose}>
             <div className={S.modal} onClick={e => e.stopPropagation()}>
-                <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[#e6e6e6] sticky top-0 bg-white z-10">
+                <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-[#cbd5e1] sticky top-0 bg-white z-10">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-bold tabular-nums whitespace-nowrap">{r.ncr_no}</span>
                         <ClosedBadge closed={r.closed} />
                         <span className={S.pillMute}>종이 보고서 · {r.year}</span>
                     </div>
-                    <button onClick={onClose} className="p-1.5 rounded-[6px] hover:bg-[#f5f5f5] text-[#636363] hover:text-[#0a0a0a] shrink-0"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} className="p-1.5 rounded-none hover:bg-[#e2e8f0] text-[#475569] hover:text-[#0f172a] shrink-0"><X className="w-5 h-5" /></button>
                 </div>
                 <div className="p-6 space-y-5">
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-sm">
@@ -95,7 +95,7 @@ export const LegacyDetail = ({ r, onClose }) => {
                         <div className={`text-sm px-4 py-3 whitespace-pre-wrap ${S.box}`}>{r.defect_desc || '—'}</div>
                     </div>
                     {r.value_note && (
-                        <div className={`text-xs px-4 py-2.5 text-[#3d3d3d] ${S.box}`}>
+                        <div className={`text-xs px-4 py-2.5 text-[#334155] ${S.box}`}>
                             값 메모 — {r.value_note}
                             {ex.length > 0 && <span className={`block mt-0.5 ${S.note}`}><b>엑셀값</b> 표시 칸은 원본 PDF에서 읽을 수 없어 부적합 관리대장(엑셀) 값을 넣은 칸입니다.</span>}
                         </div>
@@ -105,9 +105,9 @@ export const LegacyDetail = ({ r, onClose }) => {
                         {/* 첨부 보기(NCRDetail AttView)와 같은 방식 — 이름 링크(새 탭) + 화면 안 PDF(details·iframe). 주소가 비면 iframe 을 그리지 않는다 */}
                         {url ? (
                             <div>
-                                <a href={url} target="_blank" rel="noreferrer" className="block text-xs text-[#1d5fbf] hover:underline tabular-nums truncate">{r.ncr_no}.pdf</a>
-                                <details className="mt-1"><summary className={`cursor-pointer select-none ${S.note} hover:text-[#0a0a0a]`}>원본 PDF 보기</summary>
-                                    <iframe src={`${url}#toolbar=0&navpanes=0&view=FitH`} title={`${r.ncr_no}.pdf`} className="w-full rounded-[6px] border border-[#e6e6e6] bg-white" style={{ height: '70vh', minHeight: 480 }} /></details>
+                                <a href={url} target="_blank" rel="noreferrer" className="block text-xs text-[#0369a1] hover:underline tabular-nums truncate">{r.ncr_no}.pdf</a>
+                                <details className="mt-1"><summary className={`cursor-pointer select-none ${S.note} hover:text-[#0f172a]`}>원본 PDF 보기</summary>
+                                    <iframe src={`${url}#toolbar=0&navpanes=0&view=FitH`} title={`${r.ncr_no}.pdf`} className="w-full rounded-none border border-[#cbd5e1] bg-white" style={{ height: '70vh', minHeight: 480 }} /></details>
                             </div>
                         ) : <div className={S.note}>{url === null ? 'PDF 주소를 받는 중...' : '원본 PDF를 찾지 못했습니다.'}</div>}
                     </div>
@@ -202,7 +202,7 @@ const NCRLegacy = () => {
                     {years.map(v => <option key={v} value={v}>{v}년</option>)}
                 </select>
                 <div className="relative">
-                    <Search className="absolute left-3 top-2 w-4 h-4 text-[#636363]" />
+                    <Search className="absolute left-3 top-2 w-4 h-4 text-[#475569]" />
                     <input value={q} onChange={e => setQ(e.target.value)} placeholder="번호·제품·업체·내용·도면번호 검색"
                         className={`w-full md:w-96 pl-9 ${S.field}`} />
                 </div>
@@ -231,7 +231,7 @@ const NCRLegacy = () => {
                                     <th key={h} className={`relative ${S.th} ${h === '품질비용' ? '!text-right' : ''}`}>
                                         {h}
                                         <span onPointerDown={drag(i)} onDoubleClick={() => resetW(i)} title="끌어서 너비 조절 · 두 번 누르면 원래대로"
-                                            className="absolute right-0 top-1.5 bottom-1.5 w-2 cursor-col-resize border-r border-[#e6e6e6] hover:bg-[#1d5fbf]/20 hover:border-[#1d5fbf] touch-none" />
+                                            className="absolute right-0 top-1.5 bottom-1.5 w-2 cursor-col-resize border-r border-[#cbd5e1] hover:bg-[#0369a1]/20 hover:border-[#0369a1] touch-none" />
                                     </th>
                                 ))}
                             </tr>
@@ -240,7 +240,7 @@ const NCRLegacy = () => {
                             {loading ? (
                                 <tr><td colSpan={COLS.length + 1} className={S.tdEmpty}>불러오는 중...</td></tr>
                             ) : loadErr ? (
-                                <tr><td colSpan={COLS.length + 1} role="alert" className={`${S.tdEmpty} !text-[#c4242a]`}>불러오기 실패 — 새로고침(F5) 해 주세요.</td></tr>
+                                <tr><td colSpan={COLS.length + 1} role="alert" className={`${S.tdEmpty} !text-[#be123c]`}>불러오기 실패 — 새로고침(F5) 해 주세요.</td></tr>
                             ) : shown.length === 0 ? (
                                 <tr><td colSpan={COLS.length + 1} className={S.tdEmpty}>조건에 맞는 보고서가 없습니다.</td></tr>
                             ) : shown.map(r => (
