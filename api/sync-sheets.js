@@ -323,7 +323,11 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
   // shortcut: no immutable sheet row ID — only recent sheet_ rows (≤10) may vanish and be deleted; older/larger loss HOLDs, history_ never.
   const vanished = mode === 'source' ? existing.filter(row => row.id.startsWith('sheet_') && !used.has(row.id)) : [];
   // 빈칸이던 순번·도면을 나중에 채운 줄(입고일·업체·품명·RI·품번·입고수량 같음, 후보 하나, DB 에 없던 새 줄)은 삭제가 아니라 같은 줄이다 — 12-22 메인이 멈춘 일. 다른 번호로 바꾼 것은 예전처럼 정정.
-  const filled = new Set(vanished.filter(row => { const now = blankOf.get(row.id); return now?.length === 1 && !before.has(now[0].id) && now[0].item_code === row.item_code && Number(now[0].totalQuantity || 0) === Number(row.totalQuantity || 0); }).map(row => row.id));
+  const filled = new Map(vanished.flatMap(row => { const now = blankOf.get(row.id); return now?.length === 1 && !before.has(now[0].id) && now[0].item_code === row.item_code && Number(now[0].totalQuantity || 0) === Number(row.totalQuantity || 0) ? [[row.id, now[0].id]] : []; }));   // 옛 id → 새 id
+  // 보고서 번호가 있는 줄의 순번·도면을 다른 번호로 고친 것도 같은 줄이다(나머지가 모두 같고 옛 줄·새 줄이 하나씩). DB 에는 순번·도면 칸이 없어 바뀌는 것은 id 뿐이다 — 12-24 RI-261223-30.
+  const sameKey = row => ['','-','없음'].includes(String(row.inspectionReportNo ?? '').trim()) ? '' : JSON.stringify([row.date,row.supplier,row.itemName,row.inspectionReportNo,row.item_code,Number(row.totalQuantity || 0)]);
+  const fresh = planned.filter(row => !before.has(row.id));
+  for (const row of vanished) { const k = sameKey(row), like = rows => rows.filter(r => sameKey(r) === k); if (k && like(vanished).length === 1 && like(fresh).length === 1) filled.set(row.id, like(fresh)[0].id); }
   const gone = vanished.filter(row => !filled.has(row.id));
   // 입고일 공란(입력 중) 줄과 업체·품명·RI 가 같은 옛 행이 사라졌으면 판 전체 HOLD — 날짜를 다시 채우면 원래 id 로 맞아 풀린다.
   const undatedKey = r => JSON.stringify([r.supplier, r.itemName, r.inspectionReportNo]);
@@ -481,10 +485,16 @@ export default async function handler(req, res) {
     const categories = expandToOriginalMap(termMap, cachedMap, {...ruleResult.categories, ...historical});
     const ledgerPlan = planLedgerSync(ready.map(({row,index}) => buildLedgerRecord(row,index,categories)),
       existing, sheetUrl, main ? 'source' : 'legacy', cachedMap, undated.map(({row,index}) => buildLedgerRecord(row,index)));
+    let measReady = null;   // 대장 쓰기 전에 확인한 측정 표·기준선. 뒤 단계가 다시 조회하지 않고 이것을 쓴다(다시 조회하다 끊기면 대장만 저장된다).
     if (main) {
       const snapshot = await loadMeasurementSnapshot(log);
       const existingKeys = new Set(snapshot.rows.map(r=>`${r.ri_no} ${r.seq}`));
       const preview = buildMeasurementRecords(parseMeasurementCSV(measurementCsv),measLogId,snapshot,true);
+      // 측정 행수 하한을 대장 쓰기 전에 같은 기준으로 먼저 본다 — 뒤에서만 보면 대장만 저장되고 측정이 멈춘다(12-24 예림 r3 반례).
+      const guard = await resolveMeasurementGuardBaseline(log), measured = preview.records.length;
+      const floor = Math.floor((guard.source === 'db_rowcount' ? Math.max(snapshot.count, MEAS_GUARD_ABS_FLOOR) : guard.value) * MEAS_MIN_ROW_RATIO);
+      if (guard.source === 'unavailable' || !measured || measured < floor) throw new Error(`측정값 안전장치(대장 쓰기 전): ${guard.warning || `유효 ${measured}행, 하한 ${floor}행`}: HOLD`);
+      measReady = {snapshot, baseline: guard};
       if (preview.records.some(r=>!existingKeys.has(`${r.ri_no} ${r.seq}`) && ledgerPlan.filter(l=>l.inspectionReportNo===r.ri_no && l.item_code===r.part_no).length!==1)) {
         throw new Error('new measurement RI/part target absent/ambiguous: HOLD');
       }
@@ -513,6 +523,13 @@ export default async function handler(req, res) {
     const inspectionsToUpsert = ledgerPlan;
 
     log(`Upserting ${inspectionsToUpsert.length} records into Supabase "inspections" table...`);
+
+    // 번호만 바뀐 같은 줄은 한 번의 갱신으로 id 를 바꾼다. 넣고 나서 지우면 그 사이 끊겼을 때 한 입고가 두 줄이 된다(12-24 예림 반례).
+    for (const [oldId, newId] of ledgerPlan.filled) {
+      const { data, error: swapError } = await writeWhileLocked(supabase.from('inspections').update({ id: newId }).eq('id', oldId).select('id'));
+      if (swapError) throwWriteFailure(swapError, '대장 id 교체', 'inspections · id');
+      if (data?.length !== 1) throw new Error(`대장 id 교체 대상 ${data?.length ?? 0}행: HOLD`);
+    }
 
     // Supabase Upsert 쿼리 가동 (중복 키는 UPDATE 처리)
     const { error } = await writeWhileLocked(supabase
@@ -550,15 +567,16 @@ export default async function handler(req, res) {
       log('Supabase batch Upsert successfully completed.');
     }
     // 최근 정정으로 바뀐 옛 sheet_ id만 지운다(planLedgerSync 가 10행·7일 이내만 통과시킨다). 다음 판에 다시 계산되므로 멱등.
-    if (ledgerPlan.removed.length) {
-      const { error: removeError } = await writeWhileLocked(supabase.from('inspections').delete().in('id', ledgerPlan.removed));
-      if (removeError) throwWriteFailure(removeError, `대장 최근 정정 옛 id 삭제(${ledgerPlan.removed.length}행)`, 'inspections · id in removed');
-      log(`Recent ledger edits: deleted old ids ${JSON.stringify(ledgerPlan.removed)}`);
+    const removed = ledgerPlan.removed.filter(id => !ledgerPlan.filled.has(id));
+    if (removed.length) {
+      const { error: removeError } = await writeWhileLocked(supabase.from('inspections').delete().in('id', removed));
+      if (removeError) throwWriteFailure(removeError, `대장 최근 정정 옛 id 삭제(${removed.length}행)`, 'inspections · id in removed');
+      log(`Recent ledger edits: deleted old ids ${JSON.stringify(removed)}`);
     }
 
     // 대장 저장과 측정 저장은 별개다. 측정 결과가 결정될 때까지 대장 잠금을 유지한다.
     try {
-      measResult = await syncMeasurements(sheetUrl, log, measurementCsv, measLogId, main);
+      measResult = await syncMeasurements(sheetUrl, log, measurementCsv, measLogId, main, measReady);
     } catch (measFatal) {
       log(`[measurements][ERROR] 측정 처리 결과 미확인: ${measFatal.message}`);
       measResult = { status: 'failed', error: measFatal.message };
@@ -1872,7 +1890,7 @@ async function countMeasurementRows(batchId = null) {
    이미 성공으로 기록돼 있어야 하기 때문이다(설계안 §7 「한 판에 두 표」).
    기록은 sync_logs 에 **자기 줄을 따로** 남긴다 — 열을 새로 더하지 않고
    (sheet_gid = 40080222 로 구분) 대장 줄과 건수가 섞이지 않게 한다. */
-async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, main = false) {
+async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, main = false, ready = null) {
   const result = {
     status: 'failed',
     gid: MEAS_SHEET_GID,
@@ -1939,7 +1957,7 @@ async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, mai
        측정 스냅샷을 읽지 못하면 측정을 쓰지 않고 이번 대장·측정 실행을 실패로 남긴다. */
     let snapshot;
     try {
-      snapshot = await loadMeasurementSnapshot(log);
+      snapshot = ready?.snapshot || await loadMeasurementSnapshot(log);
     } catch (snapError) {
       const e = new Error(
         `측정값 보류 : 표(inspection_measurements)를 읽지 못했다 — ${snapError.message}. ` +
@@ -1953,7 +1971,7 @@ async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, mai
     result.dbRowsBefore = before;
     if (snapshot.warning) result.missingWarning = snapshot.warning;
 
-    const baseline = await resolveMeasurementGuardBaseline(log);
+    const baseline = ready?.baseline || await resolveMeasurementGuardBaseline(log);
     result.guardBaselineSource = baseline.source;
     result.guardRecentMax = baseline.recentMax;
     result.guardSampleCount = baseline.sampleCount;
