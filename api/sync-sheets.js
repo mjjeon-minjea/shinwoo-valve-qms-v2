@@ -230,7 +230,7 @@ export function buildLedgerRecord(row, index, categories = {}) {
     receiptOrder: row.receiptOrder, drawingMark: row.drawingMark };
 }
 
-// 검사원이 입력 직후 고친 최근 줄(입고일이 KST 오늘 ±7일, 10행 이하, 측정 미연결)만 HOLD 없이 교체한다.
+// 검사원이 입력 직후 고친 최근 줄(입고일이 KST 오늘 ±7일, 10행 이하, 측정 미연결)만 교체한다. 그 밖의 정정은 그 줄만 뺀다(holdLedgerRows).
 const RECENT_EDIT_DAYS = 7, RECENT_EDIT_MAX = 10;
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 // 달력에 있는 YYYY-MM-DD 만 참(Date.parse 는 2/31 을 3/3 으로 보정하므로 왕복 비교).
@@ -263,7 +263,9 @@ export function splitLedgerRows(rows, main = false) {
       return;
     }
     if (main && (!isIsoDate(date) || !row['업체명']?.trim() || !row['제품명']?.trim())) {
-      throw new Error(`대장 ${source_row}행 입고일·업체·품명 형식 오류: HOLD`);
+      pending.push({source_row, reason:'입고일·업체·품명 미완성 또는 형식 오류'});
+      undated.push({row, index});
+      return;
     }
     ready.push({row, index});
   });
@@ -289,6 +291,7 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
     sourceCategories.set(term, sourceCategories.has(term) && sourceCategories.get(term) !== category ? null : category);
   }
   for (const row of existing) { const key=body(row); matches.set(key,[...(matches.get(key)||[]),row.id]); }
+  const bad = new Map();   // 이번 판에 반영하면 안 되는 줄 id → 이유
   const seen = new Map(), used = new Set(), blankOf = new Map();   // blankOf: 순번·도면이 빈칸이던 때의 id → 지금 줄들
   let partFixes = 0;
   const planned = records.map(({receiptOrder = '', drawingMark = '', ...row}) => {
@@ -297,15 +300,16 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
     if (mode === 'source') fields.push(receiptOrder, drawingMark);
     const key = JSON.stringify(fields.map(v => String(v ?? '')));
     const occurrence = seen.get(key) || 0; seen.set(key,occurrence+1);
-    if (mode === 'source' && occurrence) throw new Error('duplicate source business key: HOLD');
-    let id = `sheet_${hash(JSON.stringify([source,key,occurrence]))}`;
+    let id = `sheet_${hash(JSON.stringify([source,key,mode === 'source' ? 0 : occurrence]))}`;
+    if (mode === 'source' && occurrence) { bad.set(id,'구분 안 되는 같은 줄'); return {...row,id}; }
     const fail = () => { const e=new Error('대장 source/내용 충돌 또는 미승인 정정: 쓰기 전 HOLD'); e.code='LEDGER_SOURCE_HOLD'; throw e; };
     if (mode === 'legacy') {
       if (before.has(row.id)) { if (body(before.get(row.id))!==body(row)) fail(); id=row.id; }
       else if (matches.has(body(row))) { const candidates=matches.get(body(row)).filter(x=>!used.has(x)); if(candidates.length!==1) fail(); id=candidates[0]; }
     }
     if (before.has(id) && (mode === 'legacy' ? body(before.get(id))!==body(row)
-      : before.get(id).item_code !== row.item_code && (!isRecentDate(row.date, today) || ++partFixes > RECENT_EDIT_MAX))) fail();
+      : before.get(id).item_code !== row.item_code && ++partFixes > RECENT_EDIT_MAX)) fail();
+    if (mode === 'source' && before.has(id) && before.get(id).item_code !== row.item_code && !isRecentDate(row.date, today)) bad.set(id,'7일 지난 줄의 품번 변경');
     if (used.has(id)) fail(); used.add(id);
     if (mode === 'source') { const blank = `sheet_${hash(JSON.stringify([source,JSON.stringify([...fields.slice(0,4),'',''].map(v => String(v ?? ''))),0]))}`; blankOf.set(blank,[...(blankOf.get(blank)||[]),{...row,id}]); }
     if (row.result === '판정 보류') return {...row,id};
@@ -320,7 +324,7 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
     }
     return {...row,id};
   });
-  // shortcut: no immutable sheet row ID — only recent sheet_ rows (≤10) may vanish and be deleted; older/larger loss HOLDs, history_ never.
+  // shortcut: no immutable sheet row ID — only recent sheet_ rows (≤10) may vanish and be deleted; older ones are held row by row, larger loss HOLDs, history_ never.
   const vanished = mode === 'source' ? existing.filter(row => row.id.startsWith('sheet_') && !used.has(row.id)) : [];
   // 빈칸이던 순번·도면을 나중에 채운 줄(입고일·업체·품명·RI·품번·입고수량 같음, 후보 하나, DB 에 없던 새 줄)은 삭제가 아니라 같은 줄이다 — 12-22 메인이 멈춘 일. 다른 번호로 바꾼 것은 예전처럼 정정.
   const filled = new Map(vanished.flatMap(row => { const now = blankOf.get(row.id); return now?.length === 1 && !before.has(now[0].id) && now[0].item_code === row.item_code && Number(now[0].totalQuantity || 0) === Number(row.totalQuantity || 0) ? [[row.id, now[0].id]] : []; }));   // 옛 id → 새 id
@@ -328,16 +332,47 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
   const sameKey = row => ['','-','없음'].includes(String(row.inspectionReportNo ?? '').trim()) ? '' : JSON.stringify([row.date,row.supplier,row.itemName,row.inspectionReportNo,row.item_code,Number(row.totalQuantity || 0)]);
   const fresh = planned.filter(row => !before.has(row.id));
   for (const row of vanished) { const k = sameKey(row), like = rows => rows.filter(r => sameKey(r) === k); if (k && like(vanished).length === 1 && like(fresh).length === 1) filled.set(row.id, like(fresh)[0].id); }
-  const gone = vanished.filter(row => !filled.has(row.id));
-  // 입고일 공란(입력 중) 줄과 업체·품명·RI 가 같은 옛 행이 사라졌으면 판 전체 HOLD — 날짜를 다시 채우면 원래 id 로 맞아 풀린다.
-  const undatedKey = r => JSON.stringify([r.supplier, r.itemName, r.inspectionReportNo]);
-  const undatedKeys = new Set(undated.map(undatedKey));
-  const overlap = vanished.some(row => undatedKeys.has(undatedKey(row)));
-  if (overlap || gone.length > RECENT_EDIT_MAX || gone.some(row => !isRecentDate(row.date, today))) {
-    const e = new Error(`source identity change/deletion${overlap ? ' (입고일 공란 줄과 겹침)' : ''}: HOLD`); e.code = 'LEDGER_SOURCE_HOLD'; throw e;
+  if (vanished.length - filled.size > RECENT_EDIT_MAX) { const e = new Error('source identity change/deletion: HOLD'); e.code = 'LEDGER_SOURCE_HOLD'; throw e; }
+  // 입력 중(대기) 줄에 적힌 칸이 옛 줄과 맞으면 그 옛 줄은 지우지 않고 둔다 — 빈칸을 다시 채우면 원래 id 로 맞아 풀린다.
+  const typing = (u, row) => sameRi(u, row) || [['supplier','미지정업체'],['itemName','미지정제품'],['inspectionReportNo','없음']].every(([k, blank]) => u[k] === row[k] || [u[k], row[k]].includes(blank));
+  // 그 옛 줄의 id 를 똑같이 생긴 다른 줄이 물려받아 수량을 덮는 것도 막는다.
+  for (const row of planned) { const o = before.get(row.id); if (o && Number(o.totalQuantity) !== Number(row.totalQuantity) && undated.some(u => typing(u, o))) bad.set(row.id,'입력 중인 줄과 겹침'); }
+  for (const row of vanished) {
+    if (undated.some(u => typing(u, row))) bad.set(row.id,'입력 중인 줄과 겹침');
+    else if (!filled.has(row.id) && !isRecentDate(row.date, today)) bad.set(row.id,'7일 지난 줄의 삭제·정정');
   }
-  // upsert 본문(JSON)에는 배열 원소만 실린다. removed = upsert 뒤 지울 옛 sheet_ id.
-  return Object.assign(planned, {removed: vanished.map(row => row.id), filled});
+  // upsert 본문(JSON)에는 배열 원소만 실린다. removed = upsert 뒤 지울 옛 sheet_ id. filled = 옛 id → 새 id.
+  return Object.assign(planned, {removed: vanished.map(row => row.id), filled, bad});
+}
+
+const sameRi = (a, b) => { const ri = String(a.inspectionReportNo ?? '').trim(); return !['','-','없음'].includes(ri) && ri === String(b.inspectionReportNo ?? '').trim(); };
+// 한 입고를 고쳐 적은 것일 수 있을 만큼 닮았는가. 넓게 본다 — 덜 넣는 것은 다음 판에 풀리지만 두 번 잡히면 수량이 틀린다.
+const alike = (a, b) => a && b && (sameRi(a, b) || (a.item_code && a.item_code === b.item_code)
+  || (a.supplier === b.supplier && (a.itemName === b.itemName || a.date === b.date)) || (a.date === b.date && Number(a.totalQuantity) === Number(b.totalQuantity)));
+
+// 12-22 차장 결정: 문제 있는 줄만 빼고 나머지는 반영한다. 문제 줄이 없으면 계획을 그대로 내보낸다.
+// 변화 = 없어진 줄 · 새 줄 · 품번이나 수량이 바뀐 줄(빈칸 채움은 옛 줄과 새 줄이 한 변화). 뺀 변화는 DB 의 옛 값을 그대로 둔다.
+// 뺀 옛 줄과 닮은 새 줄(두 번 잡힘), 뺀 새 줄과 닮은 옛 줄(둘 다 사라짐)은 같이 뺀다.
+export function holdLedgerRows(plan, existing, measured, active) {
+  const old = new Map(existing.map(r => [r.id, r])), was = ledgerLookup(existing);
+  const linked = new Set(measured.map(was).filter(Boolean).map(r => r.id)), from = new Map([...plan.filled].map(([a, b]) => [b, a]));
+  const changes = [
+    ...plan.removed.filter(id => !plan.filled.has(id)).map(id => ({was: old.get(id), why: plan.bad.get(id) || (linked.has(id) && '측정이 연결된 줄의 삭제·정정')})),
+    ...plan.map(now => ({was: old.get(now.id) || old.get(from.get(now.id)), now}))
+      .filter(({was: o, now}) => !old.has(now.id) || plan.bad.has(now.id) || o.item_code !== now.item_code || Number(o.totalQuantity) !== Number(now.totalQuantity))
+      .map(c => ({...c, why: plan.bad.get(c.now.id) || plan.bad.get(c.was?.id) || (linked.has(c.now.id) && c.was.item_code !== c.now.item_code && '측정이 연결된 줄의 품번 변경')}))];
+  const held = changes.filter(c => c.why);
+  for (let i = 0; ;) {
+    for (; i < held.length; i++) for (const c of changes) if (!c.why && (alike(held[i].was, c.now) || alike(held[i].now, c.was))) { c.why = '위 줄과 이어진 줄'; held.push(c); }
+    const out = new Set(held.flatMap(c => [c.was?.id, c.now?.id])), kept = plan.filter(r => !out.has(r.id)), removed = plan.removed.filter(id => !out.has(id));
+    const gone = new Set(removed), will = ledgerLookup([...new Map([...existing, ...kept].map(r => [r.id, r])).values()].filter(r => !gone.has(r.id)));
+    // 이번 판 뒤에도 활성 측정은 반영 전과 같은 업체 한 행에 연결돼 있어야 한다. 끊는 변화를 찾아 뺀다.
+    const cut = new Set(active.map(m => [was(m), will(m)]).filter(([b, w]) => b && w?.supplier !== b.supplier).map(([b]) => b));
+    if (!cut.size) return Object.assign(kept, {removed, filled: new Map([...plan.filled].filter(([a, b]) => !out.has(a) && !out.has(b))), held: held.map(c => ({ri: (c.now || c.was).inspectionReportNo, item_code: (c.now || c.was).item_code, date: (c.now || c.was).date, why: c.why}))});
+    const fresh = [...cut].filter(b => !held.some(c => c.was === b));
+    if (!fresh.length) throw new Error('기존 측정 연결 변경(대장 정정으로 미연결·복수 후보·업체 변경): HOLD');
+    for (const b of fresh) held.push(Object.assign(changes.find(c => c.was === b) || {was: b}, {why: '같은 보고서 번호·품번이 여럿이거나 업체 변경'}));
+  }
 }
 
 async function loadLedgerSnapshot() {
@@ -483,37 +518,29 @@ export default async function handler(req, res) {
     // 참조표는 조회 전용. 새 분류는 이번 수집에서만 사용한다.
     const ruleResult = classifyMissingTermsByRule([...missingTerms], termMap, log);
     const categories = expandToOriginalMap(termMap, cachedMap, {...ruleResult.categories, ...historical});
-    const ledgerPlan = planLedgerSync(ready.map(({row,index}) => buildLedgerRecord(row,index,categories)),
+    let ledgerPlan = planLedgerSync(ready.map(({row,index}) => buildLedgerRecord(row,index,categories)),
       existing, sheetUrl, main ? 'source' : 'legacy', cachedMap, undated.map(({row,index}) => buildLedgerRecord(row,index)));
     let measReady = null;   // 대장 쓰기 전에 확인한 측정 표·기준선. 뒤 단계가 다시 조회하지 않고 이것을 쓴다(다시 조회하다 끊기면 대장만 저장된다).
+    const heldRi = new Map();   // 측정값을 이번 판에 건드리지 않을 RI → 이유
     if (main) {
       const snapshot = await loadMeasurementSnapshot(log);
       const existingKeys = new Set(snapshot.rows.map(r=>`${r.ri_no} ${r.seq}`));
-      const preview = buildMeasurementRecords(parseMeasurementCSV(measurementCsv),measLogId,snapshot,true);
+      const measRows = parseMeasurementCSV(measurementCsv);
+      const preview = buildMeasurementRecords(measRows,measLogId,snapshot,true,heldRi);
       // 측정 행수 하한을 대장 쓰기 전에 같은 기준으로 먼저 본다 — 뒤에서만 보면 대장만 저장되고 측정이 멈춘다(12-24 예림 r3 반례).
-      const guard = await resolveMeasurementGuardBaseline(log), measured = preview.records.length;
+      const guard = await resolveMeasurementGuardBaseline(log), measured = preview.records.length + preview.heldRows;
       const floor = Math.floor((guard.source === 'db_rowcount' ? Math.max(snapshot.count, MEAS_GUARD_ABS_FLOOR) : guard.value) * MEAS_MIN_ROW_RATIO);
       if (guard.source === 'unavailable' || !measured || measured < floor) throw new Error(`측정값 안전장치(대장 쓰기 전): ${guard.warning || `유효 ${measured}행, 하한 ${floor}행`}: HOLD`);
       measReady = {snapshot, baseline: guard};
-      if (preview.records.some(r=>!existingKeys.has(`${r.ri_no} ${r.seq}`) && ledgerPlan.filter(l=>l.inspectionReportNo===r.ri_no && l.item_code===r.part_no).length!==1)) {
-        throw new Error('new measurement RI/part target absent/ambiguous: HOLD');
-      }
-      // 이번 판 뒤 활성일 기존 측정이 반영 전 대장 한 행에 연결됐으면, 반영 뒤에도 같은 업체 한 행이어야 한다.
-      // 대상 = reconcileMeasurementMissing 이 활성으로 두는 집합: 이번 시트 줄 전부(누락 표시 해제) + 확정 안 된 정정 확인 대상(부재 시계 초기화).
-      const back = new Set(preview.records.map(r=>`${r.ri_no} ${r.seq}`)), held = new Set(preview.specReview.map(v=>`${v.ri} ${v.seq}`));
-      const was = ledgerLookup(existing);
-      // 측정이 연결된(화면 규칙) 옛 대장 행은 자동 정정 대상이 아니다: 지우거나 품번을 바꾸면 쓰기 전 HOLD.
-      const linked = new Set(snapshot.rows.map(was).filter(Boolean).map(r => r.id));
-      const oldPart = new Map(existing.map(r => [r.id, r.item_code]));
-      if (ledgerPlan.removed.some(id => linked.has(id) && !ledgerPlan.filled.has(id)) || ledgerPlan.some(r => linked.has(r.id) && oldPart.get(r.id) !== r.item_code)) {
-        throw new Error('측정이 연결된 대장 행 정정(삭제·품번 변경): HOLD');
-      }
-      const will = ledgerLookup([...new Map([...existing, ...ledgerPlan].map(r => [r.id, r])).values()].filter(r => !ledgerPlan.removed.includes(r.id)));
-      if (snapshot.rows.some(r => { const k = `${r.ri_no} ${r.seq}`;
-        const b = (back.has(k) || (held.has(k) && !r.missing_confirmed_at)) && was(r); return b && will(r)?.supplier !== b.supplier; })) {
-        throw new Error('기존 측정 연결 변경(대장 정정으로 미연결·복수 후보·업체 변경): HOLD');
-      }
+      // 이번 판 뒤 활성일 기존 측정 = reconcileMeasurementMissing 이 활성으로 두는 집합: 이번 시트 줄 전부(누락 표시 해제) + 확정 안 된 정정 확인 대상(부재 시계 초기화) + 이번에 빼는 RI 의 활성 줄.
+      const back = new Set(preview.records.map(r=>`${r.ri_no} ${r.seq}`)), review = new Set(preview.specReview.map(v=>`${v.ri} ${v.seq}`));
+      ledgerPlan = holdLedgerRows(ledgerPlan, existing, snapshot.rows,
+        snapshot.rows.filter(r => { const k = `${r.ri_no} ${r.seq}`; return back.has(k) || (review.has(k) && !r.missing_confirmed_at) || (heldRi.has(r.ri_no) && !r.missing_since); }));
+      // 새 측정 줄은 반영되는 대장 한 줄에 붙어야 한다. 아직 없으면 그 RI 만 기다린다.
+      for (const r of preview.records) if (!existingKeys.has(`${r.ri_no} ${r.seq}`) && ledgerPlan.filter(l=>l.inspectionReportNo===r.ri_no && l.item_code===r.part_no).length!==1) heldRi.set(r.ri_no, '대장에 짝이 되는 줄이 없거나 여럿');
     }
+    const heldRows = [...(ledgerPlan.held || []).map(h => ({where:'대장', ...h})), ...[...heldRi].map(([ri, why]) => ({where:'측정값', ri, why}))];
+    if (heldRows.length) log(`이번 판에서 뺀 줄 ${heldRows.length}건(나머지는 반영): ${JSON.stringify(heldRows)}`);
     const rawTerms = [...new Set(rows.map(r => (r['부적합 유형'] || '').trim()).filter(Boolean))];
     const nonemptyDefectRows = rows.filter(r => (r['부적합 유형'] || '').trim()).length;
 
@@ -576,7 +603,7 @@ export default async function handler(req, res) {
 
     // 대장 저장과 측정 저장은 별개다. 측정 결과가 결정될 때까지 대장 잠금을 유지한다.
     try {
-      measResult = await syncMeasurements(sheetUrl, log, measurementCsv, measLogId, main, measReady);
+      measResult = await syncMeasurements(sheetUrl, log, measurementCsv, measLogId, main, measReady, heldRi);
     } catch (measFatal) {
       log(`[measurements][ERROR] 측정 처리 결과 미확인: ${measFatal.message}`);
       measResult = { status: 'failed', error: measFatal.message };
@@ -586,8 +613,8 @@ export default async function handler(req, res) {
       status: measured ? 'success' : 'failed',
       finished_at: new Date().toISOString(),
       processed_rows: rows.length,
-      error_message: measured && !pending.length && !ledgerPlan.removed.length ? null : JSON.stringify({
-        pending, ...(ledgerPlan.removed.length && {removed: ledgerPlan.removed.length}),
+      error_message: measured && !pending.length && !ledgerPlan.removed.length && !heldRows.length ? null : JSON.stringify({
+        pending, ...(ledgerPlan.removed.length && {removed: ledgerPlan.removed.length}), ...(heldRows.length && {held: heldRows}),
         ...(!measured && { failure: '대장 저장 후 측정 실패 또는 미확인', measurement: measLogId })
       }),
       nonempty_defect_rows: nonemptyDefectRows,
@@ -604,6 +631,7 @@ export default async function handler(req, res) {
       processedCount: inspectionsToUpsert.length,
       pendingCount: pending.length,
       pending,
+      held: heldRows,
       measurements: measResult,   // 042 P8d — 측정값 덩이 결과(대장 값은 위 그대로다)
       classification: {
         totalTerms: termMap.size,
@@ -1237,8 +1265,12 @@ function measReviewText(v) {
    시트 순서대로 1,2,3… 이 되어 예전과 같다.
    content_hash 는 기존 986행과 **같은 계산식**을 쓴다
    (base64(`RI|품번|검사포인트`) 앞 24자 + '_' + 시트행번호 — 986행 전부 재현 확인). */
-function buildMeasurementRecords(rows, batchId, existing, preserveActive = false) {
+// 측정값·판정·메모를 한 글로. 아무것도 안 적혔으면 ''.
+const measValues = r => { const v = ['x1','x2','x3','x4','x5','judgment','note'].map(c => measBlankToNull(r?.[c]) ?? ''); return v.some(Boolean) ? JSON.stringify(v) : ''; };
+
+function buildMeasurementRecords(rows, batchId, existing, preserveActive = false, heldRi = new Map()) {
   const byKey = new Map();
+  let skipped = 0;   // 번호를 못 바꿔 건너뛴 원본 줄 — 사라진 줄이 아니다(12-24 예림 r3 반례)
   const priorByKey = new Map((existing?.rows || []).map(r => [`${r.ri_no} ${r.seq}`,r]));
   let duplicateKeys = 0;
   let seqInherited = 0;
@@ -1295,7 +1327,9 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
       const k = measContentKey(sheetRows[i]);
       const candidates = slots.filter(s => !s.used && s.key === k);
       if (candidates.length > 1 || (candidates.length && sheetRows.filter((r,j) => chosen[j] === null && measContentKey(r) === k).length > 1)) {
-        throw new Error('ambiguous measurement correction/identity: HOLD');
+        // 후보가 전부 아직 값이 안 적힌 줄이면 어느 쪽에 채워도 잃을 값이 없다 → 시트 순서대로 채운다. 아니면 그 RI 만 뺀다.
+        if (!preserveActive) throw new Error('ambiguous measurement correction/identity: HOLD');
+        if (candidates.some(s => measValues(priorByKey.get(`${ri} ${s.seq}`)))) { heldRi.set(ri, '똑같은 측정 줄이 여럿이라 구분 안 됨'); break; }
       }
       const slot = candidates[0];
       if (slot) {
@@ -1449,7 +1483,8 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
     const partNo = measBlankToNull(r.part_no);
     const previous = priorByKey.get(`${ri} ${seq}`);
     if (previous && (measBlankToNull(previous.part_no) !== partNo || measBlankToNull(previous.item_name) !== measBlankToNull(r.item_name))) {
-      throw new Error('measurement RI/part/item linking correction: HOLD');
+      if (!preserveActive) throw new Error('measurement RI/part/item linking correction: HOLD');
+      heldRi.set(ri, '측정값이 있는 줄의 품번·품명 변경'); skipped++; continue;
     }
     const point = measBlankToNull(r.inspect_point);
     const rawHash = `${ri}|${partNo || ''}|${point || ''}`;
@@ -1488,19 +1523,24 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
     const retained = new Set([...byKey.keys(), ...specReview.map(r => `${r.ri} ${r.seq}`)]);
     // ponytail: no upstream immutable ID; review is not replacement authority, unexplained non-missing loss HOLDs.
     // 12-20: 아무것도 안 적힌 빈 자리가 시트에서 지워진 것은 잃을 값이 없으니 멈추지 않는다(누락 표시로 간다).
-    if (existing.rows.some(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`) && !measIsEmptySlot(r))) {
-      throw new Error('active measurement identity change/deletion: HOLD');
-    }
+    // 12-22: 사라진 줄이 있는 RI 만 뺀다(지우지도 누락 표시도 하지 않는다). 한꺼번에 10개 넘는 RI 면 시트 이상이므로 판 전체 HOLD.
+    const lost = existing.rows.filter(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`) && !measIsEmptySlot(r));
+    if (new Set(lost.map(r => r.ri_no)).size > RECENT_EDIT_MAX) throw new Error('active measurement identity change/deletion: HOLD');
+    for (const r of lost) if (!heldRi.has(r.ri_no)) heldRi.set(r.ri_no, '측정값이 있던 줄이 시트에서 사라짐');
+    // 사라진 줄을 다른 RI 로 옮겨 적은 것일 수 있는 줄(같은 품번 또는 같은 값인데 새로 생겼거나 값이 바뀐 줄)도 같이 뺀다 — 같은 측정이 두 번 잡히지 않게.
+    for (const [k, r] of byKey) if (!heldRi.has(r.ri_no) && measValues(r) !== measValues(priorByKey.get(k))
+      && lost.some(l => (l.part_no && l.part_no === r.part_no) || (measValues(l) && measValues(l) === measValues(r)))) heldRi.set(r.ri_no, '위 측정 줄과 이어진 줄');
   }
 
   return {
-    records: [...byKey.values()],
+    records: [...byKey.values()].filter(r => !heldRi.has(r.ri_no)),
+    heldRows: [...byKey.values()].filter(r => heldRi.has(r.ri_no)).length + skipped,   // 시트에는 있지만 이번 판에 뺀 줄 — 원본 잘림 판정에는 센다
     duplicateKeys,
     seqInherited,      // 기존 줄에서 seq 를 물려받은 줄 수
     seqFilledPlaceholder,  // 그중 「기준·공차가 비어 있던 미완성 자리」를 채운 줄 수
     seqNew,            // 새로 seq 를 받은 줄 수
     ambiguousRows,     // 같은 RI 안에 내용이 똑같은 줄이 여럿이라 선착순으로 가른 줄 수
-    specReview         // (r3 ③) 기준치수·공차만 달라져 「정정 확인 대상」으로 뺀 건
+    specReview: specReview.filter(v => !heldRi.has(v.ri))   // (r3 ③) 기준치수·공차만 달라져 「정정 확인 대상」으로 뺀 건
   };
 }
 
@@ -1890,7 +1930,7 @@ async function countMeasurementRows(batchId = null) {
    이미 성공으로 기록돼 있어야 하기 때문이다(설계안 §7 「한 판에 두 표」).
    기록은 sync_logs 에 **자기 줄을 따로** 남긴다 — 열을 새로 더하지 않고
    (sheet_gid = 40080222 로 구분) 대장 줄과 건수가 섞이지 않게 한다. */
-async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, main = false, ready = null) {
+async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, main = false, ready = null, heldRi = new Map()) {
   const result = {
     status: 'failed',
     gid: MEAS_SHEET_GID,
@@ -1994,7 +2034,7 @@ async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, mai
     result.guardBaseline = Number.isFinite(Number(baseValue)) ? Number(baseValue) : null;
 
     /* ── (r2 ④) 기존 줄과 **내용으로 짝지어** seq 를 물려받는다 ────────── */
-    const built = buildMeasurementRecords(rows, measLogId, snapshot, main);
+    const built = buildMeasurementRecords(rows, measLogId, snapshot, main, heldRi);
     if (built.duplicateKeys > 0) {
       log(`[measurements][WARNING] (ri_no, seq) 열쇠가 ${built.duplicateKeys}건 겹쳤다. 뒤엣것만 남긴다.`);
     }
@@ -2037,7 +2077,7 @@ async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, mai
        기준선(processed_rows)에도 같은 값을 적으므로 **같은 표본끼리** 비교된다
        (예림 권고). r1 은 파싱 줄 수를 재고 파싱 줄 수를 적어, 중복 열쇠가
        생기는 순간 둘이 어긋날 수 있었다. */
-    const measured = built.records.length;
+    const measured = built.records.length + built.heldRows;
     //    ㉮ 「유효 행 0」은 기준선과 **무관하게** 언제나 막는다.
     //       빈 CSV·머리글만 있는 CSV·403·로그인 페이지가 전부 여기서 걸린다.
     if (measured === 0) {
@@ -2129,7 +2169,7 @@ async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, mai
            **롤백은 만들지 않는다** : 이 표시들(missing_since·missing_seen·
            missing_confirmed_at·review_reason)은 **멱등**하고 다음 판(10분 뒤)에
            스냅샷으로부터 통째로 다시 계산된다 — 자료(측정값)는 상하지 않는다. */
-        await reconcileMeasurementMissing(sheetKeys, snapshot, log, result, heldKeys, built.specReview);
+        await reconcileMeasurementMissing(sheetKeys, {...snapshot, rows: snapshot.rows.filter(r => !heldRi.has(r.ri_no))}, log, result, heldKeys, built.specReview);
       }
     }
 
