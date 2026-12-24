@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { actionComment, actionLabel, historyMark, priorDecisions, techSettled, costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
+import { codeError, isEtcCode, actionComment, actionLabel, historyMark, priorDecisions, techSettled, costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
 
 test('회람 차수 — 시작 때 찍은 처리방안이 보존 차수에 그대로 남는다', () => {
     const r1 = { 생산부: { state: 'done', staff_name: '갑', opinion: 'approve' } };             // 작성 화면이 만든 1차(disp 없음)
@@ -156,4 +156,18 @@ test('261223 앞에서 결정된 내용 — 26-079 는 기술 반려 + 품질 �
     const old = { disposition: '특채(Concession)', judge_plan: { kind: 'special', disp: '특채(Concession)', conc: '' }, concession_type: '수리' };
     assert.equal(actionLabel(h[1], old, h), '품질 결정 · 특채(특채-수리) 진행');
     assert.equal(priorDecisions(old, h).at(-1).verdict, '특채(특채-수리) 진행');
+});
+
+test('부적합 코드 — 발행 필수 · 기타는 내용까지 · 코드표를 못 읽으면 막는다', () => {
+    for (const codes of [{ B1: '치수불량(가공)', B6: '기타(가공)' }, { B1: '치수불량(가공)', B99: '기타(가공)' }]) {   // 번호를 옮기기 전 · 후
+        const etc = Object.keys(codes)[1];
+        assert.equal(isEtcCode(codes, etc), true);
+        assert.equal(isEtcCode(codes, 'B1'), false);
+        assert.equal(codeError(codes, 'B1', ''), null);
+        assert.equal(codeError(codes, etc, ' 버(BURR) 남음 '), null);
+        for (const bad of ['', ' ', '버', '가공 부적합', '조립 및 가공부적합', '조립 부적합 발생', '가'.repeat(31)]) assert.match(codeError(codes, etc, bad), /기타 내용/);
+        assert.match(codeError(codes, '', ''), /선택하세요/);
+        assert.match(codeError(codes, 'Z1', ''), /코드표에 없습니다/);
+    }
+    assert.match(codeError({}, 'B1', ''), /불러오지 못했습니다/);
 });

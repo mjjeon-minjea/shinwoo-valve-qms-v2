@@ -347,7 +347,7 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
        그대로 쓰이므로 절대 건드리지 않는다. 표시용은 이 변수 하나만 쓴다. */
     const statusDisp = statusLabel(status);
 
-    const codeLabel = report.code ? `${report.code}${settings?.codes?.[report.code] ? ` · ${settings.codes[report.code]}` : ''}` : '';
+    const codeLabel = [report.code, settings?.codes?.[report.code], report.code_etc].filter(Boolean).join(' · ');
     const judge = report.judge_plan || null;
     /* N-4 — judge_plan은 「상신했을 뿐 아직 승인 전」인 내용이다. 무조건 우선 사용하면
        「특채승인 대기」 상태에서 뽑은 종이가 미확정 특채를 확정된 것처럼 보여준다.
@@ -355,10 +355,10 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
     /* 상신은 「특채판단·특채승인 대기」 상태에서만 미승인이다. 이력 액션명으로 판정하면
        레거시 문서의 '특채 승인'(공백 포함)을 놓쳐 종결 문서에도 「승인 전」이 찍힌다(D영역 회귀 실측). */
     const judgePending = newFlow && !isVoid && !!judge && ['특채판단', '특채승인 대기'].includes(report.status || '');
-    const isSpecial = judge?.kind === 'special' || (!isProvisionalDisp(report) && /특채/.test(report.disposition || ''));   // 261217 잠정 처리방안(기술문의 · 특채승인 전)은 특채 확정이 아니다
-    const dispoText = dispositionLabel(judgePending ? report.disposition : (judge?.disp || report.disposition));
+    const isSpecial = (judgePending && judge.kind === 'special') || (!isProvisionalDisp(report) && /특채/.test(report.disposition || ''));   // 261217 잠정 처리방안(기술문의 · 특채승인 전)은 특채 확정이 아니다
+    const dispoText = dispositionLabel(report.disposition);   // 261224 승인 뒤 최종반려 · 처분방안 변경으로 바뀐 문서가 옛 판단안(judge_plan)으로 찍히던 것
     /* v10.2 특채 하위유형 병기 — 절차서 5.3.4 */
-    const concText = (judgePending ? (report.concession_type || '') : (judge?.conc || report.concession_type)) || '';   // 070 ⑥ 앞에 「특채(Concession) — 」가 붙으므로 원래 값
+    const concText = report.concession_type || (!judgePending && judge?.disp === report.disposition ? judge.conc : '') || '';   // 070 ⑥ 앞에 「특채(Concession) — 」가 붙으므로 원래 값
     const dispoFull = dispoText ? (concText ? `${dispoText} — ${concText}` : dispoText) : '';
     const dispoShown = dispoFull ? (isProvisionalDisp(report) ? `${dispoFull} (잠정)` : dispoFull) : (report.tech_flag ? '기술 회신 후 결정' : '—');   // 261217
     /* 승인 전 상신 내용은 「(상신 · 승인 전)」으로 따로 보여준다 — 숨기지 않되 확정과 섞지 않는다 */
@@ -724,7 +724,7 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
                 {aIssue && <small>(발행승인 {fmtDate(aIssue.at)} {aIssue.actor_name})</small>}
                 {report.disposition_by && <small>(마련 {report.disposition_by})</small>}
             </h4>
-            {judge?.note && <div className="ncrp-pre s" style={{ marginBottom: 6 }}>{judge.note}</div>}
+            {judge?.note && <div className="ncrp-pre s" style={{ marginBottom: 6 }}>{judgePending || !judge.disp || judge.disp === report.disposition ? '' : '이전 판단 사유: '}{judge.note}</div>}
             {judge?.depts?.length > 0 && (
                 <div className="ncrp-note" style={{ marginBottom: 4 }}>회람 대상 지정: {judge.depts.join(' · ')}</div>
             )}

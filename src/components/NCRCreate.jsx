@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { FileText, Save, Send, AlertTriangle, ChevronDown, ChevronRight, Plus, Trash2, ImagePlus, File as FileIcon, FilePlus2, RotateCcw, Info, Users } from 'lucide-react';
 import { api, supabase } from '../lib/api';
 import { isNcrRouteStaff, filterNcrCandidates } from '../lib/ncrRoles';
-import { dispositionLabel } from '../lib/ncrFlow';
+import { codeError, dispositionLabel, isEtcCode } from '../lib/ncrFlow';
 import { isNcrAttachmentRestoreReady } from '../lib/ncrAttachmentRestore';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { nextNcrNo, normNcrNo, ncrKey } from '../lib/ncrNo';
@@ -50,9 +50,9 @@ const makeReview = (state, staff) => ({
 /* 접이식 첨부 섹션 헤더 — 기본 접힘 + 건수 배지 */
 const AttSectionHead = ({ open, onToggle, title, badge }) => (
     <button type="button" onClick={onToggle}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#0a0a0a] text-left hover:bg-[#fafafa] rounded-[8px] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1d5fbf]">
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#0f172a] text-left hover:bg-[#f1f5f9] rounded-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0369a1]">
         <span className="flex items-center gap-2">
-            {open ? <ChevronDown className="w-4 h-4 shrink-0 text-[#636363]" /> : <ChevronRight className="w-4 h-4 shrink-0 text-[#636363]" />}
+            {open ? <ChevronDown className="w-4 h-4 shrink-0 text-[#475569]" /> : <ChevronRight className="w-4 h-4 shrink-0 text-[#475569]" />}
             {title}
         </span>
         <span className={`${F.pillNeu} tabular-nums`}>{badge}</span>
@@ -63,7 +63,7 @@ const AttSectionHead = ({ open, onToggle, title, badge }) => (
    H-①: 칸마다 pastezone을 달아 마우스를 올린 칸이 Ctrl+V 대상이 된다(시뮬레이터 v9.2 'pair:i:side'). */
 const PairSlot = ({ att, kind, onPick, onClear, pasteKey, pz }) => (
     <div>
-        <div className={`text-center text-xs font-medium py-1 mb-1.5 rounded-[4px] ${kind === '정상' ? 'bg-[#dcfae5] text-[#04250e]' : 'bg-[#ffedea] text-[#831c1e]'}`}>
+        <div className={`text-center text-xs font-medium py-1 mb-1.5 rounded-none ${kind === '정상' ? 'bg-[#d1fae5] text-[#047857]' : 'bg-[#ffe4e6] text-[#be123c]'}`}>
             {kind === '정상' ? '정상(양품) · 선택' : '불량 (부적합)'}
         </div>
         {att ? (
@@ -73,7 +73,7 @@ const PairSlot = ({ att, kind, onPick, onClear, pasteKey, pz }) => (
                     className={F.rmBtn}>
                     <Trash2 className="w-3.5 h-3.5" />
                 </button>
-                <div className="text-[11px] text-[#636363] truncate mt-1">{att.name}</div>
+                <div className="text-[11px] text-[#475569] truncate mt-1">{att.name}</div>
             </div>
         ) : (
             <label className={F.drop}>
@@ -98,7 +98,7 @@ const SimpleAttList = ({ list, onAdd, onRemove, pasteKey, pz }) => (
                             <img src={attUrl(a)} alt={a.name} className={F.thumb} />
                         ) : (
                             <div className={F.fileBox}>
-                                <FileIcon className="w-7 h-7 text-[#9a9a9a]" />
+                                <FileIcon className="w-7 h-7 text-[#94a3b8]" />
                                 <span className={F.fileName}>{a.name}</span>
                             </div>
                         )}
@@ -106,7 +106,7 @@ const SimpleAttList = ({ list, onAdd, onRemove, pasteKey, pz }) => (
                             className={F.rmBtn}>
                             <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                        <div className="text-[11px] text-[#636363] truncate mt-1">{a.name}</div>
+                        <div className="text-[11px] text-[#475569] truncate mt-1">{a.name}</div>
                     </div>
                 ))}
             </div>
@@ -148,17 +148,17 @@ const SearchPick = ({ value, onText, onPick, table, placeholder, inputCls, badge
                 onChange={e => onChange(e.target.value)}
                 onFocus={() => { if (list.length) setOpen(true); }}
                 onBlur={() => setTimeout(() => setOpen(false), 150)} />
-            {badge && <div className="mt-1 text-xs text-[#247b50] tabular-nums">✓ 코드 {badge} 연결됨</div>}
+            {badge && <div className="mt-1 text-xs text-[#047857] tabular-nums">✓ 코드 {badge} 연결됨</div>}
             {open && (
-                <div className="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-[#d4d4d4] rounded-[6px] shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
+                <div className="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto bg-white border border-[#475569] rounded-none shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
                     {list.length === 0 ? (
-                        <div className="px-3 py-2.5 text-xs text-[#636363]">검색 결과 없음 — 직접 입력한 값 그대로 저장됩니다</div>
+                        <div className="px-3 py-2.5 text-xs text-[#475569]">검색 결과 없음 — 직접 입력한 값 그대로 저장됩니다</div>
                     ) : list.map(row => (
                         <button key={row.id} type="button"
                             onMouseDown={e => { e.preventDefault(); onPick(row); setOpen(false); }}
-                            className="w-full text-left px-3 py-2 hover:bg-[#f5f5f5] border-b border-[#f0f0f0] last:border-0">
-                            <span className="tabular-nums text-xs text-[#636363] mr-2">{row.id}</span>
-                            <span className="text-sm text-[#0a0a0a]">{row.name}</span>
+                            className="w-full text-left px-3 py-2 hover:bg-[#e2e8f0] border-b border-[#cbd5e1] last:border-0">
+                            <span className="tabular-nums text-xs text-[#475569] mr-2">{row.id}</span>
+                            <span className="text-sm text-[#0f172a]">{row.name}</span>
                             {row.cls && <span className={`ml-2 ${F.pillMuted}`}>{row.cls}</span>}
                         </button>
                     ))}
@@ -178,7 +178,7 @@ const blankForm = () => ({
     found_place: '', finder: '', customer_project: '',
     qty_total: '', qty_unknown: false, qty_defect: '',
     defect_desc: '', disposition: '', dept: '',
-    code: '', tech_flag: false, routing_depts: [], concession_type: '',
+    code: '', code_etc: '', tech_flag: false, routing_depts: [], concession_type: '',
     /* 933-07 「Recommended by」 — 처리방안 마련자. 발행 시점에 확정해야 회람 부서가 문의처를 안다. */
     disposition_by: ''
 });
@@ -199,6 +199,7 @@ const NCRCreate = ({ user }) => {
 
     /* v10.1: ncr_settings(codes·dispositions·routing) + users 원본(부서별 담당자 select용) */
     const [codeMap, setCodeMap] = useState({});
+    const [etcList, setEtcList] = useState([]);     // 전에 적은 기타 내용 — 같은 불량을 다른 말로 적지 않게 골라 쓴다
     const [dispList, setDispList] = useState([]);
     const [routingCfg, setRoutingCfg] = useState({ default_depts: [], reply_hours: 24 });
     const [concTypes, setConcTypes] = useState([]);   // v10.2 특채 하위유형(절차서 5.3.4·5.3.7)
@@ -299,6 +300,7 @@ const NCRCreate = ({ user }) => {
         try {
             const res = await api.fetch('/ncr_reports');
             const rows = await res.json();
+            setEtcList([...new Set((rows || []).map(r => r.code_etc).filter(Boolean))].sort());
             setDrafts((rows || [])
                 /* v10.1: 레거시 '반려' + 신규 '발행반려' 문서도 이어쓰기 후보로 유지 */
                 .filter(r => r.author_email === user?.email && ['작성중', '반려', '발행반려'].includes(r.status))
@@ -322,7 +324,7 @@ const NCRCreate = ({ user }) => {
                 default_depts: Array.isArray(rt.default_depts) ? rt.default_depts : [],
                 reply_hours: rt.reply_hours || 24
             });
-        } catch { /* 설정 로드 실패 — 코드·처리방안 미선택 상태로 진행(발행 필수값 아님). manualNo 는 null 로 남아 신규 저장이 막힌다 */ }
+        } catch { /* 설정 로드 실패 — 코드·처리방안 미선택 상태로 진행(발행은 codeError 가 막는다). manualNo 는 null 로 남아 신규 저장이 막힌다 */ }
         finally { setSettingsReady(true); }
     };
 
@@ -442,7 +444,7 @@ const NCRCreate = ({ user }) => {
                 qty_defect: r.qty_defect == null ? '' : String(r.qty_defect),
                 defect_desc: r.defect_desc || '', disposition: r.disposition || '', concession_type: r.concession_type || '', dept: r.dept || '',
                 disposition_by: r.disposition_by || '',
-                code: r.code || '',
+                code: r.code || '', code_etc: r.code_etc || '',
                 /* A영역 회귀 실측(08-22) — 레거시 특채 문서(tech_flag=false)를 이어쓰기로 열면
                    techLocked는 켜지는데 체크는 꺼진 채라 「꺼진 상태로 잠김」이 됐다.
                    화면은 「특채 → 기술 문의 트랙 필수(잠금)」라고 말하면서 실제로는 켤 수도 끌 수도 없고,
@@ -528,6 +530,9 @@ const NCRCreate = ({ user }) => {
         if (form.qty_defect === '') return '부적합 수량은 필수입니다.';
         if (!form.qty_unknown && form.qty_total === '') return '전체 수량을 입력하거나 [파악중]을 체크하세요.';
         if (qtyError) return qtyError;
+        /* 261224 부적합 코드는 발행 필수(절차서 5.2.1) · 기타는 내용까지 — 모아서 새 코드를 만든다 */
+        const codeErr = issuing && codeError(codeMap, form.code, form.code_etc);
+        if (codeErr) return codeErr;
         /* P1-4: 부적합 내용은 발행 필수값 */
         if (issuing && !form.defect_desc.trim()) return '발행승인을 요청하려면 부적합 내용을 입력하세요.';
         /* v10.1: 회람 대상 1곳 이상 (기술트랙은 특채판단 단계에서 지정 — 검사 제외) */
@@ -620,6 +625,7 @@ const NCRCreate = ({ user }) => {
                 disposition: form.disposition,
                 concession_type: form.tech_flag ? '' : (form.disposition === CONCESSION ? form.concession_type : ''),
                 code: form.code || '',
+                code_etc: form.code_etc.trim() || null,
                 tech_flag: !!form.tech_flag,
                 dept: form.dept || (form.tech_flag ? '' : (form.routing_depts[0]?.dept || '')),
                 reviews: buildReviews(),
@@ -777,7 +783,7 @@ const NCRCreate = ({ user }) => {
                         </>
                     )}
                     {!editDoc && manualNo === false && (
-                        <span className="h-8 inline-flex items-center px-3 rounded-[6px] border border-[#e6e6e6] bg-[#fafafa] text-sm font-semibold tabular-nums text-[#0a0a0a] whitespace-nowrap">{nextNo}</span>
+                        <span className="h-8 inline-flex items-center px-3 rounded-none border border-[#cbd5e1] bg-[#f1f5f9] text-sm font-semibold tabular-nums text-[#0f172a] whitespace-nowrap">{nextNo}</span>
                     )}
                     {/* 번호 방식 설정을 못 읽었으면 자동번호를 보이지 않고 바로 알린다(저장도 validationError 에서 막힘) */}
                     {!editDoc && manualNo === null && settingsReady && (
@@ -793,10 +799,10 @@ const NCRCreate = ({ user }) => {
 
             {!editDoc && manualNo && (
                 <div className="-mt-3 mb-4 text-xs text-right space-y-0.5">
-                    <div className="text-[#636363]">NCR 번호(필수) — <b>종이 부적합 대장 번호를 그대로 입력</b>{manualNorm && <> · 저장 번호 <span className={F.docNo}>{manualNorm}</span></>}</div>
-                    {noInput && !manualNorm && <div className="text-[#c4242a]">번호 형식이 아닙니다 — 「26-075」처럼 입력</div>}
-                    {manualNorm && reportKeys.has(ncrKey(manualNorm)) && <div className="text-[#c4242a]">QMS에 이미 있는 번호 — 저장할 수 없습니다</div>}
-                    {manualNorm && !reportKeys.has(ncrKey(manualNorm)) && legacyKeys.has(ncrKey(manualNorm)) && <div className="text-[#92400e]">⚠ 종이 대장(과거 부적합)에 이미 있는 번호 — 같은 건이 맞는지 확인</div>}
+                    <div className="text-[#475569]">NCR 번호(필수) — <b>종이 부적합 대장 번호를 그대로 입력</b>{manualNorm && <> · 저장 번호 <span className={F.docNo}>{manualNorm}</span></>}</div>
+                    {noInput && !manualNorm && <div className="text-[#be123c]">번호 형식이 아닙니다 — 「26-075」처럼 입력</div>}
+                    {manualNorm && reportKeys.has(ncrKey(manualNorm)) && <div className="text-[#be123c]">QMS에 이미 있는 번호 — 저장할 수 없습니다</div>}
+                    {manualNorm && !reportKeys.has(ncrKey(manualNorm)) && legacyKeys.has(ncrKey(manualNorm)) && <div className="text-[#b45309]">⚠ 종이 대장(과거 부적합)에 이미 있는 번호 — 같은 건이 맞는지 확인</div>}
                 </div>
             )}
 
@@ -804,23 +810,23 @@ const NCRCreate = ({ user }) => {
             {drafts.length > 0 && (
                 <div className={`mb-3 ${F.card}`}>
                     <button type="button" onClick={() => setDraftOpen(o => !o)}
-                        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#0a0a0a] text-left hover:bg-[#fafafa] rounded-[8px] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1d5fbf]">
+                        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#0f172a] text-left hover:bg-[#f1f5f9] rounded-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0369a1]">
                         <span className="flex items-center gap-2">
-                            {draftOpen ? <ChevronDown className="w-4 h-4 shrink-0 text-[#636363]" /> : <ChevronRight className="w-4 h-4 shrink-0 text-[#636363]" />}
+                            {draftOpen ? <ChevronDown className="w-4 h-4 shrink-0 text-[#475569]" /> : <ChevronRight className="w-4 h-4 shrink-0 text-[#475569]" />}
                             이어쓰기 — 내 작성중·반려 문서
                         </span>
                         <span className={`${F.pillWarn} tabular-nums`}>{drafts.length}건</span>
                     </button>
                     {draftOpen && (
-                        <ul className="border-t border-[#f0f0f0] divide-y divide-[#f0f0f0]">
+                        <ul className="border-t border-[#cbd5e1] divide-y divide-[#cbd5e1]">
                             {drafts.map(d => (
                                 <li key={d.id}>
                                     <button type="button" onClick={() => loadDraft(d)}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-[#f5f5f5] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1d5fbf]">
-                                        <span className="tabular-nums text-sm font-semibold text-[#0a0a0a] shrink-0 whitespace-nowrap">{d.ncr_no}</span>
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-[#e2e8f0] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0369a1]">
+                                        <span className="tabular-nums text-sm font-semibold text-[#0f172a] shrink-0 whitespace-nowrap">{d.ncr_no}</span>
                                         <span className={`shrink-0 ${['반려', '발행반려'].includes(d.status) ? F.pillNeg : F.pillNeu}`}>{d.status}</span>
-                                        <span className="text-sm text-[#0a0a0a] truncate min-w-0">{d.item_name || '(품명 미입력)'}</span>
-                                        <span className="ml-auto text-xs text-[#636363] shrink-0 tabular-nums">{d.occur_date}</span>
+                                        <span className="text-sm text-[#0f172a] truncate min-w-0">{d.item_name || '(품명 미입력)'}</span>
+                                        <span className="ml-auto text-xs text-[#475569] shrink-0 tabular-nums">{d.occur_date}</span>
                                     </button>
                                 </li>
                             ))}
@@ -882,9 +888,9 @@ const NCRCreate = ({ user }) => {
                             <label className={F.label}>전체 수량 {form.qty_unknown ? '' : '*'}</label>
                             <input type="number" min="0" className={inputCls} disabled={form.qty_unknown} placeholder={form.qty_unknown ? '파악중' : '예: 100'} value={form.qty_unknown ? '' : form.qty_total} onChange={e => set('qty_total', e.target.value)} />
                         </div>
-                        <label className="flex items-center gap-2 text-sm text-[#0a0a0a] pb-2 cursor-pointer select-none">
+                        <label className="flex items-center gap-2 text-sm text-[#0f172a] pb-2 cursor-pointer select-none">
                             <input type="checkbox" className={F.check} checked={form.qty_unknown} onChange={e => set('qty_unknown', e.target.checked)} />
-                            파악중 <span className="text-xs text-[#636363]">(전체 수량 미정)</span>
+                            파악중 <span className="text-xs text-[#475569]">(전체 수량 미정)</span>
                         </label>
                         <div>
                             <label className={F.label}>부적합 수량 *</label>
@@ -892,7 +898,7 @@ const NCRCreate = ({ user }) => {
                         </div>
                     </div>
                     {qtyError && (
-                        <p className="mt-2 text-xs text-[#c4242a] flex items-center"><AlertTriangle className="w-3.5 h-3.5 mr-1" />{qtyError}</p>
+                        <p className="mt-2 text-xs text-[#be123c] flex items-center"><AlertTriangle className="w-3.5 h-3.5 mr-1" />{qtyError}</p>
                     )}
                 </div>
 
@@ -904,9 +910,9 @@ const NCRCreate = ({ user }) => {
                 {/* ── v10.1: 부적합 코드(설정 30종) + 기술 문의 필요 ── */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className={F.label}>부적합 코드 <span className={F.opt}>(권장 — 발행 필수 아님)</span></label>
-                        <select className={inputCls} value={form.code} onChange={e => set('code', e.target.value)}>
-                            <option value="">— 미분류 —</option>
+                        <label className={F.label}>부적합 코드 <span className={F.req}>*</span> <span className={F.opt}>(발행 필수)</span></label>
+                        <select className={inputCls} value={form.code} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, code: v, code_etc: isEtcCode(codeMap, v) ? f.code_etc : '' })); }}>
+                            <option value="">— 선택 —</option>
                             {groupedCodes.map(g => g.items.length > 0 && (
                                 <optgroup key={g.key} label={g.label}>
                                     {g.items.map(([k, v]) => <option key={k} value={k}>{`${k} — ${v}`}</option>)}
@@ -920,25 +926,33 @@ const NCRCreate = ({ user }) => {
                             {/* 이어쓰기 시 설정에서 사라진 레거시 코드도 값 보존 */}
                             {form.code && !codeMap[form.code] && <option value={form.code}>{form.code} (설정 외)</option>}
                         </select>
+                        {isEtcCode(codeMap, form.code) && (
+                            <div className="mt-3">
+                                <label className={F.label} htmlFor="ncr-code-etc">기타 내용 <span className={F.req}>*</span> <span className={F.opt}>(어떤 불량인지 2~30자)</span></label>
+                                <input id="ncr-code-etc" className={inputCls} value={form.code_etc} onChange={e => set('code_etc', e.target.value)}
+                                    maxLength={30} list="ncr-code-etc-list" autoComplete="off" placeholder="예: 버(BURR) 남음" />
+                                <datalist id="ncr-code-etc-list">{etcList.map(t => <option key={t} value={t} />)}</datalist>
+                            </div>
+                        )}
                     </div>
                     <div className="flex items-end">
-                        <label className={`w-full flex items-start gap-2 px-3 py-2 rounded-[6px] border text-sm select-none ${form.tech_flag ? 'bg-[#f5f8fd] border-[#b9cdea] text-[#0a0a0a]' : 'bg-white border-[#d4d4d4] text-[#0a0a0a]'} ${techLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                        <label className={`w-full flex items-start gap-2 px-3 py-2 rounded-none border text-sm select-none ${form.tech_flag ? 'bg-[#e0f2fe] border-[#7dd3fc] text-[#0f172a]' : 'bg-white border-[#475569] text-[#0f172a]'} ${techLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                             <input type="checkbox" className={`${F.check} mt-0.5 shrink-0`} checked={form.tech_flag}
                                 disabled={techLocked} onChange={e => onTechChange(e.target.checked)} />
                             <span>
                                 기술 문의 필요
-                                <span className="block text-xs text-[#636363]">특채 검토 대상 — 응용기술팀 단독 선행회람</span>
-                                {techLocked && <span className="block text-xs font-medium text-[#1d5fbf]">처리방안 특채 선택 → 기술 문의 트랙 필수(잠금)</span>}
+                                <span className="block text-xs text-[#475569]">특채 검토 대상 — 응용기술팀 단독 선행회람</span>
+                                {techLocked && <span className="block text-xs font-medium text-[#0369a1]">처리방안 특채 선택 → 기술 문의 트랙 필수(잠금)</span>}
                             </span>
                         </label>
                     </div>
                 </div>
 
                 {form.tech_flag && (
-                    <div className="flex items-start gap-2 text-sm px-4 py-3 rounded-[6px] bg-[#f5f8fd] border border-[#b9cdea] text-[#0a0a0a]">
-                        <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#1d5fbf]" />
+                    <div className="flex items-start gap-2 text-sm px-4 py-3 rounded-none bg-[#e0f2fe] border border-[#7dd3fc] text-[#0f172a]">
+                        <Info className="w-4 h-4 mt-0.5 shrink-0 text-[#0369a1]" />
                         <span>발행승인 후 응용기술팀 단독 선행회람 → 특채 판단 경로로 진행됩니다.
-                            <span className="block text-xs text-[#636363]">처리방안·본회람 대상 부서는 특채판단 단계에서 확정되므로 작성 단계에서는 지정하지 않습니다.</span>
+                            <span className="block text-xs text-[#475569]">처리방안·본회람 대상 부서는 특채판단 단계에서 확정되므로 작성 단계에서는 지정하지 않습니다.</span>
                         </span>
                     </div>
                 )}
@@ -952,7 +966,7 @@ const NCRCreate = ({ user }) => {
                             {outOfListDisps.map(d => <option key={d} value={d}>{dispositionLabel(d)} (설정 외 · 저장값 유지)</option>)}
                             {dispList.map(d => <option key={d} value={d}>{d}</option>)}
                         </select>
-                        {form.tech_flag && <p className="mt-1 text-xs text-[#1d5fbf]">기술트랙 — 고른 처리방안은 그대로 저장되며, 최종 처리방안과 특채 유형은 기술 회신 뒤 특채판단 단계에서 확정됩니다.</p>}
+                        {form.tech_flag && <p className="mt-1 text-xs text-[#0369a1]">기술트랙 — 고른 처리방안은 그대로 저장되며, 최종 처리방안과 특채 유형은 기술 회신 뒤 특채판단 단계에서 확정됩니다.</p>}
                     </div>
                     <div>
                         <label className={F.label}>주관 처리부서 <span className={F.opt}>(선택 — 미지정 시 첫 회람부서)</span></label>
@@ -971,33 +985,33 @@ const NCRCreate = ({ user }) => {
                             <option value="">— 선택 —</option>
                             {qaStaff.map(u => <option key={u.email} value={u.name}>{u.name} {u.rank}</option>)}
                         </select>
-                        <p className="mt-1 text-xs text-[#636363]">회람 부서가 처리방안을 문의할 상대입니다. 처리방안이 특채로 바뀌어도 마련자는 그대로 유지됩니다.</p>
+                        <p className="mt-1 text-xs text-[#475569]">회람 부서가 처리방안을 문의할 상대입니다. 처리방안이 특채로 바뀌어도 마련자는 그대로 유지됩니다.</p>
                     </div>
                 </div>
 
                 {/* ── v10.1: 회람대상 지정 (기술트랙이면 숨김 — 특채판단 단계에서 지정) ── */}
                 {!form.tech_flag && (
                     <div className={F.sub}>
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#f0f0f0]">
-                            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-[#0a0a0a]">
-                                <Users className="w-4 h-4 shrink-0 text-[#636363]" /> 회람 대상 부서·담당자 선택
-                                <span className="text-xs font-normal text-[#636363]">(문제 성격 따라 제외 — 미선택 부서는 회람 제외로 인쇄)</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#cbd5e1]">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-[#0f172a]">
+                                <Users className="w-4 h-4 shrink-0 text-[#475569]" /> 회람 대상 부서·담당자 선택
+                                <span className="text-xs font-normal text-[#475569]">(문제 성격 따라 제외 — 미선택 부서는 회람 제외로 인쇄)</span>
                             </span>
                             <span className={`${F.pillNeu} tabular-nums`}>{form.routing_depts.length}개 부서</span>
                         </div>
                         <div className="p-4 space-y-2">
                             {routeDepts.length === 0 ? (
-                                <p className="text-xs text-[#636363]">부서 목록을 불러오는 중입니다.</p>
+                                <p className="text-xs text-[#475569]">부서 목록을 불러오는 중입니다.</p>
                             ) : routeDepts.map(d => {
                                 const on = isRouted(d);
                                 const cand = staffOf(d);
                                 const cur = routeOf(d);
                                 return (
-                                    <div key={d} className={`grid grid-cols-1 md:grid-cols-2 gap-2 items-center px-3 py-2 rounded-[6px] border ${on ? 'bg-white border-[#d4d4d4]' : 'bg-[#fafafa] border-[#f0f0f0]'}`}>
-                                        <label className="flex items-center gap-2 text-sm text-[#0a0a0a] cursor-pointer select-none">
+                                    <div key={d} className={`grid grid-cols-1 md:grid-cols-2 gap-2 items-center px-3 py-2 rounded-none border ${on ? 'bg-white border-[#475569]' : 'bg-[#f1f5f9] border-[#cbd5e1]'}`}>
+                                        <label className="flex items-center gap-2 text-sm text-[#0f172a] cursor-pointer select-none">
                                             <input type="checkbox" className={F.check} checked={on} onChange={e => toggleRouteDept(d, e.target.checked)} />
                                             <span className="font-medium">{d}</span>
-                                            {(routingCfg.default_depts || []).includes(d) && <span className="text-xs text-[#636363]">기본</span>}
+                                            {(routingCfg.default_depts || []).includes(d) && <span className="text-xs text-[#475569]">기본</span>}
                                         </label>
                                         <select className={inputCls} disabled={!on} value={cur?.staff_email || ''}
                                             onChange={e => setRouteStaff(d, e.target.value)}>
@@ -1021,11 +1035,11 @@ const NCRCreate = ({ user }) => {
                         {attOpen[1] && (
                             <div className="px-4 pb-4 space-y-4">
                                 {pairs.map((p, i) => (
-                                    <div key={i} className="relative rounded-[6px] border border-[#e6e6e6] p-3">
+                                    <div key={i} className="relative rounded-none border border-[#cbd5e1] p-3">
                                         <div className="flex items-center justify-between mb-2">
-                                            <span className="text-xs font-semibold text-[#636363]">쌍 {i + 1}</span>
+                                            <span className="text-xs font-semibold text-[#475569]">쌍 {i + 1}</span>
                                             <button type="button" onClick={() => setPairs(ps => ps.filter((_, j) => j !== i))}
-                                                className="text-xs font-medium text-[#c4242a] hover:underline flex items-center gap-1">
+                                                className="text-xs font-medium text-[#be123c] hover:underline flex items-center gap-1">
                                                 <Trash2 className="w-3.5 h-3.5" /> 삭제
                                             </button>
                                         </div>
@@ -1084,7 +1098,7 @@ const NCRCreate = ({ user }) => {
                     </button>
                 )}
 
-                <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-[#f0f0f0]">
+                <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-[#cbd5e1]">
                     {(['반려', '발행반려'].includes(editDoc?.status) || !!editDoc?.reject_note) ? (
                         /* Phase 4: 반려 문서 편집 — 수정 저장(작성중 유지) / 재발행 (v10.1: 발행승인 대기로 재진입) */
                         <>
@@ -1113,7 +1127,7 @@ const NCRCreate = ({ user }) => {
                     )}
                 </div>
             </div>
-            <p className="mt-3 text-xs text-[#636363]">작성자: {user?.name} ({user?.company}) · 첨부 이미지는 최대 1280px JPEG로 자동 축소되어 저장됩니다.</p>
+            <p className="mt-3 text-xs text-[#475569]">작성자: {user?.name} ({user?.company}) · 첨부 이미지는 최대 1280px JPEG로 자동 축소되어 저장됩니다.</p>
 
             {/* ── H-② 발행승인 요청 확인창 ──
                 window.confirm이 아니라 화면 안 모달로 만든다(브라우저 확인창은 내용 요약을 못 보여준다).
@@ -1124,15 +1138,16 @@ const NCRCreate = ({ user }) => {
                     <div className={`${F.dialog} max-w-lg`} onClick={e => e.stopPropagation()}>
                         <div className="p-5">
                             <div className="space-y-4">
-                                <div className="text-base font-semibold text-[#0a0a0a]">
+                                <div className="text-base font-semibold text-[#0f172a]">
                                     {isRedoDoc ? '재발행승인 요청' : '발행승인 요청'} — 이대로 승인요청 하시겠습니까?
                                 </div>
-                                <div className="rounded-[8px] border border-[#e6e6e6] bg-white divide-y divide-[#f0f0f0] text-sm">
+                                <div className="rounded-none border border-[#cbd5e1] bg-white divide-y divide-[#cbd5e1] text-sm">
                                     {[
                                         ['NCR 번호', <span key="no" className={F.docNo}>{editDoc ? editDoc.ncr_no : manualNo ? (manualNorm || '—') : nextNo}</span>],
                                         ['업체', form.supplier || '—'],
                                         ['품명', form.item_name || '—'],
                                         ['부적합수량 / 전체', `${form.qty_defect || '—'} / ${form.qty_unknown ? '파악중' : (form.qty_total || '—')}`],
+                                        ['부적합 코드', [form.code, codeMap[form.code], form.code_etc.trim()].filter(Boolean).join(' · ') || '—'],
                                         ['처리방안', form.tech_flag
                                             ? `${dispositionLabel(form.disposition) || '미지정'} — 기술 회신 뒤 특채판단에서 확정`
                                             : (dispositionLabel(form.disposition) || '미지정') + (form.disposition === CONCESSION && form.concession_type ? ` · ${form.concession_type}` : '')],
@@ -1143,12 +1158,12 @@ const NCRCreate = ({ user }) => {
                                                 : '없음')]
                                     ].map(([k, v]) => (
                                         <div key={k} className="flex gap-3 px-3 py-2">
-                                            <span className="w-28 shrink-0 text-xs text-[#636363] pt-0.5">{k}</span>
-                                            <span className="flex-1 min-w-0 text-[#0a0a0a] [overflow-wrap:anywhere]">{v}</span>
+                                            <span className="w-28 shrink-0 text-xs text-[#475569] pt-0.5">{k}</span>
+                                            <span className="flex-1 min-w-0 text-[#0f172a] [overflow-wrap:anywhere]">{v}</span>
                                         </div>
                                     ))}
                                 </div>
-                                <p className="text-xs text-[#636363]">
+                                <p className="text-xs text-[#475569]">
                                     승인요청하면 문서 상태가 <b>{ISSUE_STATUS}</b>가 되어 품질부서장 결재함으로 넘어갑니다. 첨부 {pairCount}쌍 · 도면 {drawings.length}건 · 관련자료 {refDocs.length}건이 함께 저장됩니다.
                                 </p>
                                 {msg && msg.t === 'err' && (

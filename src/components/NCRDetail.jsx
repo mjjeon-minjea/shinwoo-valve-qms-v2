@@ -63,9 +63,9 @@ const ACTION_DOT = {
 
 /* 261223 이력에서 먼저 봐야 할 줄의 점 — 반려 · 재질의 · 품질 결정(끝난 일은 회색) */
 const HISTORY_MARK = {
-    no: { Icon: X, cls: 'bg-[#c4242a] text-white', label: '반려' },
-    ask: { Icon: Undo2, cls: 'bg-[#1d5fbf] text-white', label: '재질의' },
-    ok: { Icon: Check, cls: 'bg-[#1d1f20] text-white', label: '품질 결정' }
+    no: { Icon: X, cls: 'bg-[#be123c] text-white', label: '반려' },
+    ask: { Icon: Undo2, cls: 'bg-[#0369a1] text-white', label: '재질의' },
+    ok: { Icon: Check, cls: 'bg-[#0f172a] text-white', label: '품질 결정' }
 };
 
 /* ── 설정 로드 ──
@@ -189,10 +189,10 @@ const sumCosts = (arr) => costSum(arr).cost;                                    
 const recFlag = (c) => (c?.recovery ? { recovery: true } : {});
 /* 회수(업체 감액·청구) 표시 — 0이면 아무것도 안 그려 회수 없는 문서는 종전 화면 그대로 */
 const RecoveryTag = ({ n }) => (Number(n) > 0
-    ? <span className="inline-block ml-1 px-1.5 py-0.5 rounded bg-[#f5f8fd] border border-[#b9cdea] text-[11px] font-semibold text-[#1d5fbf]">회수 {fmtWon(n)}</span> : null);
-const RecMark = ({ c }) => (c?.recovery ? <span className="text-[11px] font-semibold text-[#1d5fbf] mr-0.5">[회수]</span> : null);
+    ? <span className="inline-block ml-1 px-1.5 py-0.5 rounded-none bg-[#e0f2fe] border border-[#7dd3fc] text-[11px] font-semibold text-[#0369a1]">회수 {fmtWon(n)}</span> : null);
+const RecMark = ({ c }) => (c?.recovery ? <span className="text-[11px] font-semibold text-[#0369a1] mr-0.5">[회수]</span> : null);
 const RecoveryCheck = ({ checked, onChange }) => (
-    <label className="flex items-center gap-0.5 text-xs text-[#636363] shrink-0 whitespace-nowrap" title="업체 감액·청구 등 돌려받는 금액 — 비용 합계에서 빠지고 회수로 따로 집계">
+    <label className="flex items-center gap-0.5 text-xs text-[#475569] shrink-0 whitespace-nowrap" title="업체 감액·청구 등 돌려받는 금액 — 비용 합계에서 빠지고 회수로 따로 집계">
         <input type="checkbox" checked={!!checked} onChange={e => onChange(e.target.checked)} />회수
     </label>
 );
@@ -201,7 +201,7 @@ const RecoveryCheck = ({ checked, onChange }) => (
 const CostRows = ({ rows, setRows, addLabel, placeholder, showDept, inputCls }) => (<>
     {rows.map((c, i) => (
         <div key={i} className="flex gap-2 items-center">
-            {showDept && <span className="text-xs text-[#636363] w-16 shrink-0 truncate" title={c.dept || ''}>{c.dept || '직접입력'}</span>}
+            {showDept && <span className="text-xs text-[#475569] w-16 shrink-0 truncate" title={c.dept || ''}>{c.dept || '직접입력'}</span>}
             <input className={inputCls} placeholder={placeholder} value={c.label}
                 onChange={e => setRows(p => p.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
             <input className={inputCls + ' max-w-[150px] text-right'} placeholder="금액" inputMode="numeric" value={fmtAmt(c.amount)}
@@ -211,15 +211,15 @@ const CostRows = ({ rows, setRows, addLabel, placeholder, showDept, inputCls }) 
                     return { ...x, amount: digits, note };
                 }))} />
             <RecoveryCheck checked={c.recovery} onChange={v => setRows(p => p.map((x, j) => j === i ? { ...x, recovery: v } : x))} />
-            <button type="button" onClick={() => setRows(p => p.filter((_, j) => j !== i))} className="text-[#636363] hover:text-[#c4242a] px-1">✕</button>
+            <button type="button" onClick={() => setRows(p => p.filter((_, j) => j !== i))} className="text-[#475569] hover:text-[#be123c] px-1">✕</button>
         </div>
     ))}
-    {rows.some(c => c.note) && <div className="text-xs text-[#92400e]">⚠ {rows.find(c => c.note).note}</div>}
+    {rows.some(c => c.note) && <div className="text-xs text-[#b45309]">⚠ {rows.find(c => c.note).note}</div>}
     <div className="flex items-center justify-between">
-        <button type="button" onClick={() => setRows(p => [...p, { label: '', amount: '', dept: '' }])} className="text-xs font-semibold text-[#1d5fbf]">{addLabel}</button>
-        <div className="text-sm font-semibold text-[#0a0a0a]">합계 {fmtWon(sumCosts(rows))}<RecoveryTag n={costSum(rows).recovery} /></div>
+        <button type="button" onClick={() => setRows(p => [...p, { label: '', amount: '', dept: '' }])} className="text-xs font-semibold text-[#0369a1]">{addLabel}</button>
+        <div className="text-sm font-semibold text-[#0f172a]">합계 {fmtWon(sumCosts(rows))}<RecoveryTag n={costSum(rows).recovery} /></div>
     </div>
-    <div className="text-xs text-[#636363]">숫자만 입력됩니다 · 항목당 최대 {MAX_AMOUNT_LABEL}원</div>
+    <div className="text-xs text-[#475569]">숫자만 입력됩니다 · 항목당 최대 {MAX_AMOUNT_LABEL}원</div>
 </>);
 
 /* 결재 패널 공통 틀.
@@ -233,21 +233,21 @@ const AttView = ({ a, open, onView }) => (
     <div>
         <a href={attUrl(a)} target="_blank" rel="noreferrer" onClick={onView?.(a)} className={`block ${F.fileLink}`}>{a.name}</a>
         {isPdfAtt(a) && attUrl(a)   /* 주소가 비면 iframe 이 이 화면 자체를 불러오므로 그리지 않는다 */
-            ? <details open={open} className="mt-1"><summary className="text-xs text-[#636363] cursor-pointer select-none">PDF 보기</summary>
-                <iframe src={`${attUrl(a)}#toolbar=0&navpanes=0&view=FitH`} title={a.name} className="w-full rounded border border-[#e6e6e6] bg-white" style={{ height: '70vh', minHeight: 480 }} /></details>
-            : open && isImageAtt(a) ? <img src={attUrl(a)} alt={a.name} className="mt-1 max-w-full rounded border border-[#e6e6e6]" /> : null}
+            ? <details open={open} className="mt-1"><summary className="text-xs text-[#475569] cursor-pointer select-none">PDF 보기</summary>
+                <iframe src={`${attUrl(a)}#toolbar=0&navpanes=0&view=FitH`} title={a.name} className="w-full rounded-none border border-[#cbd5e1] bg-white" style={{ height: '70vh', minHeight: 480 }} /></details>
+            : open && isImageAtt(a) ? <img src={attUrl(a)} alt={a.name} className="mt-1 max-w-full rounded-none border border-[#cbd5e1]" /> : null}
     </div>
 );
 
 const Panel = ({ title, children, footer, onSubmit, submitLabel, color, needComment, commentLabel,
     comment, setComment, saving, onCancel, inputCls, btnO, btnP }) => (
     <div className={`${F.raised} p-4 space-y-3`}>
-        <div className="text-sm font-semibold text-[#0a0a0a]">{title}</div>
+        <div className="text-sm font-semibold text-[#0f172a]">{title}</div>
         {children}
-        <label className="block text-xs text-[#636363]">의견 {commentLabel || (needComment ? '(필수)' : '(선택)')}</label>
+        <label className="block text-xs text-[#475569]">의견 {commentLabel || (needComment ? '(필수)' : '(선택)')}</label>
         <textarea rows={3} value={comment} onChange={e => setComment(e.target.value)} className={inputCls}
             placeholder={needComment ? '사유를 입력하세요 (필수)' : '의견을 입력하세요 (생략 가능)'} />
-        <p className="text-xs text-[#636363]">쓰는 글은 이 PC 브라우저에 자동 저장됩니다. 창이 닫혀도 다시 열면 이어서 쓸 수 있습니다(첨부는 제외).</p>
+        <p className="text-xs text-[#475569]">쓰는 글은 이 PC 브라우저에 자동 저장됩니다. 창이 닫혀도 다시 열면 이어서 쓸 수 있습니다(첨부는 제외).</p>
         {footer}
         <div className="flex justify-end gap-2">
             <button onClick={onCancel} disabled={saving} className={btnO}>취소</button>
@@ -1087,12 +1087,12 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     /* 10-07(080) 기술 검토 증거자료(첨부#6) 칸 — 담당·부서장 패널 공용. 특채 요청서(#5) 칸과 같은 UI·같은 저장소(ncr_attachments, category 6).
        부서장 패널에서는 담당이 올린 것이 「기존 첨부」로 보이고 PDF 는 펼쳐 볼 수 있다. */
     const techBox = (
-        <div className="rounded-[6px] border border-[#e6e6e6] bg-white p-3 space-y-2" data-tech-att>
-            <div className="text-xs font-semibold text-[#0a0a0a]">기술 검토 증거자료 첨부 <span className="font-normal text-[#636363]">— 선택 (자료가 없으면 검토 의견에 근거를 적어 주세요)</span></div>
-            <p className="text-xs text-[#636363]">시험·검토 근거 자료. 형식 제한 없음, 파일당 20MB(이미지는 자동 축소). PDF 는 화면에서 바로 볼 수 있습니다.</p>
+        <div className="rounded-none border border-[#cbd5e1] bg-white p-3 space-y-2" data-tech-att>
+            <div className="text-xs font-semibold text-[#0f172a]">기술 검토 증거자료 첨부 <span className="font-normal text-[#475569]">— 선택 (자료가 없으면 검토 의견에 근거를 적어 주세요)</span></div>
+            <p className="text-xs text-[#475569]">시험·검토 근거 자료. 형식 제한 없음, 파일당 20MB(이미지는 자동 축소). PDF 는 화면에서 바로 볼 수 있습니다.</p>
             {techDocs.length > 0 && (
                 <div className="space-y-1">
-                    <div className="text-xs font-semibold text-[#636363]">기존 첨부 {techDocs.length}건</div>
+                    <div className="text-xs font-semibold text-[#475569]">기존 첨부 {techDocs.length}건</div>
                     {techDocs.map((a, i) => <AttView key={a.id ?? i} a={a} />)}
                 </div>
             )}
@@ -1102,15 +1102,15 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <div key={i} className="relative">
                             {isImageAtt(a)
                                 ? <img src={attUrl(a)} alt={a.name} className={F.thumb} />
-                                : <div className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-1 rounded-[6px] border border-[#e6e6e6] bg-[#fafafa] px-1">
-                                    <FileIcon className="w-6 h-6 text-[#636363]" />
-                                    <span className="text-[11px] text-[#636363] tabular-nums truncate max-w-full">{a.name}</span>
+                                : <div className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-1 rounded-none border border-[#cbd5e1] bg-[#f1f5f9] px-1">
+                                    <FileIcon className="w-6 h-6 text-[#475569]" />
+                                    <span className="text-[11px] text-[#475569] tabular-nums truncate max-w-full">{a.name}</span>
                                 </div>}
                             <button type="button" onClick={() => setTechAtts(l => l.filter((_, j) => j !== i))}
                                 className={F.rmBtn}>
                                 <Trash2 className="w-3 h-3" />
                             </button>
-                            <div className="text-[11px] text-[#636363] tabular-nums truncate mt-0.5">{a.name}</div>
+                            <div className="text-[11px] text-[#475569] tabular-nums truncate mt-0.5">{a.name}</div>
                         </div>
                     ))}
                 </div>
@@ -1127,8 +1127,8 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     const deptStaffExtra = (
         <div className="space-y-3">
             {dispTargets.length > 0 && (
-                <div className="rounded-[6px] border border-[#fde68a] bg-[#fffbeb] p-3 space-y-2">
-                    <label className="flex items-center gap-2 text-sm font-semibold text-[#92400e]">
+                <div className="rounded-none border border-[#f59e0b] bg-[#fef3c7] p-3 space-y-2">
+                    <label className="flex items-center gap-2 text-sm font-semibold text-[#b45309]">
                         <input type="checkbox" checked={dispReqOn}
                             onChange={e => { setDispReqOn(e.target.checked); if (e.target.checked && !dispReqTo) setDispReqTo(dispTargets[0]); }} />
                         처분방안 변경 · 특채 요청
@@ -1138,17 +1138,17 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             <option value="">— 선택 —</option>
                             {dispTargets.map(d => <option key={d} value={d}>{d}</option>)}
                         </select>
-                        <p className="text-xs text-[#92400e]">현재 <b>{dispositionLabel(report.disposition) || '미정'}</b> → 변경 요청. 위 검토 의견이 변경 사유로 함께 전달됩니다.</p>
-                        {dispReqTo === CONCESSION && <p className="text-xs font-semibold text-[#3d3d3d]">특채 요청입니다 — 특채 유형은 품질보증부가 수락하면서 정합니다. 요청 사유(불량 정도·사용 가능 판단 근거)를 검토 의견에 구체적으로 적어 주십시오.</p>}
+                        <p className="text-xs text-[#b45309]">현재 <b>{dispositionLabel(report.disposition) || '미정'}</b> → 변경 요청. 위 검토 의견이 변경 사유로 함께 전달됩니다.</p>
+                        {dispReqTo === CONCESSION && <p className="text-xs font-semibold text-[#334155]">특채 요청입니다 — 특채 유형은 품질보증부가 수락하면서 정합니다. 요청 사유(불량 정도·사용 가능 판단 근거)를 검토 의견에 구체적으로 적어 주십시오.</p>}
                         {/* ── 09-02 특채 요청서(933-16, 첨부#5) — 특채 요청이면 서명본 첨부 필수(차장 확정).
                             H-③ 처리확인 증빙(#4) 칸과 같은 UI·같은 저장소(ncr_attachments, category 5). ── */}
                         {dispReqTo === CONCESSION && (
-                            <div className="rounded-[6px] border border-[#e6e6e6] bg-white p-3 space-y-2" data-req-att>
-                                <div className="text-xs font-semibold text-[#0a0a0a]">특채 요청서(933-16) 첨부 — 필수</div>
-                                <p className="text-xs text-[#636363]">서명 완료본 스캔 — PDF 또는 사진만(PDF 권장), 파일당 20MB(이미지는 자동 축소)</p>
+                            <div className="rounded-none border border-[#cbd5e1] bg-white p-3 space-y-2" data-req-att>
+                                <div className="text-xs font-semibold text-[#0f172a]">특채 요청서(933-16) 첨부 — 필수</div>
+                                <p className="text-xs text-[#475569]">서명 완료본 스캔 — PDF 또는 사진만(PDF 권장), 파일당 20MB(이미지는 자동 축소)</p>
                                 {reqDocs.length > 0 && (
                                     <div className="space-y-1">
-                                        <div className="text-xs font-semibold text-[#636363]">기존 첨부 {reqDocs.length}건</div>
+                                        <div className="text-xs font-semibold text-[#475569]">기존 첨부 {reqDocs.length}건</div>
                                         {reqDocs.map((a, i) => (
                                             <a key={a.id ?? i} href={attUrl(a)} target="_blank" rel="noreferrer" onClick={viewClick(a, reqDocs)} className={`block ${F.fileLink}`}>{a.name}</a>
                                         ))}
@@ -1160,15 +1160,15 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                             <div key={i} className="relative">
                                                 {isImageAtt(a)
                                                     ? <img src={attUrl(a)} alt={a.name} className={F.thumb} />
-                                                    : <div className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-1 rounded-[6px] border border-[#e6e6e6] bg-[#fafafa] px-1">
-                                                        <FileIcon className="w-6 h-6 text-[#636363]" />
-                                                        <span className="text-[11px] text-[#636363] tabular-nums truncate max-w-full">{a.name}</span>
+                                                    : <div className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-1 rounded-none border border-[#cbd5e1] bg-[#f1f5f9] px-1">
+                                                        <FileIcon className="w-6 h-6 text-[#475569]" />
+                                                        <span className="text-[11px] text-[#475569] tabular-nums truncate max-w-full">{a.name}</span>
                                                     </div>}
                                                 <button type="button" onClick={() => setReqAtts(l => l.filter((_, j) => j !== i))}
                                                     className={F.rmBtn}>
                                                     <Trash2 className="w-3 h-3" />
                                                 </button>
-                                                <div className="text-[11px] text-[#636363] tabular-nums truncate mt-0.5">{a.name}</div>
+                                                <div className="text-[11px] text-[#475569] tabular-nums truncate mt-0.5">{a.name}</div>
                                             </div>
                                         ))}
                                     </div>
@@ -1178,19 +1178,19 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                     <Plus className="w-3.5 h-3.5" /> 파일 추가
                                     <input type="file" multiple accept="application/pdf,image/*" className="hidden" onChange={addReqFiles} />
                                 </label>
-                                {reqErr && <div className="text-xs text-[#c4242a]">{reqErr}</div>}
+                                {reqErr && <div className="text-xs text-[#be123c]">{reqErr}</div>}
                             </div>
                         )}
                     </>)}
-                    <p className="text-xs text-[#636363]">부서장이 승인하면 부서 공식 의견으로 품질보증부에 전달됩니다. 품질보증부는 <b>수락 · 거절 · 반송</b> 중 하나로 판단하며, 특채로 수락된 건은 품질부서장 최종승인을 받습니다. 회수·재발행 없이 이 문서에 이력으로 남습니다.</p>
+                    <p className="text-xs text-[#475569]">부서장이 승인하면 부서 공식 의견으로 품질보증부에 전달됩니다. 품질보증부는 <b>수락 · 거절 · 반송</b> 중 하나로 판단하며, 특채로 수락된 건은 품질부서장 최종승인을 받습니다. 회수·재발행 없이 이 문서에 이력으로 남습니다.</p>
                 </div>
             )}
-            <div className="rounded-[6px] border border-[#e6e6e6] bg-white p-3 space-y-2">
-                <label className="flex items-center gap-2 text-sm font-semibold text-[#0a0a0a]">
+            <div className="rounded-none border border-[#cbd5e1] bg-white p-3 space-y-2">
+                <label className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]">
                     <input type="checkbox" checked={deptCostOn} onChange={e => setDeptCostOn(e.target.checked)} />
                     품질비용 있음
                 </label>
-                <p className="text-xs text-[#636363]">강제가 아닙니다 — 검토 의견에 적으셔도 됩니다</p>
+                <p className="text-xs text-[#475569]">강제가 아닙니다 — 검토 의견에 적으셔도 됩니다</p>
                 {deptCostOn && <CostRows rows={deptCosts} setRows={setDeptCosts} addLabel="＋ 항목 추가" placeholder="항목명 (예: 주물비)" inputCls={inputCls} />}
             </div>
         </div>
@@ -1200,10 +1200,10 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
     const qaExtra = (
         <div className="space-y-3">
             {pendingDispReqs.map(({ dept, req }) => (
-                <div key={dept} className="rounded-[6px] border border-[#fde68a] bg-[#fffbeb] p-3 space-y-1.5">
-                    <div className="text-sm font-semibold text-[#92400e]">⚠ 처분방안 변경 요청 — {dept} {req.by}</div>
-                    <div className="text-sm font-semibold text-[#0a0a0a]">{dispositionLabel(report.disposition) || '—'}&nbsp; → &nbsp;{dispositionLabel(req.to)}</div>
-                    <div className="text-sm text-[#3d3d3d] whitespace-pre-wrap">&ldquo;{req.note}&rdquo;</div>
+                <div key={dept} className="rounded-none border border-[#f59e0b] bg-[#fef3c7] p-3 space-y-1.5">
+                    <div className="text-sm font-semibold text-[#b45309]">⚠ 처분방안 변경 요청 — {dept} {req.by}</div>
+                    <div className="text-sm font-semibold text-[#0f172a]">{dispositionLabel(report.disposition) || '—'}&nbsp; → &nbsp;{dispositionLabel(req.to)}</div>
+                    <div className="text-sm text-[#334155] whitespace-pre-wrap">&ldquo;{req.note}&rdquo;</div>
                     <div className="flex gap-5 text-sm pt-0.5">
                         {['수락', '거절', '반송'].map(v => (
                             <label key={v} className="flex items-center gap-1.5">
@@ -1212,25 +1212,25 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             </label>
                         ))}
                     </div>
-                    {dispDecisions[dept] === '거절' && <p className="text-xs text-[#c4242a]">거절 — 처리방안은 그대로 두고 회람을 계속합니다. 거절 사유를 아래 종합검토 의견에 반드시 적어 주세요.</p>}
-                    {dispDecisions[dept] === '반송' && <p className="text-xs text-[#92400e]">반송 — {dept}로 되돌려 다시 회신받습니다. 문서는 회람중으로 돌아가며 다른 부서 회신은 그대로 유지됩니다.</p>}
+                    {dispDecisions[dept] === '거절' && <p className="text-xs text-[#be123c]">거절 — 처리방안은 그대로 두고 회람을 계속합니다. 거절 사유를 아래 종합검토 의견에 반드시 적어 주세요.</p>}
+                    {dispDecisions[dept] === '반송' && <p className="text-xs text-[#b45309]">반송 — {dept}로 되돌려 다시 회신받습니다. 문서는 회람중으로 돌아가며 다른 부서 회신은 그대로 유지됩니다.</p>}
                 </div>
             ))}
             {/* 특채요청서 검토 — 담당자가 유형을 판단해 부서장 5갈래 결재로 상신 */}
             {dispConcOn && (
-                <div className="rounded-[6px] border border-[#e6e6e6] bg-[#fafafa] p-3 space-y-1.5">
-                    <div className="text-sm font-semibold text-[#3d3d3d]">특채요청서 검토 — 특채 유형 판단 (필수)</div>
+                <div className="rounded-none border border-[#cbd5e1] bg-[#f1f5f9] p-3 space-y-1.5">
+                    <div className="text-sm font-semibold text-[#334155]">특채요청서 검토 — 특채 유형 판단 (필수)</div>
                     <select value={concPick} onChange={e => setConcPick(e.target.value)} className={inputCls} aria-label="특채 유형">
                         <option value="">— 선택 —</option>
                         {(settings?.concession_types || []).map(c => <option key={c} value={c}>{concessionTypeLabel(c)}</option>)}
                     </select>
-                    <p className="text-xs text-[#3d3d3d]">담당자가 요청서와 근거를 검토해 유형을 판단합니다. 상신 뒤 품질부서장이 기술검토·품질판단·승인불가·내부 재검토·요청 부서 보완 중 하나로 결재합니다.</p>
+                    <p className="text-xs text-[#334155]">담당자가 요청서와 근거를 검토해 유형을 판단합니다. 상신 뒤 품질부서장이 기술검토·품질판단·승인불가·내부 재검토·요청 부서 보완 중 하나로 결재합니다.</p>
                 </div>
             )}
             {!dispConcOn && (
-                <div className="rounded-[6px] border border-[#e6e6e6] bg-white p-3 space-y-2">
-                    <div className="text-xs font-semibold text-[#0a0a0a]">★ 1차 · 처리방안 비용 확정</div>
-                    <p className="text-xs text-[#636363]">부서·항목별로 나눠 입력하면 합계가 자동 산출됩니다</p>
+                <div className="rounded-none border border-[#cbd5e1] bg-white p-3 space-y-2">
+                    <div className="text-xs font-semibold text-[#0f172a]">★ 1차 · 처리방안 비용 확정</div>
+                    <p className="text-xs text-[#475569]">부서·항목별로 나눠 입력하면 합계가 자동 산출됩니다</p>
                     <CostRows rows={stage1Items} setRows={setStage1Items} addLabel="＋ 항목 추가" placeholder="항목명 (예: 주물비)" showDept inputCls={inputCls} />
                     {sumCosts(stage1Items) === 0 && (
                         <input className={inputCls} placeholder="0원 사유 (예: 불채용(반송) — 당사 비용 발생 없음) — 필수" value={zeroWhy} onChange={e => setZeroWhy(e.target.value)} />
@@ -1240,10 +1240,10 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
             {/* 09-02 특채 요청서(933-16, 첨부#5) — 종합검토가 요청서를 바로 열어볼 수 있게 목록만 보인다(차단 없음).
                 시공 전에 올라온 특채 요청은 요청서가 없으므로 회색 안내만 남긴다. */}
             {(reqDocs.length > 0 || pendingDispReqs.some(({ req }) => req.to === CONCESSION)) && (
-                <div className="rounded-[6px] border border-[#e6e6e6] bg-white p-3 space-y-1">
-                    <div className="text-xs font-semibold text-[#0a0a0a]">특채 요청서(933-16) {reqDocs.length > 0 && <span className="font-normal text-[#636363]">{reqDocs.length}건</span>}</div>
+                <div className="rounded-none border border-[#cbd5e1] bg-white p-3 space-y-1">
+                    <div className="text-xs font-semibold text-[#0f172a]">특채 요청서(933-16) {reqDocs.length > 0 && <span className="font-normal text-[#475569]">{reqDocs.length}건</span>}</div>
                     {reqDocs.length === 0
-                        ? <p className="text-xs text-[#636363]">특채 요청서 없음(시공 전 요청)</p>
+                        ? <p className="text-xs text-[#475569]">특채 요청서 없음(시공 전 요청)</p>
                         : reqDocs.map((a, i) => <AttView key={a.id ?? i} a={a} open onView={x => viewClick(x, reqDocs)} />) /* 10-07(080) PDF·사진은 링크 아래에 바로 펼쳐 보인다 */}
                 </div>
             )}
@@ -1257,7 +1257,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
             onMouseUp={e => { if (e.target !== e.currentTarget) scrimDown.current = false; }}
             onClick={e => { if (scrimDown.current && e.target === e.currentTarget) onClose(); scrimDown.current = false; }}>
             <div className={view ? `${F.dialog} max-w-3xl 2xl:shrink-0` : `${F.dialog} max-w-3xl`} onClick={e => e.stopPropagation()}>
-                <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-[#e6e6e6] sticky top-0 bg-white z-10">
+                <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-[#cbd5e1] sticky top-0 bg-white z-10">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         <span className={`${F.docNo} text-base`}>{report.ncr_no}</span>
                         <span className={`${STATUS_BADGE[report.status] || STATUS_BADGE['작성중']}`}>{statusLabel(report.status)}</span>
@@ -1277,130 +1277,130 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
 
                 <div className="p-4 sm:p-6 space-y-5">
                     {newFlow && report.reject_note && report.status === '작성중' && (
-                        <div className={F.alert}>↩ {report.reject_note} — 작성 화면(이어쓰기)에서 보완 후 재상신하세요.</div>
+                        <div className={`${F.alert} whitespace-pre-wrap`}>↩ {report.reject_note} — 작성 화면(이어쓰기)에서 보완 후 재상신하세요.</div>
                     )}
                     {/* v10.2 G-⑧ — 종전 문구는 「통계 제외」라고 단언했으나 무효를 빼는 집계 코드는 어디에도 없다.
                         결재함 「완료」 탭에도 그대로 포함된다(F #72 실측). 사실대로 「직접 걸러내야 한다」로 고친다. */}
                     {newFlow && report.status === '무효' && (
                         <div className={F.info}>
-                            즉시종결(무효) — {report.void_note || '사유 미기재'} · 넘버링 유지
-                            <span className="block text-xs text-[#636363]">통계에서 자동으로 빠지지는 않습니다 — 집계할 때 부적합 대장(엑셀)의 「상태」 열에서 <b>무효</b>를 직접 걸러내십시오.</span>
+                            즉시종결(무효) — <span className="whitespace-pre-wrap">{report.void_note || '사유 미기재'}</span> · 넘버링 유지
+                            <span className="block text-xs text-[#475569]">통계에서 자동으로 빠지지는 않습니다 — 집계할 때 부적합 대장(엑셀)의 「상태」 열에서 <b>무효</b>를 직접 걸러내십시오.</span>
                         </div>
                     )}
 
                     {/* 261223 긴급회의 — 회람 받는 부서가 앞 단계 결정을 제목처럼 먼저 보게 한다 */}
                     {decided.length > 0 && (
-                        <div className="rounded-[8px] bg-[#fffbeb] border border-[#fde68a] px-4 py-3 space-y-2.5">
-                            <div className="text-xs font-semibold text-[#3d3d3d]">앞에서 결정된 내용</div>
+                        <div className="rounded-none bg-[#fef3c7] border border-[#f59e0b] px-4 py-3 space-y-2.5">
+                            <div className="text-xs font-semibold text-[#334155]">앞에서 결정된 내용</div>
                             {decided.map(d => (
                                 <div key={d.dept}>
                                     <div className="flex flex-wrap items-baseline gap-x-2">
-                                        <span className="text-sm font-semibold text-[#3d3d3d]">{d.dept}</span>
-                                        <span className={`text-xl font-bold ${d.no ? 'text-[#c4242a]' : 'text-[#0a0a0a]'}`}>{d.verdict}</span>
-                                        <span className="text-xs text-[#3d3d3d]">{d.by} · {fmtDT(d.at)}</span>
+                                        <span className="text-sm font-semibold text-[#334155]">{d.dept}</span>
+                                        <span className={`text-xl font-bold ${d.no ? 'text-[#be123c]' : 'text-[#0f172a]'}`}>{d.verdict}</span>
+                                        <span className="text-xs text-[#334155]">{d.by} · {fmtDT(d.at)}</span>
                                     </div>
-                                    {d.text && <div className="text-sm text-[#0a0a0a] whitespace-pre-wrap">{d.text}</div>}
+                                    {d.text && <div className="text-sm text-[#0f172a] whitespace-pre-wrap">{d.text}</div>}
                                 </div>
                             ))}
-                            {techRejected(report) && <div className="text-sm font-semibold text-[#c4242a]">⚠ 응용기술팀이 반려한 방법은 승인된 것이 아닙니다.</div>}
+                            {techRejected(report) && <div className="text-sm font-semibold text-[#be123c]">⚠ 응용기술팀이 반려한 방법은 승인된 것이 아닙니다.</div>}
                         </div>
                     )}
                     <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-sm">
                         <div><div className={F.k}>발생일</div><div className={F.v}>{report.occur_date || report.date || '—'}</div></div>
-                        <div><div className={F.k}>업체(발생처)</div><div className={F.v}>{report.supplier}{report.supplier_code ? <span className="ml-1 text-[11px] tabular-nums text-[#636363]">{report.supplier_code}</span> : null}</div></div>
+                        <div><div className={F.k}>업체(발생처)</div><div className={F.v}>{report.supplier}{report.supplier_code ? <span className="ml-1 text-[11px] tabular-nums text-[#475569]">{report.supplier_code}</span> : null}</div></div>
                         <div><div className={F.k}>도면번호</div><div className={F.v}>{report.drawing_no || '—'}</div></div>
-                        <div className="col-span-2"><div className={F.k}>품명</div><div className={F.v}>{report.item_name}{report.item_code ? <span className="ml-1 text-[11px] tabular-nums text-[#636363]">{report.item_code}</span> : null}</div></div>
-                        <div><div className={F.k}>수량 (부적합/전체)</div><div className="text-sm text-[#0a0a0a] tabular-nums"><span className="text-[#c4242a] font-semibold">{report.qty_defect}</span> / {report.qty_unknown ? '파악중' : report.qty_total}</div></div>
-                        <div><div className={F.k}>부적합 코드</div><div className={F.v}>{report.code ? `${report.code} — ${settings?.codes?.[report.code] || ''}` : '—'}</div></div>
-                        <div><div className={F.k}>처리방안</div><div className={F.v}>{dispositionShown(report) || '—'}{report.concession_type ? ` (${report.concession_type})` : ''}{hasDispChange(report) ? <span className="ml-1 text-xs font-normal text-[#636363]">({dispPrevLabel(report)}에서 변경)</span> : null}</div></div>
+                        <div className="col-span-2"><div className={F.k}>품명</div><div className={F.v}>{report.item_name}{report.item_code ? <span className="ml-1 text-[11px] tabular-nums text-[#475569]">{report.item_code}</span> : null}</div></div>
+                        <div><div className={F.k}>수량 (부적합/전체)</div><div className="text-sm text-[#0f172a] tabular-nums"><span className="text-[#be123c] font-semibold">{report.qty_defect}</span> / {report.qty_unknown ? '파악중' : report.qty_total}</div></div>
+                        <div><div className={F.k}>부적합 코드</div><div className={F.v}>{[report.code, settings?.codes?.[report.code], report.code_etc].filter(Boolean).join(' — ') || '—'}</div></div>
+                        <div><div className={F.k}>처리방안</div><div className={F.v}>{dispositionShown(report) || '—'}{report.concession_type ? ` (${report.concession_type})` : ''}{hasDispChange(report) ? <span className="ml-1 text-xs font-normal text-[#475569]">({dispPrevLabel(report)}에서 변경)</span> : null}</div></div>
                         {/* 933-07 Recommended by — 회람 부서가 처리방안을 문의할 상대 */}
-                        <div><div className={F.k}>처리방안 마련자</div><div className={F.v}>{report.disposition_by || '— 미지정 —'}<span className="ml-1 text-xs font-normal text-[#636363]">(품질보증부)</span></div></div>
+                        <div><div className={F.k}>처리방안 마련자</div><div className={F.v}>{report.disposition_by || '— 미지정 —'}<span className="ml-1 text-xs font-normal text-[#475569]">(품질보증부)</span></div></div>
                         <div><div className={F.k}>작성자</div><div className={F.v}>{report.author_name} ({report.author_company})</div></div>
                         {/* 11-17 ⑦ 종이 보고서 칸 — 작성 화면과 같은 이름(found_place · finder · customer_project) */}
                         <div><div className={F.k}>발견장소</div><div className={F.v}>{report.found_place || '—'}</div></div>
                         <div><div className={F.k}>발견자</div><div className={F.v}>{report.finder || '—'}</div></div>
                         <div><div className={F.k}>고객/공사</div><div className={F.v}>{report.customer_project || '—'}</div></div>
                         {/* 11-17 ③ 품질비용 한 칸 — 종결이면 최종 합계, 그 전이면 처리방안(1차) 합계 */}
-                        <div><div className={F.k}>품질비용 합계</div><div className={F.v}>{costTotal != null ? <b>{fmtWon(costTotal)}</b> : '—'}{costTotal != null && <span className="ml-1 text-xs font-normal text-[#636363]">({isClosedDone ? '종결 확정' : hasClosed ? '완료확인 상신' : '처리방안 1차'})</span>}<RecoveryTag n={costRecovery} /></div></div>
+                        <div><div className={F.k}>품질비용 합계</div><div className={F.v}>{costTotal != null ? <b>{fmtWon(costTotal)}</b> : '—'}{costTotal != null && <span className="ml-1 text-xs font-normal text-[#475569]">({isClosedDone ? '종결 확정' : hasClosed ? '완료확인 상신' : '처리방안 1차'})</span>}<RecoveryTag n={costRecovery} /></div></div>
                     </div>
 
                     {/* 11-17 ⑥ 결론 요약 — 종결 건은 결론을 머리 바로 아래에 */}
                     {isClosedDone && (
-                        <div className="text-sm px-4 py-3 rounded-[8px] bg-[#f3fcf6] border border-[#bfe8cc]">
-                            <div className="text-xs font-semibold text-[#04250e] mb-1 flex items-center"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> 결론 요약</div>
+                        <div className="text-sm px-4 py-3 rounded-none bg-[#d1fae5] border border-[#059669]">
+                            <div className="text-xs font-semibold text-[#047857] mb-1 flex items-center"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> 결론 요약</div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 text-[13px] mb-1.5">
-                                <div><span className="text-[#636363]">최종 처리 </span><b className="text-[#0a0a0a]">{dispositionLabel(report.disposition) || '—'}{report.concession_type ? ` (${report.concession_type})` : ''}</b></div>
-                                <div><span className="text-[#636363]">시정조치 </span><b className="text-[#0a0a0a]">{report.closed.car === '유' ? (report.closed.car_no || '유') : (report.closed.car || '—')}</b></div>
-                                <div><span className="text-[#636363]">종결일 </span><b className="text-[#0a0a0a]">{closedAt ? fmtDT(closedAt) : '—'}</b></div>
+                                <div><span className="text-[#475569]">최종 처리 </span><b className="text-[#0f172a]">{dispositionLabel(report.disposition) || '—'}{report.concession_type ? ` (${report.concession_type})` : ''}</b></div>
+                                <div><span className="text-[#475569]">시정조치 </span><b className="text-[#0f172a]">{report.closed.car === '유' ? (report.closed.car_no || '유') : (report.closed.car || '—')}</b></div>
+                                <div><span className="text-[#475569]">종결일 </span><b className="text-[#0f172a]">{closedAt ? fmtDT(closedAt) : '—'}</b></div>
                             </div>
-                            <div className="text-[#0a0a0a] whitespace-pre-wrap">{report.closed.note || '—'}</div>
+                            <div className="text-[#0f172a] whitespace-pre-wrap">{report.closed.note || '—'}</div>
                         </div>
                     )}
                     {/* 11-17 ⑤ 핵심 증거 — 맨 아래 첨부까지 내려가지 않고 바로 열어 본다 */}
                     {keyEvid.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-semibold text-[#636363]">핵심 증거</span>
+                            <span className="font-semibold text-[#475569]">핵심 증거</span>
                             {keyEvid.map(([lbl, a], i) => (
-                                <a key={a.id ?? i} href={attUrl(a)} target="_blank" rel="noreferrer" onClick={viewClick(a, keyEvid.map(k => k[1]))} className="flex items-center gap-1 max-w-full px-2 py-1 rounded border border-[#e6e6e6] bg-white hover:bg-[#fafafa] text-[#1d5fbf]">
-                                    {isImageAtt(a) && attUrl(a) ? <img src={attUrl(a)} alt="" className="w-8 h-6 object-cover rounded" /> : <FileIcon className="w-3.5 h-3.5 shrink-0" />}
-                                    <span className="text-[#636363]">{lbl}</span><span className="tabular-nums truncate">{a.name}</span>
+                                <a key={a.id ?? i} href={attUrl(a)} target="_blank" rel="noreferrer" onClick={viewClick(a, keyEvid.map(k => k[1]))} className="flex items-center gap-1 max-w-full px-2 py-1 rounded-none border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0369a1]">
+                                    {isImageAtt(a) && attUrl(a) ? <img src={attUrl(a)} alt="" className="w-8 h-6 object-cover rounded-none" /> : <FileIcon className="w-3.5 h-3.5 shrink-0" />}
+                                    <span className="text-[#475569]">{lbl}</span><span className="tabular-nums truncate">{a.name}</span>
                                 </a>
                             ))}
                         </div>
                     )}
                     <div>
-                        <div className="text-xs text-[#636363] mb-1">부적합 내용</div>
-                        <div className="text-sm text-[#0a0a0a] bg-[#fafafa] border border-[#e6e6e6] rounded-[8px] px-4 py-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{report.defect_desc || '—'}</div>
+                        <div className="text-xs text-[#475569] mb-1">부적합 내용</div>
+                        <div className="text-sm text-[#0f172a] bg-[#f1f5f9] border border-[#cbd5e1] rounded-none px-4 py-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{report.defect_desc || '—'}</div>
                     </div>
 
                     {newFlow && report.tech_reply && (!decided.some(d => d.dept === '응용기술팀') || techDocs.length > 0) && (
-                        <div className="text-sm px-4 py-3 rounded-[8px] bg-white border border-[#e6e6e6]">
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-1 flex items-center"><FlaskConical className="w-3.5 h-3.5 mr-1" /> {techSettled(report) ? '응용기술팀 회신 (자동 첨부)' : '이전 응용기술팀 회신 — 지금 다시 검토 중입니다'}</div>
-                            <div className="text-[#0a0a0a]">{report.tech_reply.summary}</div>
-                            {techDocs.length > 0 && <div className="mt-2 space-y-1"><div className="text-xs font-semibold text-[#3d3d3d]">증거자료 {techDocs.length}건 (첨부#6)</div>{techDocs.map((a, i) => <AttView key={a.id ?? i} a={a} />)}</div>}
+                        <div className="text-sm px-4 py-3 rounded-none bg-white border border-[#cbd5e1]">
+                            <div className="text-xs font-semibold text-[#0f172a] mb-1 flex items-center"><FlaskConical className="w-3.5 h-3.5 mr-1" /> {techSettled(report) ? '응용기술팀 회신 (자동 첨부)' : '이전 응용기술팀 회신 — 지금 다시 검토 중입니다'}</div>
+                            <div className="text-[#0f172a] whitespace-pre-wrap">{report.tech_reply.summary}</div>
+                            {techDocs.length > 0 && <div className="mt-2 space-y-1"><div className="text-xs font-semibold text-[#334155]">증거자료 {techDocs.length}건 (첨부#6)</div>{techDocs.map((a, i) => <AttView key={a.id ?? i} a={a} />)}</div>}
                         </div>
                     )}
                     {newFlow && report.judge_plan && report.status === '특채승인 대기' && (
-                        <div className="text-sm px-4 py-3 rounded-[8px] bg-white border border-[#e6e6e6]">
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-1">특채 판단 상신 내용</div>
-                            <div className="text-[#0a0a0a]">{report.judge_plan.kind === 'special' ? `특채(Concession)로 진행${report.judge_plan.conc ? ` — ${report.judge_plan.conc}` : ''}` : `일반 처리로 전환 — ${dispositionLabel(report.judge_plan.disp)}`} · 본회람: {(report.judge_plan.depts || []).join('·')}</div>
-                            <div className="text-[#3d3d3d] mt-1 whitespace-pre-wrap">&ldquo;{report.judge_plan.note}&rdquo;</div>
+                        <div className="text-sm px-4 py-3 rounded-none bg-white border border-[#cbd5e1]">
+                            <div className="text-xs font-semibold text-[#0f172a] mb-1">특채 판단 상신 내용</div>
+                            <div className="text-[#0f172a]">{report.judge_plan.kind === 'special' ? `특채(Concession)로 진행${report.judge_plan.conc ? ` — ${report.judge_plan.conc}` : ''}` : `일반 처리로 전환 — ${dispositionLabel(report.judge_plan.disp)}`} · 본회람: {(report.judge_plan.depts || []).join('·')}</div>
+                            <div className="text-[#334155] mt-1 whitespace-pre-wrap">&ldquo;{report.judge_plan.note}&rdquo;</div>
                         </div>
                     )}
 
                     {newFlow && Object.keys(reviews).length > 0 && (
                         <div>
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-2 flex items-center"><Users className="w-3.5 h-3.5 mr-1" /> 부서 회람 현황</div>
+                            <div className="text-xs font-semibold text-[#0f172a] mb-2 flex items-center"><Users className="w-3.5 h-3.5 mr-1" /> 부서 회람 현황</div>
                             {/* 11-17 16:22 차장 지적 — 4칸 표로 「부서장 결재」를 오른쪽 끝에 몰아넣어 글이 끝없이 꺾였다.
                                 회차·부서는 왼쪽, 오른쪽에 의견 배지 → 담당 → 부서장을 위아래로 쌓아 글이 넓게 흐르게 한다(좁은 화면은 위아래로). */}
-                            <div className="border border-[#e6e6e6] rounded-[6px] divide-y divide-[#f0f0f0] text-xs">
+                            <div className="border border-[#cbd5e1] rounded-none divide-y divide-[#cbd5e1] text-xs">
                                 {reviewDisplayRows.map(({ dept: d, row: rv, round, archived }, rowIndex) => (
-                                    <div key={`${d}-${round}-${archived ? 'old' : 'now'}-${rowIndex}`} className={`flex flex-col sm:flex-row gap-2 sm:gap-4 px-3 py-3 ${archived ? 'bg-[#fafafa]' : ''}`}>
+                                    <div key={`${d}-${round}-${archived ? 'old' : 'now'}-${rowIndex}`} className={`flex flex-col sm:flex-row gap-2 sm:gap-4 px-3 py-3 ${archived ? 'bg-[#f1f5f9]' : ''}`}>
                                         <div className="flex sm:flex-col items-center sm:items-start gap-1.5 sm:w-28 shrink-0">
-                                            <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold ${archived ? 'bg-[#eeeeee] text-[#3d3d3d]' : 'bg-[#f5f8fd] text-[#1d5fbf]'}`}>{round}차</span>
-                                            <span className="font-semibold text-[#0a0a0a] whitespace-nowrap">{d}</span>
-                                            {!archived && rv.state === 'wait' && rv.staff_at && <span className="text-[11px] font-semibold text-[#c4242a] whitespace-nowrap">다시 회신 대기</span>}
+                                            <span className={`inline-block px-1.5 py-0.5 rounded-none text-[11px] font-semibold ${archived ? 'bg-[#e2e8f0] text-[#334155]' : 'bg-[#e0f2fe] text-[#0369a1]'}`}>{round}차</span>
+                                            <span className="font-semibold text-[#0f172a] whitespace-nowrap">{d}</span>
+                                            {!archived && rv.state === 'wait' && rv.staff_at && <span className="text-[11px] font-semibold text-[#be123c] whitespace-nowrap">다시 회신 대기</span>}
                                         </div>
                                         <div className="flex-1 min-w-0 space-y-1.5">
-                                            {rv.state === 'skip' ? <span className="text-[#c9ccd1] tracking-widest">회 람 제 외</span> : (<>
+                                            {rv.state === 'skip' ? <span className="text-[#94a3b8] tracking-widest">회 람 제 외</span> : (<>
                                                 {rv.staff_at && (
                                                     <div className="flex flex-wrap gap-y-1">
-                                                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold mr-1 ${rv.opinion === 'reject' ? 'bg-[#ffedea] text-[#c4242a]' : 'bg-[#f3fcf6] text-[#247b50]'}`}>{rv.opinion === 'reject' ? '반려 의견' : '승인 의견'}</span>
+                                                        <span className={`inline-block px-1.5 py-0.5 rounded-none text-[11px] font-semibold mr-1 ${rv.opinion === 'reject' ? 'bg-[#ffe4e6] text-[#be123c]' : 'bg-[#d1fae5] text-[#047857]'}`}>{rv.opinion === 'reject' ? '반려 의견' : '승인 의견'}</span>
                                                             {/* B-20 — 처분방안 변경 요청 배지 (수락·거절 결과까지 표시) */}
                                                             {rv.disp_req && (
-                                                                <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold mr-1 border ${rv.disp_req.resolved === '수락' ? 'bg-[#f3fcf6] text-[#247b50] border-[#bfe8cc]' : rv.disp_req.resolved === '거절' ? 'bg-[#f5f5f5] text-[#636363] border-[#d4d4d4]' : 'bg-[#fffbeb] text-[#92400e] border-[#fde68a]'}`}>
+                                                                <span className={`inline-block px-1.5 py-0.5 rounded-none text-[11px] font-semibold mr-1 border ${rv.disp_req.resolved === '수락' ? 'bg-[#d1fae5] text-[#047857] border-[#059669]' : rv.disp_req.resolved === '거절' ? 'bg-[#e2e8f0] text-[#475569] border-[#475569]' : 'bg-[#fef3c7] text-[#b45309] border-[#f59e0b]'}`}>
                                                                     {rv.disp_req.resolved === '수락' ? '변경 수락' : rv.disp_req.resolved === '거절' ? '변경 거절' : '처분방안 변경 요청'}
                                                                 </span>
                                                             )}
                                                             {rv.disp_req?.qa_review?.concession_type && (
-                                                                <span className="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold mr-1 border bg-[#fafafa] text-[#3d3d3d] border-[#e6e6e6]">
+                                                                <span className="inline-block px-1.5 py-0.5 rounded-none text-[11px] font-semibold mr-1 border bg-[#f1f5f9] text-[#334155] border-[#cbd5e1]">
                                                                     특채 유형 {concessionTypeLabel(rv.disp_req.qa_review.concession_type)}{report.concession_type ? '' : ' (잠정)'}
                                                                 </span>
                                                             )}
                                                             {/* 11-17 ④ 몇 차 회람이 어느 처리방안 안에 대한 의견인지 — 지난 차수는 차수 시작 때 찍은 disp, 없으면(1차·옛 문서) 첫 처리방안 폴백.
                                                                 현 차수도 차수 시작 때 찍은 disp/conc 가 있으면 그것(최종반려 뒤 2차 특채 의견에 「현 안 폐기」가 붙던 것), 없으면 report.disposition */}
                                                             {(archived || rv.review_rounds?.length > 0) && (
-                                                                <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold mr-1 border ${archived ? 'bg-[#f5f5f5] text-[#3d3d3d] border-[#d4d4d4]' : 'bg-[#f5f8fd] text-[#1d5fbf] border-[#b9cdea]'}`}>
+                                                                <span className={`inline-block px-1.5 py-0.5 rounded-none text-[11px] font-semibold mr-1 border ${archived ? 'bg-[#e2e8f0] text-[#334155] border-[#475569]' : 'bg-[#e0f2fe] text-[#0369a1] border-[#7dd3fc]'}`}>
                                                                     {archived ? `이전 안 「${reviewedDispLabel(rv, report)}」에 대한 의견`
                                                                         : `현 안 「${rv.disp != null ? reviewedDispLabel(rv, report) : `${dispositionLabel(report.disposition) || '미정'}${report.concession_type ? ` · ${report.concession_type}` : ''}`}」에 대한 의견`}
                                                                 </span>
@@ -1408,41 +1408,41 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                                     </div>
                                                 )}
                                                 <div className="flex gap-2">
-                                                    <span className="w-20 shrink-0 font-semibold text-[#636363] whitespace-nowrap">{rv.staff_name || '담당'}</span>
-                                                    <div className="flex-1 min-w-0 text-[#0a0a0a] leading-relaxed">
+                                                    <span className="w-20 shrink-0 font-semibold text-[#475569] whitespace-nowrap">{rv.staff_name || '담당'}</span>
+                                                    <div className="flex-1 min-w-0 text-[#0f172a] leading-relaxed">
                                                         {rv.staff_at ? (<>
-                                                            {techSummary && rv.staff_cmt === techSummary ? <span className="text-[#3d3d3d]">{TECH_REF}</span> : <span className="whitespace-pre-wrap">{rv.staff_cmt}</span>}
+                                                            {techSummary && rv.staff_cmt === techSummary ? <span className="text-[#334155]">{TECH_REF}</span> : <span className="whitespace-pre-wrap">{rv.staff_cmt}</span>}
                                                             {/* 11-17 ⑤ 「특채 요청서 첨부」 글에 실제 첨부 링크 — 올린 담당이 맞는 것 우선, 없으면 전부 */}
                                                             {rv.disp_req?.to === CONCESSION && reqDocs.length > 0 && (
                                                                 <span className="block mt-1">{(reqDocs.some(a => a.by === rv.staff_name) ? reqDocs.filter(a => a.by === rv.staff_name) : reqDocs).map((a, i) => (
-                                                                    <a key={a.id ?? i} href={attUrl(a)} target="_blank" rel="noreferrer" onClick={viewClick(a, reqDocs)} className="inline-flex items-center mr-2 text-xs text-[#1d5fbf] hover:underline tabular-nums"><FileIcon className="w-3 h-3 mr-0.5" />{a.name}</a>
+                                                                    <a key={a.id ?? i} href={attUrl(a)} target="_blank" rel="noreferrer" onClick={viewClick(a, reqDocs)} className="inline-flex items-center mr-2 text-xs text-[#0369a1] hover:underline tabular-nums"><FileIcon className="w-3 h-3 mr-0.5" />{a.name}</a>
                                                                 ))}</span>
                                                             )}
-                                                            {rv.remand_note ? <span className="text-[#92400e] ml-1 whitespace-pre-wrap">({remandLabel(rv.remand_note)}: {remandBody(rv.remand_note)})</span> : null}
+                                                            {rv.remand_note ? <span className="text-[#b45309] ml-1 whitespace-pre-wrap">({remandLabel(rv.remand_note)}: {remandBody(rv.remand_note)})</span> : null}
                                                             {/* 09-04 059 B-12 — 이전 처분방안 변경 요청(disp_req_prev)도 보이게 한다. 08-22부터 데이터는 보존돼 있었고 표시만 없었다(057 B-12) */}
                                                             {Array.isArray(rv.disp_req_prev) && rv.disp_req_prev.length > 0 && (
-                                                                <span className="block mt-1 text-xs text-[#636363]">
-                                                                    <span className="inline-block px-1.5 py-0.5 rounded bg-[#fafafa] border border-[#e6e6e6] font-semibold mr-1">이전 요청 {rv.disp_req_prev.length}건</span>
+                                                                <span className="block mt-1 text-xs text-[#475569]">
+                                                                    <span className="inline-block px-1.5 py-0.5 rounded-none bg-[#f1f5f9] border border-[#cbd5e1] font-semibold mr-1">이전 요청 {rv.disp_req_prev.length}건</span>
                                                                     {rv.disp_req_prev.map((q, i) => <span key={i} className="mr-2">→ {dispositionLabel(q.to)} ({q.resolved || '미판정'}{q.resolved_by ? ` · ${q.resolved_by}` : ''}{q.resolved_at ? ` · ${fmtDT(q.resolved_at)}` : ''})</span>)}
                                                                 </span>
                                                             )}
                                                             {/* B-21 — 부서가 올린 품질비용을 부서장이 보고 결재할 수 있게 표시 */}
                                                             {Array.isArray(rv.cost_items) && rv.cost_items.length > 0 && (
-                                                                <span className="block mt-1 text-xs text-[#3d3d3d]">
-                                                                    <span className="inline-block px-1.5 py-0.5 rounded bg-[#fafafa] border border-[#e6e6e6] font-semibold mr-1">품질비용</span>
+                                                                <span className="block mt-1 text-xs text-[#334155]">
+                                                                    <span className="inline-block px-1.5 py-0.5 rounded-none bg-[#f1f5f9] border border-[#cbd5e1] font-semibold mr-1">품질비용</span>
                                                                     {rv.cost_items.map((c, i) => <span key={i} className="mr-2"><RecMark c={c} />{c.label} {fmtWon(numOf(c.amount))}</span>)}
-                                                                    <b className="text-[#3d3d3d]">소계 {fmtWon(sumCosts(rv.cost_items))}</b><RecoveryTag n={costSum(rv.cost_items).recovery} />
+                                                                    <b className="text-[#334155]">소계 {fmtWon(sumCosts(rv.cost_items))}</b><RecoveryTag n={costSum(rv.cost_items).recovery} />
                                                                 </span>
                                                             )}
-                                                        </>) : rv.remand_note ? <span className="text-[#92400e] whitespace-pre-wrap">{remandLabel(rv.remand_note)} — {remandBody(rv.remand_note)}</span>
-                                                                : <span className="text-[#636363]">미회신</span>}
+                                                        </>) : rv.remand_note ? <span className="text-[#b45309] whitespace-pre-wrap">{remandLabel(rv.remand_note)} — {remandBody(rv.remand_note)}</span>
+                                                                : <span className="text-[#475569]">미회신</span>}
                                                     </div>
                                                 </div>
                                                 <div className="flex gap-2">
-                                                    <span className="w-20 shrink-0 font-semibold text-[#636363] whitespace-nowrap">부서장</span>
+                                                    <span className="w-20 shrink-0 font-semibold text-[#475569] whitespace-nowrap">부서장</span>
                                                     <div className="flex-1 min-w-0 leading-relaxed">
-                                                        {rv.state === 'done' ? <span className="text-[#1d5fbf] font-semibold whitespace-pre-wrap">{rv.head_name}{rv.deputy ? ' (대결)' : ''} · {rv.head_cmt}</span>
-                                                            : <span className="text-[#636363]">{report.status === '무효' ? '미결재' : '대기'}</span>}
+                                                        {rv.state === 'done' ? <span className="text-[#0369a1] font-semibold whitespace-pre-wrap">{rv.head_name}{rv.deputy ? ' (대결)' : ''} · {rv.head_cmt}</span>
+                                                            : <span className="text-[#475569]">{report.status === '무효' ? '미결재' : '대기'}</span>}
                                                     </div>
                                                 </div>
                                             </>)}
@@ -1452,62 +1452,62 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             </div>
                             {/* 11-17 ③ 부서 칸이 빈 비용(종합검토에서 품질이 넣은 항목)은 위 표에 안 잡히므로 따로 보인다 */}
                             {noDeptCosts.length > 0 && (
-                                <div className="mt-1 text-xs text-[#3d3d3d]">
-                                    <span className="inline-block px-1.5 py-0.5 rounded bg-[#fafafa] border border-[#e6e6e6] font-semibold mr-1">부서 미지정 비용</span>
+                                <div className="mt-1 text-xs text-[#334155]">
+                                    <span className="inline-block px-1.5 py-0.5 rounded-none bg-[#f1f5f9] border border-[#cbd5e1] font-semibold mr-1">부서 미지정 비용</span>
                                     {noDeptCosts.map((c, i) => <span key={i} className="mr-2"><RecMark c={c} />{c.label} {fmtWon(c.amount)}</span>)}
-                                    <span className="text-[#636363]">(종합검토에서 입력)</span>
+                                    <span className="text-[#475569]">(종합검토에서 입력)</span>
                                 </div>
                             )}
                         </div>
                     )}
 
                     {newFlow && report.qa_summary && (
-                        <div className="text-sm px-4 py-3 rounded-[8px] bg-white border border-[#e6e6e6]">
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-1 flex items-center"><ClipboardCheck className="w-3.5 h-3.5 mr-1" /> 품질담당자 종합검토</div>
-                            <div className="text-[#0a0a0a]">{report.qa_summary.text}</div>
+                        <div className="text-sm px-4 py-3 rounded-none bg-white border border-[#cbd5e1]">
+                            <div className="text-xs font-semibold text-[#0f172a] mb-1 flex items-center"><ClipboardCheck className="w-3.5 h-3.5 mr-1" /> 품질담당자 종합검토</div>
+                            <div className="text-[#0f172a] whitespace-pre-wrap">{report.qa_summary.text}</div>
                             {/* B-21 1차 — 최종승인 시 확정되는 처리방안 비용 */}
                             {report.cost_stage1 && (
-                                <div className="mt-1.5 text-xs text-[#3d3d3d]">
-                                    <span className="font-semibold text-[#3d3d3d]">처리방안 비용</span>{' '}
+                                <div className="mt-1.5 text-xs text-[#334155]">
+                                    <span className="font-semibold text-[#334155]">처리방안 비용</span>{' '}
                                     {(report.cost_stage1.items || []).map((c, i) => <span key={i} className="mr-2"><RecMark c={c} />{c.dept ? `${c.dept} · ` : '부서 미지정 · '}{c.label} {fmtWon(c.amount)}</span>)}
-                                    <b className="text-[#0a0a0a]">소계 {fmtWon(report.cost_stage1.total)}</b><RecoveryTag n={costTotals(report.cost_stage1.items).recovery} />
+                                    <b className="text-[#0f172a]">소계 {fmtWon(report.cost_stage1.total)}</b><RecoveryTag n={costTotals(report.cost_stage1.items).recovery} />
                                     {Number(report.cost_stage1.total || 0) === 0 && report.cost_stage1.zero_why ? ` (0원 사유: ${report.cost_stage1.zero_why})` : ''}
                                 </div>
                             )}
                         </div>
                     )}
                     {newFlow && report.closed && (
-                        <div className="text-sm px-4 py-3 rounded-[8px] bg-white border border-[#e6e6e6]">
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-1 flex items-center"><Coins className="w-3.5 h-3.5 mr-1" /> 처리 완료확인 · 품질비용</div>
-                            <div className="text-[#0a0a0a] whitespace-pre-wrap">{isClosedDone ? <span className="text-[#636363]">종결 내용은 위 「결론 요약」 참조</span> : report.closed.note}</div>
-                            <div className="mt-1 text-[#3d3d3d]">
+                        <div className="text-sm px-4 py-3 rounded-none bg-white border border-[#cbd5e1]">
+                            <div className="text-xs font-semibold text-[#0f172a] mb-1 flex items-center"><Coins className="w-3.5 h-3.5 mr-1" /> 처리 완료확인 · 품질비용</div>
+                            <div className="text-[#0f172a] whitespace-pre-wrap">{isClosedDone ? <span className="text-[#475569]">종결 내용은 위 「결론 요약」 참조</span> : report.closed.note}</div>
+                            <div className="mt-1 text-[#334155]">
                                 {(report.closed.cost_items || []).map((c, i) => (
                                     <span key={i} className="mr-3">
-                                        {report.closed.cost_stage1_total != null && c.stage ? <span className="text-[11px] font-semibold text-[#636363] mr-0.5">[{c.stage}]</span> : null}
+                                        {report.closed.cost_stage1_total != null && c.stage ? <span className="text-[11px] font-semibold text-[#475569] mr-0.5">[{c.stage}]</span> : null}
                                         <RecMark c={c} />{c.label} {fmtWon(c.amount)}
-                                        {c.edit_why ? <span className="text-[11px] text-[#636363]"> (수정 사유: {c.edit_why})</span> : null}
+                                        {c.edit_why ? <span className="text-[11px] text-[#475569]"> (수정 사유: {c.edit_why})</span> : null}
                                     </span>
                                 ))}
-                                <b className="text-[#0a0a0a]">합계 {fmtWon(report.closed.cost_total)}</b><RecoveryTag n={report.closed.recovery_total} />{/* 2단 문서는 closed.zero_why가 비어 있으므로 1차 사유로 폴백(인쇄물과 동일) */}{Number(report.closed.cost_total || 0) === 0 && (report.closed.zero_why || report.cost_stage1?.zero_why) ? ` (0원 사유: ${report.closed.zero_why || report.cost_stage1?.zero_why})` : ''}
+                                <b className="text-[#0f172a]">합계 {fmtWon(report.closed.cost_total)}</b><RecoveryTag n={report.closed.recovery_total} />{/* 2단 문서는 closed.zero_why가 비어 있으므로 1차 사유로 폴백(인쇄물과 동일) */}{Number(report.closed.cost_total || 0) === 0 && (report.closed.zero_why || report.cost_stage1?.zero_why) ? ` (0원 사유: ${report.closed.zero_why || report.cost_stage1?.zero_why})` : ''}
                             </div>
                             {report.closed.cost_stage1_total != null && (
-                                <div className="mt-0.5 text-xs text-[#636363]">
+                                <div className="mt-0.5 text-xs text-[#475569]">
                                     처리방안 {fmtWon(report.closed.cost_stage1_total)} ＋ 추가 {fmtWon(Number(report.closed.cost_total || 0) - Number(report.closed.cost_stage1_total || 0))} ＝ 합계 {fmtWon(report.closed.cost_total)}
                                 </div>
                             )}
-                            <div className="text-[#3d3d3d] mt-0.5">시정조치 {report.closed.car}{report.closed.car === '유' ? ` · CAR ${report.closed.car_no}` : ''}</div>
+                            <div className="text-[#334155] mt-0.5">시정조치 {report.closed.car}{report.closed.car === '유' ? ` · CAR ${report.closed.car_no}` : ''}</div>
                         </div>
                     )}
 
                     {pairs.length > 0 && (
                         <div>
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-2">첨부#1 — 사진대지 (정상·불량 대비표) {pairs.length}쌍</div>
+                            <div className="text-xs font-semibold text-[#0f172a] mb-2">첨부#1 — 사진대지 (정상·불량 대비표) {pairs.length}쌍</div>
                             <div className="space-y-3">{pairs.map((p, i) => (
                                 <div key={i} className="grid grid-cols-2 gap-3">
                                     {['good', 'bad'].map(side => (
                                         <div key={side}>
-                                            <div className={`text-center text-[11px] font-semibold tracking-widest py-0.5 mb-1 rounded ${side === 'good' ? 'bg-[#f3fcf6] text-[#247b50]' : 'bg-[#ffedea] text-[#c4242a]'}`}>{side === 'good' ? '정상(양품) · 선택' : '불량 (부적합)'}</div>
-                                            {p[side] ? <a href={attUrl(p[side])} target="_blank" rel="noreferrer" onClick={viewClick(p[side], [p.good, p.bad].filter(Boolean))}><img src={attUrl(p[side])} alt="" className={F.thumb} /></a> : <div className="w-full aspect-[4/3] rounded-[6px] border border-dashed border-[#e6e6e6] flex items-center justify-center text-xs text-[#c9ccd1]">사진 없음</div>}
+                                            <div className={`text-center text-[11px] font-semibold tracking-widest py-0.5 mb-1 rounded-none ${side === 'good' ? 'bg-[#d1fae5] text-[#047857]' : 'bg-[#ffe4e6] text-[#be123c]'}`}>{side === 'good' ? '정상(양품) · 선택' : '불량 (부적합)'}</div>
+                                            {p[side] ? <a href={attUrl(p[side])} target="_blank" rel="noreferrer" onClick={viewClick(p[side], [p.good, p.bad].filter(Boolean))}><img src={attUrl(p[side])} alt="" className={F.thumb} /></a> : <div className="w-full aspect-[4/3] rounded-none border border-dashed border-[#cbd5e1] flex items-center justify-center text-xs text-[#94a3b8]">사진 없음</div>}
                                         </div>
                                     ))}
                                 </div>
@@ -1517,27 +1517,27 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                     {/* H-③: 처리확인 증빙(#4)도 같은 방식으로 카드에 보여준다 — 올라간 증거를 상세에서 바로 확인 */}
                     {[[drawings, '첨부#2 — 해당 도면'], [refDocs, '첨부#3 — 관련자료'], [closedEvid, '첨부#4 — 처리확인 증빙'], [reqDocs, '첨부#5 — 특채 요청서(933-16)'], [techDocs, '첨부#6 — 기술 검토 증거자료']].map(([list, title]) => list.length > 0 && (
                         <div key={title}>
-                            <div className="text-xs font-semibold text-[#0a0a0a] mb-2">{title} {list.length}건</div>
+                            <div className="text-xs font-semibold text-[#0f172a] mb-2">{title} {list.length}건</div>
                             <div className="grid grid-cols-3 md:grid-cols-4 gap-2">{list.map((a, i) => (
                                 isImageAtt(a)
                                     ? <a key={i} href={attUrl(a)} target="_blank" rel="noreferrer" onClick={viewClick(a, list)}><img src={attUrl(a)} alt={a.name} className={F.thumb} /></a>
                                     : isPdfAtt(a) ? <div key={i} className="col-span-full"><AttView a={a} onView={x => viewClick(x, list)} /></div>   /* 10-07(080) PDF 는 접힌 채, 펴면 화면 안에서 보인다 */
-                                    : <a key={i} href={attUrl(a)} download={a.name} className="flex items-center justify-center aspect-[4/3] rounded-[6px] border border-[#e6e6e6] bg-[#fafafa] text-[11px] text-[#636363] tabular-nums px-2 text-center break-all">{a.name}</a>
+                                    : <a key={i} href={attUrl(a)} download={a.name} className="flex items-center justify-center aspect-[4/3] rounded-none border border-[#cbd5e1] bg-[#f1f5f9] text-[11px] text-[#475569] tabular-nums px-2 text-center break-all">{a.name}</a>
                             ))}</div>
                         </div>
                     ))}
 
                     <div>
-                        <div className="text-xs font-semibold text-[#0a0a0a] mb-2">결재 이력</div>
-                        {history === null ? <div className="text-xs text-[#636363]">이력을 불러오는 중...</div> : history.length === 0 ? <div className="text-xs text-[#636363]">이력이 없습니다.</div> : (
-                            <ol className="relative border-l border-[#e6e6e6] ml-1.5 space-y-3">
+                        <div className="text-xs font-semibold text-[#0f172a] mb-2">결재 이력</div>
+                        {history === null ? <div className="text-xs text-[#475569]">이력을 불러오는 중...</div> : history.length === 0 ? <div className="text-xs text-[#475569]">이력이 없습니다.</div> : (
+                            <ol className="relative border-l border-[#cbd5e1] ml-1.5 space-y-3">
                                 {history.map((h, i) => { const m = historyMark(history, i, report), M = m && HISTORY_MARK[m.kind]; return (
                                     <li key={i} className="ml-[22px]">
-                                        {m ? <span role="img" aria-label={M.label + (m.past ? ' (처리됨)' : '')} className={`absolute -left-[11px] w-[22px] h-[22px] rounded-full ring-[3px] ring-white flex items-center justify-center ${m.past ? 'bg-[#e6e6e6] text-[#636363]' : M.cls}`}><M.Icon className="w-3 h-3" strokeWidth={3} /></span>
+                                        {m ? <span role="img" aria-label={M.label + (m.past ? ' (처리됨)' : '')} className={`absolute -left-[11px] w-[22px] h-[22px] rounded-full ring-[3px] ring-white flex items-center justify-center ${m.past ? 'bg-[#cbd5e1] text-[#475569]' : M.cls}`}><M.Icon className="w-3 h-3" strokeWidth={3} /></span>
                                             : <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${ACTION_DOT[h.action] || F.dot}`} />}
-                                        <div className="text-sm"><b className={!m || m.past ? 'font-medium text-[#3d3d3d]' : m.kind === 'no' ? 'text-[#c4242a]' : 'text-[#0a0a0a]'}>{actionLabel(h, report, history)}</b> <span className="text-[#636363]">{h.actor_name} ({h.actor_company})</span></div>
-                                        {h.comment && <div className="text-xs text-[#3d3d3d] mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">“{shortTech(actionComment(h))}”</div>}
-                                        <div className="text-xs text-[#636363] mt-0.5">{fmtDT(h.at)}</div>
+                                        <div className="text-sm"><b className={!m || m.past ? 'font-medium text-[#334155]' : m.kind === 'no' ? 'text-[#be123c]' : 'text-[#0f172a]'}>{actionLabel(h, report, history)}</b> <span className="text-[#475569]">{h.actor_name} ({h.actor_company})</span></div>
+                                        {h.comment && <div className="text-xs text-[#334155] mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">“{shortTech(actionComment(h))}”</div>}
+                                        <div className="text-xs text-[#475569] mt-0.5">{fmtDT(h.at)}</div>
                                     </li>
                                 ); })}
                             </ol>
@@ -1548,21 +1548,21 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
 
                     {readOnly ? (
                         canProcess && onProcess ? (
-                            <div className="flex justify-end pt-4 border-t border-[#f0f0f0]">
-                                <button onClick={() => onProcess(report.id)} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>결재함에서 처리</button>
+                            <div className="flex justify-end pt-4 border-t border-[#cbd5e1]">
+                                <button onClick={() => onProcess(report.id)} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>결재함에서 처리</button>
                             </div>
                         ) : null
                     ) : mode ? (
-                        mode === 'issueOk' ? <Panel {...panelBase} title={`발행 승인 — ${report.tech_flag ? (report.tech_reply ? '기존 기술 회신 재사용 → 특채 판단으로' : '응용기술팀 단독 선행회람 발사') : '부서 회람 발사'}`} onSubmit={doIssueApprove} submitLabel="발행 승인 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" /> :
-                        mode === 'issueNo' ? <Panel {...panelBase} title="발행 반려 — 작성자에게 되돌립니다" onSubmit={doIssueReject} submitLabel="반려 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment /> :
-                        mode === 'techStaff' ? <Panel {...panelBase} title="기술 검토 회신" onSubmit={doTechStaff} submitLabel="검토 회신" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" needComment commentLabel="(검토 의견 — 필수)">
+                        mode === 'issueOk' ? <Panel {...panelBase} title={`발행 승인 — ${report.tech_flag ? (report.tech_reply ? '기존 기술 회신 재사용 → 특채 판단으로' : '응용기술팀 단독 선행회람 발사') : '부서 회람 발사'}`} onSubmit={doIssueApprove} submitLabel="발행 승인 확정" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" /> :
+                        mode === 'issueNo' ? <Panel {...panelBase} title="발행 반려 — 작성자에게 되돌립니다" onSubmit={doIssueReject} submitLabel="반려 확정" color="text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239]" needComment /> :
+                        mode === 'techStaff' ? <Panel {...panelBase} title="기술 검토 회신" onSubmit={doTechStaff} submitLabel="검토 회신" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" needComment commentLabel="(검토 의견 — 필수)">
                             <div className="flex gap-4 text-sm">{['approve', 'reject'].map(o => (
                                 <label key={o} className="flex items-center gap-1.5"><input type="radio" name="opn" checked={opinion === o} onChange={() => setOpinion(o)} />{o === 'approve' ? '승인 의견' : '반려 의견'}</label>
                             ))}</div>
                             {techBox}
                         </Panel> :
-                        mode === 'techHead' ? <Panel {...panelBase} title={`기술 회신 확정 (${ro.isTechDeputy && !ro.isTechHead ? '차석 대결' : '기술부서장'}) — 특채 판단으로 회신`} onSubmit={doTechHead} submitLabel="회신 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]">{techBox}</Panel> :
-                        mode === 'judge' ? <Panel {...panelBase} title="특채 여부 판단 상신 (품질부서장 승인 요청)" onSubmit={doJudgeSubmit} submitLabel="판단 상신" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" needComment commentLabel="(판단 사유 — 필수)">
+                        mode === 'techHead' ? <Panel {...panelBase} title={`기술 회신 확정 (${ro.isTechDeputy && !ro.isTechHead ? '차석 대결' : '기술부서장'}) — 특채 판단으로 회신`} onSubmit={doTechHead} submitLabel="회신 확정" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]">{techBox}</Panel> :
+                        mode === 'judge' ? <Panel {...panelBase} title="특채 여부 판단 상신 (품질부서장 승인 요청)" onSubmit={doJudgeSubmit} submitLabel="판단 상신" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" needComment commentLabel="(판단 사유 — 필수)">
                             <div className="space-y-2 text-sm">
                                 <div className="flex gap-4">{[['special', '특채(Concession)로 진행'], ['normal', '일반 처리로 전환']].map(([k, l]) => (
                                     <label key={k} className="flex items-center gap-1.5"><input type="radio" name="jk" checked={judgeKind === k} onChange={() => setJudgeKind(k)} />{l}</label>
@@ -1580,54 +1580,54 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                     </select>
                                 )}
                                 <div>
-                                    <div className="text-xs font-semibold text-[#3d3d3d] mb-1">본회람 대상 (응용기술팀 제외 고정 — 선행 문의 완료)</div>
+                                    <div className="text-xs font-semibold text-[#334155] mb-1">본회람 대상 (응용기술팀 제외 고정 — 선행 문의 완료)</div>
                                     <div className="flex flex-wrap gap-3">{judgeRouteDepts.map(d => (
                                         <label key={d} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={judgeDepts.includes(d)} onChange={e => setJudgeDepts(p => e.target.checked ? [...p, d] : p.filter(x => x !== d))} />{d}</label>
                                     ))}</div>
                                 </div>
                             </div>
                         </Panel> :
-                        mode === 'specialOk' ? <Panel {...panelBase} title={`품질 결정 · ${judgeText(report.judge_plan)} — 부서 회람을 시작합니다`} onSubmit={doSpecialApprove} submitLabel="결정 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]">
+                        mode === 'specialOk' ? <Panel {...panelBase} title={`품질 결정 · ${judgeText(report.judge_plan)} — 부서 회람을 시작합니다`} onSubmit={doSpecialApprove} submitLabel="결정 확정" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]">
                             {String(report.judge_plan?.disp || '').startsWith('특채') && !report.judge_plan?.conc && (
                                 <div className="space-y-1">
-                                    <div className="text-xs font-semibold text-[#92400e]">특채 유형 * <span className="font-normal text-[#636363]">(구 버전 상신 문서 — 확정 전 지정 필요)</span></div>
+                                    <div className="text-xs font-semibold text-[#b45309]">특채 유형 * <span className="font-normal text-[#475569]">(구 버전 상신 문서 — 확정 전 지정 필요)</span></div>
                                     <select value={okConc} onChange={e => setOkConc(e.target.value)} className={inputCls}>
                                         <option value="">— 선택 —</option>
                                         {(settings?.concession_types || ['현상태 사용', '수리', '재등급 부여', '관련부품 수정']).map(c => <option key={c} value={c}>{concessionTypeLabel(c)}</option>)}
                                     </select>
                                 </div>
                             )}
-                            {report.judge_plan?.conc && <div className="text-xs text-[#3d3d3d]">특채 유형: <b className="text-[#92400e]">{concessionTypeLabel(report.judge_plan.conc)}</b></div>}
+                            {report.judge_plan?.conc && <div className="text-xs text-[#334155]">특채 유형: <b className="text-[#b45309]">{concessionTypeLabel(report.judge_plan.conc)}</b></div>}
                         </Panel> :
-                        mode === 'specialNo' ? <Panel {...panelBase} title="특채 판단 반려 — 품질담당 재판단" onSubmit={doSpecialReject} submitLabel="반려 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment /> :
-                        mode === 'deptStaff' ? <Panel {...panelBase} footer={deptStaffExtra} title={`${ro.company} 담당 검토 회신 — 의견은 부서장이 검토 후 결정합니다`} onSubmit={doDeptStaff} submitLabel="검토 회신" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" needComment commentLabel="(검토 의견 — 필수)">
+                        mode === 'specialNo' ? <Panel {...panelBase} title="특채 판단 반려 — 품질담당 재판단" onSubmit={doSpecialReject} submitLabel="반려 확정" color="text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239]" needComment /> :
+                        mode === 'deptStaff' ? <Panel {...panelBase} footer={deptStaffExtra} title={`${ro.company} 담당 검토 회신 — 의견은 부서장이 검토 후 결정합니다`} onSubmit={doDeptStaff} submitLabel="검토 회신" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" needComment commentLabel="(검토 의견 — 필수)">
                             <div className="flex gap-4 text-sm">{['approve', 'reject'].map(o => (
                                 <label key={o} className="flex items-center gap-1.5"><input type="radio" name="opn2" checked={opinion === o} onChange={() => setOpinion(o)} />{o === 'approve' ? '승인 의견' : '반려 의견'}</label>
                             ))}</div>
-                            {reviews[ro.company]?.remand_note && <div className="text-xs text-[#92400e] whitespace-pre-wrap">{remandLabel(reviews[ro.company].remand_note)}: {remandBody(reviews[ro.company].remand_note)}</div>}
+                            {reviews[ro.company]?.remand_note && <div className="text-xs text-[#b45309] whitespace-pre-wrap">{remandLabel(reviews[ro.company].remand_note)}: {remandBody(reviews[ro.company].remand_note)}</div>}
                         </Panel> :
-                        mode === 'deptHead' ? <Panel {...panelBase} title={`${ro.company} 부서장 결재 — 승인${ro.isDeptDeputy(ro.company) && !ro.isDeptHead(ro.company) ? ' (차석 대결)' : ''}`} onSubmit={doDeptHead} submitLabel="부서 승인 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]">
-                            {reviews[ro.company]?.opinion === 'reject' && <div className="text-xs text-[#c4242a]">⚠ 담당자가 반려 의견입니다 — 검토 후 결정하세요 (승인 시 의견 기각으로 기록됩니다)</div>}
+                        mode === 'deptHead' ? <Panel {...panelBase} title={`${ro.company} 부서장 결재 — 승인${ro.isDeptDeputy(ro.company) && !ro.isDeptHead(ro.company) ? ' (차석 대결)' : ''}`} onSubmit={doDeptHead} submitLabel="부서 승인 확정" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]">
+                            {reviews[ro.company]?.opinion === 'reject' && <div className="text-xs text-[#be123c]">⚠ 담당자가 반려 의견입니다 — 검토 후 결정하세요 (승인 시 의견 기각으로 기록됩니다)</div>}
                         </Panel> :
-                        mode === 'deptRemand' ? <Panel {...panelBase} title="담당자 재검토 지시 (부서 내 — 품질 미경유)" onSubmit={doDeptRemand} submitLabel="재검토 지시" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" needComment /> :
-                        mode === 'deptRejQa' ? <Panel {...panelBase} title="품질로 반려 — 문서 자체 문제일 때만" onSubmit={doDeptRejectQa} submitLabel="품질로 반려" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment /> :
+                        mode === 'deptRemand' ? <Panel {...panelBase} title="담당자 재검토 지시 (부서 내 — 품질 미경유)" onSubmit={doDeptRemand} submitLabel="재검토 지시" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" needComment /> :
+                        mode === 'deptRejQa' ? <Panel {...panelBase} title="품질로 반려 — 문서 자체 문제일 때만" onSubmit={doDeptRejectQa} submitLabel="품질로 반려" color="text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239]" needComment /> :
                         mode === 'qaSubmit' ? <Panel {...panelBase}
                             title={dispRemandOn ? '처분방안 변경 요청 반송 — 요청 부서로 되돌립니다' : dispConcOn ? '특채요청서 검토 — 유형 판단 후 품질부서장 상신' : '종합검토 상신 — 품질부서장 최종승인 요청'}
                             onSubmit={doQaSubmit}
                             submitLabel={dispRemandOn ? '요청 부서로 반송' : dispConcOn ? '검토 완료 · 상신' : '종합검토 상신'}
-                            color={dispRemandOn ? 'text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]' : dispConcOn ? 'text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]' : 'text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]'}
+                            color={dispRemandOn ? 'text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]' : dispConcOn ? 'text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]' : 'text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]'}
                             needComment commentLabel={dispRemandOn ? '(반송 사유 — 필수)' : dispConcOn ? '(특채요청서 검토·유형 판단 사유 — 필수)' : '(부서 회신 요약 + 처리방안 확정 사유 — 필수)'}>{qaExtra}</Panel> :
                         mode === 'requestDecision' ? <Panel {...panelBase}
                             title={`특채요청서 결재 — 품질부서장 5갈래${ro.isQaDeputy && !ro.isQaHead ? ' (차석 대결)' : ''}`}
                             onSubmit={doSpecialRequestDecision}
                             submitLabel={reqConfirm ? '위 상자에서 확인' : '결재 확정'}
-                            color={reqConfirm ? 'text-[#8a8a8a] bg-[#f5f5f5] border-[#e6e6e6]' : 'text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]'}
+                            color={reqConfirm ? 'text-[#64748b] bg-[#e2e8f0] border-[#cbd5e1]' : 'text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]'}
                             footer={reqConfirm && reqPick >= 0 && (
-                                <div role="alert" className="rounded-[6px] border-2 border-[#1d1f20] bg-[#fffbeb] p-3 text-sm">
-                                    <div className="font-semibold text-[#0a0a0a]">이대로 결재할까요? — {'①②③④⑤'[reqPick]} {REQ_DECISIONS[reqPick][1]}</div>
-                                    <div className="mt-1 text-[#0a0a0a]">→ {REQ_DECISIONS[reqPick][3]}</div>
+                                <div role="alert" className="rounded-none border-2 border-[#0f172a] bg-[#fef3c7] p-3 text-sm">
+                                    <div className="font-semibold text-[#0f172a]">이대로 결재할까요? — {'①②③④⑤'[reqPick]} {REQ_DECISIONS[reqPick][1]}</div>
+                                    <div className="mt-1 text-[#0f172a]">→ {REQ_DECISIONS[reqPick][3]}</div>
                                     <div className="mt-2 flex items-center gap-2">
-                                        <button type="button" onClick={() => doSpecialRequestDecision(true)} disabled={saving} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>이대로 확정</button>
+                                        <button type="button" onClick={() => doSpecialRequestDecision(true)} disabled={saving} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>이대로 확정</button>
                                         <button type="button" onClick={() => setReqConfirm(false)} disabled={saving} className={btnO}>다시 선택</button>
                                     </div>
                                 </div>
@@ -1635,46 +1635,46 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             commentLabel="(채택은 선택 · 승인불가/반려는 필수)">
                             <div className="space-y-3 text-sm">
                                 {pendingConcReqs.map(({ dept, req }) => (
-                                    <div key={dept} className="rounded-[6px] border border-[#e6e6e6] bg-[#fafafa] p-3">
-                                        <div className="font-semibold text-[#3d3d3d]">{dept} 특채요청 · 잠정 유형 {concessionTypeLabel(req.qa_review?.concession_type) || '미지정'}</div>
-                                        <div className="text-xs text-[#3d3d3d] mt-1">담당 검토: {req.qa_review?.by || '—'} · {req.qa_review?.note || '—'}</div>
+                                    <div key={dept} className="rounded-none border border-[#cbd5e1] bg-[#f1f5f9] p-3">
+                                        <div className="font-semibold text-[#334155]">{dept} 특채요청 · 잠정 유형 {concessionTypeLabel(req.qa_review?.concession_type) || '미지정'}</div>
+                                        <div className="text-xs text-[#334155] mt-1 whitespace-pre-wrap">담당 검토: {req.qa_review?.by || '—'} · {req.qa_review?.note || '—'}</div>
                                     </div>
                                 ))}
                                 <div className="space-y-2">
                                     {REQ_DECISIONS.map(([key, label, help], i) => (
-                                        <label key={key} className={`block rounded-[6px] border p-3 cursor-pointer ${reqDecision === key ? 'border-[#fde68a] bg-[#fffbeb]' : 'border-[#e6e6e6] bg-white'}`}>
-                                            <span className="flex items-center gap-2 font-semibold text-[#0a0a0a]"><input type="radio" name="req-decision" checked={reqDecision === key} onChange={() => { setReqDecision(key); setReqConfirm(false); }} />{'①②③④⑤'[i]} {label}</span>
-                                            <span className="block ml-5 mt-1 text-xs text-[#636363]">{help}</span>
+                                        <label key={key} className={`block rounded-none border p-3 cursor-pointer ${reqDecision === key ? 'border-[#f59e0b] bg-[#fef3c7]' : 'border-[#cbd5e1] bg-white'}`}>
+                                            <span className="flex items-center gap-2 font-semibold text-[#0f172a]"><input type="radio" name="req-decision" checked={reqDecision === key} onChange={() => { setReqDecision(key); setReqConfirm(false); }} />{'①②③④⑤'[i]} {label}</span>
+                                            <span className="block ml-5 mt-1 text-xs text-[#475569]">{help}</span>
                                         </label>
                                     ))}
                                 </div>
                             </div>
                         </Panel> :
-                        mode === 'requery' ? <Panel {...panelBase} title="해당 부서만 재질의 — 그 부서만 회람으로 되돌립니다" onSubmit={doRequery} submitLabel="재질의" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" needComment>
+                        mode === 'requery' ? <Panel {...panelBase} title="해당 부서만 재질의 — 그 부서만 회람으로 되돌립니다" onSubmit={doRequery} submitLabel="재질의" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" needComment>
                             <select value={requeryDept} onChange={e => setRequeryDept(e.target.value)} className={inputCls}>
                                 <option value="">— 재질의 부서 선택 —</option>
                                 {Object.entries(reviews).filter(([d, v]) => v.state === 'done' && d !== '응용기술팀').map(([d]) => <option key={d}>{d}</option>)}
                             </select>
                         </Panel> :
-                        mode === 'finalOk' ? <Panel {...panelBase} title="최종 승인 (품질부서장 전결) — 처리·마감 단계로" onSubmit={doFinalApprove} submitLabel="최종 승인 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" /> :
-                        mode === 'finalNo' ? <Panel {...panelBase} title={`최종 반려 — ${statusLabel('종합검토')}로 되돌립니다`} onSubmit={doFinalReject} submitLabel="반려 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment /> :
-                        mode === 'close' ? <Panel {...panelBase} title="처리 완료확인 · 품질비용 마감 — 품질부서장 종결승인 요청" onSubmit={doCloseSubmit} submitLabel="완료확인 상신" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" commentLabel="(완료확인 코멘트 — 생략 시 기본문구)">
+                        mode === 'finalOk' ? <Panel {...panelBase} title="최종 승인 (품질부서장 전결) — 처리·마감 단계로" onSubmit={doFinalApprove} submitLabel="최종 승인 확정" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" /> :
+                        mode === 'finalNo' ? <Panel {...panelBase} title={`최종 반려 — ${statusLabel('종합검토')}로 되돌립니다`} onSubmit={doFinalReject} submitLabel="반려 확정" color="text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239]" needComment /> :
+                        mode === 'close' ? <Panel {...panelBase} title="처리 완료확인 · 품질비용 마감 — 품질부서장 종결승인 요청" onSubmit={doCloseSubmit} submitLabel="완료확인 상신" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" commentLabel="(완료확인 코멘트 — 생략 시 기본문구)">
                             <div className="space-y-2">
                                 {/* B-21 ★ 2차 — 상단: 최종승인으로 확정된 1차(처리방안) 비용, 각 줄 수정 가능(사유 필수) */}
                                 {hasStage1 && (
-                                    <div className="rounded-[6px] border border-[#e6e6e6] bg-white p-3 space-y-1.5">
-                                        <div className="text-xs font-semibold text-[#0a0a0a]">처리방안 비용 (최종승인 확정)</div>
-                                        {stage1Locked.length === 0 && <div className="text-xs text-[#636363]">확정된 처리방안 비용 항목이 없습니다 (0원).</div>}
+                                    <div className="rounded-none border border-[#cbd5e1] bg-white p-3 space-y-1.5">
+                                        <div className="text-xs font-semibold text-[#0f172a]">처리방안 비용 (최종승인 확정)</div>
+                                        {stage1Locked.length === 0 && <div className="text-xs text-[#475569]">확정된 처리방안 비용 항목이 없습니다 (0원).</div>}
                                         {stage1Locked.map((c, i) => (
                                             <div key={i} className="space-y-1">
                                                 <div className="flex gap-2 items-center text-sm">
-                                                    <span className="text-xs text-[#636363] w-16 shrink-0 truncate" title={c.dept}>{c.dept || '—'}</span>
-                                                    <span className="flex-1 text-[#0a0a0a] truncate"><RecMark c={c} />{c.label}</span>
+                                                    <span className="text-xs text-[#475569] w-16 shrink-0 truncate" title={c.dept}>{c.dept || '—'}</span>
+                                                    <span className="flex-1 text-[#0f172a] truncate"><RecMark c={c} />{c.label}</span>
                                                     {s1Edits[i]?.on
                                                         ? <input className={inputCls + ' max-w-[140px] text-right'} placeholder="금액" inputMode="numeric" value={fmtAmt(s1Edits[i].amount)}
                                                             onChange={e => setS1Edits(p => ({ ...p, [i]: { ...p[i], ...(({ digits, note }) => ({ amount: digits, note }))(sanitizeAmount(e.target.value)) } }))} />
-                                                        : <span className="tabular-nums text-[#0a0a0a]">{fmtWon(c.amount)}</span>}
-                                                    <button type="button" className={`text-xs font-semibold px-1 ${s1Edits[i]?.on ? 'text-[#636363]' : 'text-[#1d5fbf]'}`}
+                                                        : <span className="tabular-nums text-[#0f172a]">{fmtWon(c.amount)}</span>}
+                                                    <button type="button" className={`text-xs font-semibold px-1 ${s1Edits[i]?.on ? 'text-[#475569]' : 'text-[#0369a1]'}`}
                                                         onClick={() => setS1Edits(p => p[i]?.on ? { ...p, [i]: { on: false, amount: '', why: '' } } : { ...p, [i]: { on: true, amount: String(c.amount), why: '' } })}>
                                                         {s1Edits[i]?.on ? '되돌리기' : '수정'}
                                                     </button>
@@ -1685,10 +1685,10 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                                 )}
                                             </div>
                                         ))}
-                                        <div className="text-right text-sm font-semibold text-[#0a0a0a]">처리방안 소계 {fmtWon(s1Sum)}<RecoveryTag n={s1Totals.recovery} /></div>
+                                        <div className="text-right text-sm font-semibold text-[#0f172a]">처리방안 소계 {fmtWon(s1Sum)}<RecoveryTag n={s1Totals.recovery} /></div>
                                     </div>
                                 )}
-                                <div className="text-xs font-semibold text-[#3d3d3d]">{hasStage1 ? '추가 발생 비용 (실제 처리 중 발생분 — 없으면 비워두셔도 됩니다)' : '품질비용 (항목별 입력 — 자동 합산)'}</div>
+                                <div className="text-xs font-semibold text-[#334155]">{hasStage1 ? '추가 발생 비용 (실제 처리 중 발생분 — 없으면 비워두셔도 됩니다)' : '품질비용 (항목별 입력 — 자동 합산)'}</div>
                                 {costItems.map((c, i) => (
                                     <div key={i} className="flex gap-2">
                                         <input className={inputCls} placeholder="항목명 (예: 생산부 재작업비)" value={c.label} onChange={e => setCostItems(p => p.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
@@ -1698,27 +1698,27 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                             return { ...x, amount: digits, note };
                                         }))} />
                                         <RecoveryCheck checked={c.recovery} onChange={v => setCostItems(p => p.map((x, j) => j === i ? { ...x, recovery: v } : x))} />
-                                        {costItems.length > 1 && <button type="button" onClick={() => setCostItems(p => p.filter((_, j) => j !== i))} className="text-[#636363] hover:text-[#c4242a] px-1">✕</button>}
+                                        {costItems.length > 1 && <button type="button" onClick={() => setCostItems(p => p.filter((_, j) => j !== i))} className="text-[#475569] hover:text-[#be123c] px-1">✕</button>}
                                     </div>
                                 ))}
                                 {(costItems.some(c => c.note) || Object.values(s1Edits).some(e => e?.note)) &&
-                                    <div className="text-xs text-[#92400e]">⚠ {(costItems.find(c => c.note) || Object.values(s1Edits).find(e => e?.note)).note}</div>}
+                                    <div className="text-xs text-[#b45309]">⚠ {(costItems.find(c => c.note) || Object.values(s1Edits).find(e => e?.note)).note}</div>}
                                 <div className="flex items-center justify-between">
-                                    <button type="button" onClick={() => setCostItems(p => [...p, { label: '', amount: '' }])} className="text-xs font-semibold text-[#1d5fbf]">＋ 비용 항목 추가</button>
-                                    <div className="text-sm font-semibold text-[#0a0a0a]">{hasStage1 ? '추가 소계 ' : '합계 '}{fmtWon(addSum)}<RecoveryTag n={costSum(costItems).recovery} /></div>
+                                    <button type="button" onClick={() => setCostItems(p => [...p, { label: '', amount: '' }])} className="text-xs font-semibold text-[#0369a1]">＋ 비용 항목 추가</button>
+                                    <div className="text-sm font-semibold text-[#0f172a]">{hasStage1 ? '추가 소계 ' : '합계 '}{fmtWon(addSum)}<RecoveryTag n={costSum(costItems).recovery} /></div>
                                 </div>
-                                <div className="text-xs text-[#636363]">숫자만 입력됩니다 · 항목당 최대 {MAX_AMOUNT_LABEL}원</div>
+                                <div className="text-xs text-[#475569]">숫자만 입력됩니다 · 항목당 최대 {MAX_AMOUNT_LABEL}원</div>
                                 {/* 2차(추가 발생분)는 0원이어도 사유 불필요 — 0원 사유는 1차가 없는 기존 문서에서만 요구 */}
                                 {!hasStage1 && addSum === 0 && (
                                     <input className={inputCls} placeholder="0원 사유 (예: 업체 전액 부담 / 협의 결과 무상 수리) — 필수" value={zeroWhy} onChange={e => setZeroWhy(e.target.value)} />
                                 )}
                                 {hasStage1 && (
-                                    <div className="text-sm font-semibold text-[#0a0a0a] border-t border-[#e6e6e6] pt-2 text-right">
+                                    <div className="text-sm font-semibold text-[#0f172a] border-t border-[#cbd5e1] pt-2 text-right">
                                         처리방안 {Number(s1Sum).toLocaleString()} ＋ 추가 {Number(addSum).toLocaleString()} ＝ 품질비용 합계 {Number(s1Sum + addSum).toLocaleString()}
                                     </div>
                                 )}
                                 <div className="flex items-center gap-4 text-sm">
-                                    <span className="text-xs font-semibold text-[#3d3d3d]">시정조치</span>
+                                    <span className="text-xs font-semibold text-[#334155]">시정조치</span>
                                     {['무', '유'].map(v => <label key={v} className="flex items-center gap-1"><input type="radio" name="car" checked={car === v} onChange={() => setCar(v)} />{v}</label>)}
                                     {car === '유' && <input className={inputCls + ' max-w-[160px]'} placeholder="CAR 번호 (필수)" value={carNo} onChange={e => setCarNo(e.target.value)} />}
                                 </div>
@@ -1726,23 +1726,23 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                 {/* ── H-③ 처리확인 증빙 (첨부#4) — 실제로 처리했다는 증거. 선택 사항 ──
                                     사상 처리 사진 · 재검사 성적서 · 반송 인수증 등. 사진·파일 둘 다 받는다.
                                     작성화면과 같은 저장소(ncr_attachments)에 category 4로 들어간다. */}
-                                <div className="rounded-[6px] border border-[#e6e6e6] bg-white p-3 space-y-2" data-closed-att>
-                                    <div className="text-xs font-semibold text-[#0a0a0a]">처리확인 증빙 첨부 <span className="font-normal text-[#636363]">(선택 · 사진·파일 모두 가능)</span></div>
+                                <div className="rounded-none border border-[#cbd5e1] bg-white p-3 space-y-2" data-closed-att>
+                                    <div className="text-xs font-semibold text-[#0f172a]">처리확인 증빙 첨부 <span className="font-normal text-[#475569]">(선택 · 사진·파일 모두 가능)</span></div>
                                     {closedAtts.length > 0 && (
                                         <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
                                             {closedAtts.map((a, i) => (
                                                 <div key={i} className="relative">
                                                     {isImageAtt(a)
                                                         ? <img src={attUrl(a)} alt={a.name} className={F.thumb} />
-                                                        : <div className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-1 rounded-[6px] border border-[#e6e6e6] bg-[#fafafa] px-1">
-                                                            <FileIcon className="w-6 h-6 text-[#636363]" />
-                                                            <span className="text-[11px] text-[#636363] tabular-nums truncate max-w-full">{a.name}</span>
+                                                        : <div className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-1 rounded-none border border-[#cbd5e1] bg-[#f1f5f9] px-1">
+                                                            <FileIcon className="w-6 h-6 text-[#475569]" />
+                                                            <span className="text-[11px] text-[#475569] tabular-nums truncate max-w-full">{a.name}</span>
                                                         </div>}
                                                     <button type="button" onClick={() => setClosedAtts(l => l.filter((_, j) => j !== i))}
                                                         className={F.rmBtn}>
                                                         <Trash2 className="w-3 h-3" />
                                                     </button>
-                                                    <div className="text-[11px] text-[#636363] tabular-nums truncate mt-0.5">{a.name}</div>
+                                                    <div className="text-[11px] text-[#475569] tabular-nums truncate mt-0.5">{a.name}</div>
                                                 </div>
                                             ))}
                                         </div>
@@ -1752,46 +1752,46 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                         <Plus className="w-3.5 h-3.5" /> 파일 추가
                                         <input type="file" multiple className="hidden" onChange={addClosedFiles} />
                                     </label>
-                                    <p className="text-xs text-[#636363]">사상 처리 사진 · 재검사 성적서 · 반송 인수증 등 — 이미지는 자동 축소, 이미지 외 파일은 20MB 이하.</p>
-                                    {attErr && <div className="text-xs text-[#c4242a]">{attErr}</div>}
+                                    <p className="text-xs text-[#475569]">사상 처리 사진 · 재검사 성적서 · 반송 인수증 등 — 이미지는 자동 축소, 이미지 외 파일은 20MB 이하.</p>
+                                    {attErr && <div className="text-xs text-[#be123c]">{attErr}</div>}
                                 </div>
                             </div>
                         </Panel> :
-                        mode === 'closeOk' ? <Panel {...panelBase} title="종결 승인 — 문서를 종결합니다" onSubmit={doCloseApprove} submitLabel="종결 승인 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" /> :
-                        mode === 'closeNo' ? <Panel {...panelBase} title="종결 반려 — 처리·마감으로 되돌립니다 (완료확인 재작성)" onSubmit={doCloseReject} submitLabel="반려 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment /> :
-                        mode === 'withdraw' ? <Panel {...panelBase} title="회수 — 문서가 작성중으로 되돌아갑니다 (기술 회신·판단 상신은 무효화)" onSubmit={doWithdraw} submitLabel="회수 확정" color="text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]" /> :
-                        mode === 'void' ? <Panel {...panelBase} title="즉시종결(무효) 상신 — 품질부서장 승인 요청" onSubmit={doVoid} submitLabel="무효 상신" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment commentLabel="(무효 사유 — 필수)">
+                        mode === 'closeOk' ? <Panel {...panelBase} title="종결 승인 — 문서를 종결합니다" onSubmit={doCloseApprove} submitLabel="종결 승인 확정" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" /> :
+                        mode === 'closeNo' ? <Panel {...panelBase} title="종결 반려 — 처리·마감으로 되돌립니다 (완료확인 재작성)" onSubmit={doCloseReject} submitLabel="반려 확정" color="text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239]" needComment /> :
+                        mode === 'withdraw' ? <Panel {...panelBase} title="회수 — 문서가 작성중으로 되돌아갑니다 (기술 회신·판단 상신은 무효화)" onSubmit={doWithdraw} submitLabel="회수 확정" color="text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]" /> :
+                        mode === 'void' ? <Panel {...panelBase} title="즉시종결(무효) 상신 — 품질부서장 승인 요청" onSubmit={doVoid} submitLabel="무효 상신" color="text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239]" needComment commentLabel="(무효 사유 — 필수)">
                             <div className="space-y-1">
-                                <div className="text-xs font-semibold text-[#3d3d3d]">무효 구분 *</div>
+                                <div className="text-xs font-semibold text-[#334155]">무효 구분 *</div>
                                 <select value={voidKind} onChange={e => setVoidKind(e.target.value)} className={inputCls}>
                                     <option value="">— 선택 —</option>
                                     {['중복 발행', '오기재 · 착오 발행', '부적합 아님으로 판명', '기타'].map(k => <option key={k}>{k}</option>)}
                                 </select>
                                 {/* G-⑧ — 「통계에서만 제외됩니다」는 사실이 아니었다(자동 제외 코드 없음). 실제 절차대로 적는다. */}
-                                <p className="text-xs text-[#636363]">넘버링은 유지됩니다. 통계는 자동으로 제외되지 않으므로 집계 시 부적합 대장(엑셀)의 「상태」 열에서 무효를 걸러내야 합니다. 승인 후에는 되돌릴 수 없습니다.</p>
-                                {report.status !== '작성중' && <p className="text-xs text-[#92400e]">회수 없이 지금 상태 그대로 무효로 남깁니다 — 기술 회신 · 부서 회신 · 처리방안은 지워지지 않고, 진행 중이던 회람은 멈춥니다.</p>}
+                                <p className="text-xs text-[#475569]">넘버링은 유지됩니다. 통계는 자동으로 제외되지 않으므로 집계 시 부적합 대장(엑셀)의 「상태」 열에서 무효를 걸러내야 합니다. 승인 후에는 되돌릴 수 없습니다.</p>
+                                {report.status !== '작성중' && <p className="text-xs text-[#b45309]">회수 없이 지금 상태 그대로 무효로 남깁니다 — 기술 회신 · 부서 회신 · 처리방안은 지워지지 않고, 진행 중이던 회람은 멈춥니다.</p>}
                             </div>
                         </Panel> :
-                        mode === 'voidOk' ? <Panel {...panelBase} title="무효 승인 — 되돌릴 수 없습니다" onSubmit={doVoidApprove} submitLabel="무효 승인 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]">
-                            <div className="text-xs text-[#3d3d3d] space-y-0.5">
+                        mode === 'voidOk' ? <Panel {...panelBase} title="무효 승인 — 되돌릴 수 없습니다" onSubmit={doVoidApprove} submitLabel="무효 승인 확정" color="text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239]">
+                            <div className="text-xs text-[#334155] space-y-0.5">
                                 <div>구분: <b>{report.void_req?.kind || '—'}</b></div>
                                 <div>사유: {report.void_req?.note || '—'}</div>
-                                <div className="text-[#636363]">상신: {report.void_req?.by} ({report.void_req?.company}) · {fmtDT(report.void_req?.at)}</div>
+                                <div className="text-[#475569]">상신: {report.void_req?.by} ({report.void_req?.company}) · {fmtDT(report.void_req?.at)}</div>
                             </div>
                         </Panel> :
-                        mode === 'voidNo' ? <Panel {...panelBase} title={`무효 반려 — ${statusLabel(voidReturnStatus(report))}(으)로 되돌립니다`} onSubmit={doVoidReject} submitLabel="반려 확정" color="text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23]" needComment /> :
+                        mode === 'voidNo' ? <Panel {...panelBase} title={`무효 반려 — ${statusLabel(voidReturnStatus(report))}(으)로 되돌립니다`} onSubmit={doVoidReject} submitLabel="반려 확정" color="text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239]" needComment /> :
                         ['lg_approve', 'lg_reject', 'lg_tokOk', 'lg_tokNo', 'lg_withdraw'].includes(mode) ? (
                             <div className={`${F.raised} p-4 space-y-3`}>
-                                {mode === 'lg_withdraw' && <p className="text-xs text-[#92400e] bg-[#fffbeb] border border-[#fde68a] rounded-[6px] px-3 py-2">회수하면 문서가 <b>작성중</b> 상태로 되돌아갑니다. 내용을 보완한 뒤 [보고서 작성] → 이어쓰기에서 다시 올리십시오.</p>}
+                                {mode === 'lg_withdraw' && <p className="text-xs text-[#b45309] bg-[#fef3c7] border border-[#f59e0b] rounded-none px-3 py-2">회수하면 문서가 <b>작성중</b> 상태로 되돌아갑니다. 내용을 보완한 뒤 [보고서 작성] → 이어쓰기에서 다시 올리십시오.</p>}
                                 {/* v10.2 G-③ — 레거시 특채 승인도 유형 없이 확정할 수 없다(v10.1 경로와 동일 기준) */}
                                 {mode === 'lg_tokOk' && (
                                     <div>
-                                        <label className={F.label}>특채 유형 * <span className="font-normal text-[#636363]">(구 흐름 문서 — 확정 전 지정 필요)</span></label>
+                                        <label className={F.label}>특채 유형 * <span className="font-normal text-[#475569]">(구 흐름 문서 — 확정 전 지정 필요)</span></label>
                                         <select value={okConc} onChange={e => setOkConc(e.target.value)} className={inputCls}>
                                             <option value="">— 선택 —</option>
                                             {(settings?.concession_types || ['현상태 사용', '수리', '재등급 부여', '관련부품 수정']).map(c => <option key={c} value={c}>{concessionTypeLabel(c)}</option>)}
                                         </select>
-                                        {report.disposition && <p className="mt-1 text-xs text-[#636363]">처리방안: <b className="text-[#92400e]">{dispositionLabel(report.disposition)}</b> (그대로 유지됩니다)</p>}
+                                        {report.disposition && <p className="mt-1 text-xs text-[#475569]">처리방안: <b className="text-[#b45309]">{dispositionLabel(report.disposition)}</b> (그대로 유지됩니다)</p>}
                                     </div>
                                 )}
                                 {mode === 'lg_approve' && (
@@ -1803,18 +1803,18 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                                         </select>
                                     </div>
                                 )}
-                                <label className="block text-xs text-[#636363]">의견</label>
+                                <label className="block text-xs text-[#475569]">의견</label>
                                 <textarea rows={3} value={comment} onChange={e => setComment(e.target.value)} className={inputCls} />
                                 <div className="flex justify-end gap-2">
                                     {/* v10.2 G-② — 종전에는 setErr(null)이 빠져 있어 [취소] 후에도 빨간 에러 배너가
                                         버튼 목록 화면에 그대로 남았다(F #25 실측). v10.1 Panel.onCancel과 같은 핸들러를 그대로 쓴다. */}
                                     <button onClick={panelBase.onCancel} disabled={saving} className={btnO}>취소</button>
-                                    <button onClick={submitLegacy} disabled={saving} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>확정</button>
+                                    <button onClick={submitLegacy} disabled={saving} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>확정</button>
                                 </div>
                             </div>
                         ) : null
                     ) : (
-                        <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-[#f0f0f0]">
+                        <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-[#cbd5e1]">
                             {/* 설정을 못 읽으면 차석 대결이 막힌다(fail-closed). 조용히 마비되면 원인을 못 찾으므로
                                 해당되는 사람(차장)에게만 이유를 드러낸다 — 부장·담당자는 영향이 없어 표시하지 않는다.
                                 재검증 지적: 「차장」만으로 걸면 종결·레거시 등 대결이 걸리지도 않는 문서에까지 떠서
@@ -1828,49 +1828,49 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             {canVoid && <button onClick={() => openPanel('void')} title={report.status === '작성중' ? '이 문서를 무효로 끝냅니다 (품질부서장 승인 필요)' : '회수 없이 지금 상태 그대로 무효로 끝냅니다 — 회신 · 처리방안은 남습니다 (품질부서장 승인 필요)'} className={`${btnO} mr-auto flex items-center`}><Ban className="w-4 h-4 mr-1.5" /> 즉시종결(무효)</button>}
                             {newFlow && myTurn && report.status === '무효승인 대기' && ro.isQaApprover && (<>
                                 <button onClick={() => openPanel('voidNo')} className={F.btnDanger}>반려</button>
-                                <button onClick={() => openPanel('voidOk')} className={`${btnP} text-white bg-[#c4242a] border-[#c4242a] hover:bg-[#a81e23] flex items-center`}><Ban className="w-4 h-4 mr-1.5" /> 무효 승인</button>
+                                <button onClick={() => openPanel('voidOk')} className={`${btnP} text-white bg-[#be123c] border-[#be123c] hover:bg-[#9f1239] flex items-center`}><Ban className="w-4 h-4 mr-1.5" /> 무효 승인</button>
                             </>)}
                             {newFlow && myTurn && report.status === '발행승인 대기' && ro.isQaApprover && (<>
                                 <button onClick={() => openPanel('issueNo')} className={F.btnDanger}>반려</button>
-                                <button onClick={() => openPanel('issueOk')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 발행 승인</button>
+                                <button onClick={() => openPanel('issueOk')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 발행 승인</button>
                             </>)}
-                            {newFlow && myTurn && report.status === '기술문의' && reviews['응용기술팀']?.state === 'wait' && ro.isTechStaff && <button onClick={() => openPanel('techStaff')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>기술 검토 회신</button>}
-                            {newFlow && myTurn && report.status === '기술문의' && reviews['응용기술팀']?.state === 'staffDone' && ro.isTechApprover && <button onClick={() => openPanel('techHead')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>{`회신 확정 (${ro.isTechDeputy && !ro.isTechHead ? '차석 대결' : '기술부서장'})`}</button>}
-                            {newFlow && myTurn && report.status === '특채판단' && (<button onClick={() => { const prior = activeReviewDepartments(reviews, judgeRouteDepts); openPanel('judge'); setJudgeConc(provisionalConc); setJudgeDepts(prior.length ? prior : (settings?.routing?.default_depts || []).filter(d => judgeRouteDepts.includes(d))); }} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>특채 여부 판단 상신</button>)}
+                            {newFlow && myTurn && report.status === '기술문의' && reviews['응용기술팀']?.state === 'wait' && ro.isTechStaff && <button onClick={() => openPanel('techStaff')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>기술 검토 회신</button>}
+                            {newFlow && myTurn && report.status === '기술문의' && reviews['응용기술팀']?.state === 'staffDone' && ro.isTechApprover && <button onClick={() => openPanel('techHead')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>{`회신 확정 (${ro.isTechDeputy && !ro.isTechHead ? '차석 대결' : '기술부서장'})`}</button>}
+                            {newFlow && myTurn && report.status === '특채판단' && (<button onClick={() => { const prior = activeReviewDepartments(reviews, judgeRouteDepts); openPanel('judge'); setJudgeConc(provisionalConc); setJudgeDepts(prior.length ? prior : (settings?.routing?.default_depts || []).filter(d => judgeRouteDepts.includes(d))); }} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>특채 여부 판단 상신</button>)}
                             {newFlow && myTurn && report.status === '특채승인 대기' && ro.isQaApprover && (<>
                                 <button onClick={() => openPanel('specialNo')} className={F.btnDanger}>반려</button>
-                                <button onClick={() => openPanel('specialOk')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> {judgeText(report.judge_plan)} 결정 · 부서 회람 시작</button>
+                                <button onClick={() => openPanel('specialOk')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> {judgeText(report.judge_plan)} 결정 · 부서 회람 시작</button>
                             </>)}
                             {newFlow && myTurn && report.status === '특채요청 결재 대기' && ro.isQaApprover && (
-                                <button onClick={() => openPanel('requestDecision')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 특채요청서 결재</button>
+                                <button onClick={() => openPanel('requestDecision')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 특채요청서 결재</button>
                             )}
-                            {newFlow && myTurn && report.status === '회람중' && reviews[ro.company]?.state === 'wait' && <button onClick={() => openPanel('deptStaff')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>검토 회신 ({ro.company})</button>}
+                            {newFlow && myTurn && report.status === '회람중' && reviews[ro.company]?.state === 'wait' && <button onClick={() => openPanel('deptStaff')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>검토 회신 ({ro.company})</button>}
                             {newFlow && myTurn && report.status === '회람중' && reviews[ro.company]?.state === 'staffDone' && (<>
                                 <button onClick={() => openPanel('deptRejQa')} className={F.btnDanger}>품질로 반려</button>
                                 <button onClick={() => openPanel('deptRemand')} className={btnO}>부서 내 재검토</button>
-                                <button onClick={() => openPanel('deptHead')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 부서 승인</button>
+                                <button onClick={() => openPanel('deptHead')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 부서 승인</button>
                             </>)}
                             {newFlow && myTurn && report.status === '종합검토' && (<>
                                 <button onClick={() => openPanel('requery')} className={btnO}>해당 부서만 재질의</button>
-                                <button onClick={() => openPanel('qaSubmit')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>{pendingConcReqs.length ? '특채요청서 검토' : '종합검토 상신'}</button>
+                                <button onClick={() => openPanel('qaSubmit')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>{pendingConcReqs.length ? '특채요청서 검토' : '종합검토 상신'}</button>
                             </>)}
                             {newFlow && myTurn && report.status === '최종승인 대기' && ro.isQaApprover && (<>
                                 <button onClick={() => openPanel('finalNo')} className={F.btnDanger}>반려</button>
-                                <button onClick={() => openPanel('finalOk')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 최종 승인 (전결)</button>
+                                <button onClick={() => openPanel('finalOk')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b] flex items-center`}><Stamp className="w-4 h-4 mr-1.5" /> 최종 승인 (전결)</button>
                             </>)}
-                            {newFlow && myTurn && report.status === '처리중' && <button onClick={() => openPanel('close')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><Coins className="w-4 h-4 mr-1.5" /> 완료확인 · 비용 마감</button>}
+                            {newFlow && myTurn && report.status === '처리중' && <button onClick={() => openPanel('close')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b] flex items-center`}><Coins className="w-4 h-4 mr-1.5" /> 완료확인 · 비용 마감</button>}
                             {newFlow && myTurn && report.status === '종결승인 대기' && ro.isQaApprover && (<>
                                 <button onClick={() => openPanel('closeNo')} className={F.btnDanger}>반려</button>
-                                <button onClick={() => openPanel('closeOk')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><CheckCircle2 className="w-4 h-4 mr-1.5" /> 종결 승인</button>
+                                <button onClick={() => openPanel('closeOk')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b] flex items-center`}><CheckCircle2 className="w-4 h-4 mr-1.5" /> 종결 승인</button>
                             </>)}
                             {legacyWithdraw && <button onClick={() => openPanel('lg_withdraw')} className={`${btnO} mr-auto flex items-center`}><Undo2 className="w-4 h-4 mr-1.5" /> 회수</button>}
                             {legacyApprovable && report.status === '발행' && (<>
                                 <button onClick={() => openPanel('lg_reject')} className={F.btnDanger}><XCircle className="w-4 h-4 mr-1.5" /> 반려</button>
-                                <button onClick={() => openPanel('lg_approve')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e] flex items-center`}><CheckCircle2 className="w-4 h-4 mr-1.5" /> 승인</button>
+                                <button onClick={() => openPanel('lg_approve')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b] flex items-center`}><CheckCircle2 className="w-4 h-4 mr-1.5" /> 승인</button>
                             </>)}
                             {legacyApprovable && report.status === '특채 판단' && (<>
                                 <button onClick={() => openPanel('lg_tokNo')} className={F.btnDanger}>특채 불가</button>
-                                <button onClick={() => openPanel('lg_tokOk')} className={`${btnP} text-white bg-[#1d1f20] border-[#1d1f20] hover:bg-[#3a3c3e]`}>특채 승인</button>
+                                <button onClick={() => openPanel('lg_tokOk')} className={`${btnP} text-white bg-[#0f172a] border-[#0f172a] hover:bg-[#1e293b]`}>특채 승인</button>
                             </>)}
                             {/* v10.2 G-④ — 상세의 [재발행] 버튼을 제거했다.
                                 종전 동작: act('재발행', {status:'발행'}) — 내용을 한 글자도 못 고친 채 상태만 되돌리고
@@ -1882,7 +1882,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                             {!newFlow && isAuthor && report.status === '반려' && (
                                 <div className={`w-full ${F.info}`}>
                                     다시 올리려면 <b>[보고서 작성] → 이어쓰기</b>에서 이 문서를 열어 내용을 수정한 뒤 재발행하십시오.
-                                    <span className="block text-xs text-[#1d5fbf]">반려된 문서는 내용을 보완해 다시 올리는 것이 절차입니다 — 상세 화면의 즉시 재발행은 제거됐습니다.</span>
+                                    <span className="block text-xs text-[#0369a1]">반려된 문서는 내용을 보완해 다시 올리는 것이 절차입니다 — 상세 화면의 즉시 재발행은 제거됐습니다.</span>
                                 </div>
                             )}
                         </div>
@@ -1894,18 +1894,18 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                 const go = (d) => setView(v => ({ ...v, i: (v.i + d + n) % n }));
                 return (
                     <div role="dialog" aria-label="첨부 보기" onClick={e => e.stopPropagation()}
-                        className="fixed inset-2 z-[60] 2xl:static 2xl:z-auto 2xl:flex-1 2xl:min-w-0 2xl:h-[88vh] flex flex-col bg-white rounded-[8px] border border-[#e6e6e6] print:hidden">
-                        <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-2 border-b border-[#e6e6e6]">
-                            <span className="basis-full sm:basis-0 sm:flex-1 min-w-0 truncate text-sm font-semibold text-[#0a0a0a]" title={a.name}>{a.name}</span>
+                        className="fixed inset-2 z-[60] 2xl:static 2xl:z-auto 2xl:flex-1 2xl:min-w-0 2xl:h-[88vh] flex flex-col bg-white rounded-none border border-[#cbd5e1] print:hidden">
+                        <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-2 border-b border-[#cbd5e1]">
+                            <span className="basis-full sm:basis-0 sm:flex-1 min-w-0 truncate text-sm font-semibold text-[#0f172a]" title={a.name}>{a.name}</span>
                             {n > 1 && (<>
                                 <button onClick={() => go(-1)} className={F.iconBtn} aria-label="이전 첨부" title="이전"><ChevronLeft className="w-4 h-4" /></button>
-                                <span className="text-xs text-[#636363] tabular-nums">{view.i + 1} / {n}</span>
+                                <span className="text-xs text-[#475569] tabular-nums">{view.i + 1} / {n}</span>
                                 <button onClick={() => go(1)} className={F.iconBtn} aria-label="다음 첨부" title="다음"><ChevronRight className="w-4 h-4" /></button>
                             </>)}
                             <a href={attUrl(a)} target="_blank" rel="noreferrer" className={`${F.btn} shrink-0`}>새 탭으로 열기</a>
                             <button onClick={() => setView(null)} className={F.iconBtn} aria-label="보기 닫기" title="닫기 (Esc)"><X className="w-5 h-5" /></button>
                         </div>
-                        <div className="flex-1 min-h-0 bg-[#fafafa] rounded-b-[8px] overflow-hidden">
+                        <div className="flex-1 min-h-0 bg-[#f1f5f9] rounded-none overflow-hidden">
                             {isImageAtt(a)
                                 ? <img src={attUrl(a)} alt={a.name} className="w-full h-full object-contain p-2" />
                                 : <iframe key={attUrl(a)} src={`${attUrl(a)}#toolbar=0&navpanes=0&view=FitH`} title={a.name} className="w-full h-full bg-white" />}

@@ -279,3 +279,19 @@ export const VOIDABLE_STATUSES = ['작성중', '회람중'];
 export const voidReturnStatus = (report) => (VOIDABLE_STATUSES.includes(report?.void_req?.from) ? report.void_req.from : '작성중');
 /* 진행 중에 무효가 된 문서 — 회신이 남아 있으므로 인쇄물이 2~5번 칸·별지를 그대로 찍는다 */
 export const voidKeepsBody = (report) => report?.status === '무효' && voidReturnStatus(report) !== '작성중';
+
+/* 261224 부적합 코드 「기타」 — 번호(A99 등)가 아니라 코드표 이름이 「기타」로 시작하는지로 본다(번호를 옮기기 전 · 후 같은 화면) */
+export const isEtcCode = (codes, code) => /^기타/.test(codes?.[code] || '');
+/* 이 말만 적으면 유형을 알 수 없다(과거 기타 198건 중 113건이 「가공 부적합」류) */
+const VAGUE_ETC = /주물|가공|조립|기타|부적합|불량|이상|발생|및|[\s()·,./~-]/g;
+/* 발행승인 요청 때의 부적합 코드 검사 — 통과면 null. 코드표를 못 읽었거나 표에 없는 코드는 통과시키지 않는다 */
+export const codeError = (codes, code, etc) => {
+    if (!Object.keys(codes || {}).length) return '부적합 코드표를 불러오지 못했습니다 — 새로고침(F5) 후 다시 시도해 주세요.';
+    if (!code) return '부적합 코드를 선택하세요.';
+    if (!codes[code]) return `부적합 코드 ${code}은(는) 지금 코드표에 없습니다 — 다시 선택해 주세요.`;
+    if (!isEtcCode(codes, code)) return null;
+    const t = String(etc || '').trim();
+    if (t.length < 2 || t.length > 30) return '기타 내용을 2~30자로 입력하세요 — 어떤 불량인지(예: 버(BURR) 남음).';
+    if (!t.replace(VAGUE_ETC, '')) return `기타 내용 「${t}」만으로는 어떤 불량인지 알 수 없습니다 — 예: 버(BURR) 남음.`;
+    return null;
+};
