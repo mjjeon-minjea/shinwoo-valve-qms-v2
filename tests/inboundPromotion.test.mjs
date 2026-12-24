@@ -208,9 +208,10 @@ function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,
     const client={auth:{getUser:async()=>({data:{user:{id:'offline-actor'}}})},from:table=>{
         const q={filters:[],verb:'select',payload:null,start:0,end:Infinity,
             eq(k,v){this.filters.push(r=>r[k]===v);return this;},gt(k,v){this.filters.push(r=>r[k]>v);return this;},in(k,values){this.filters.push(r=>values.includes(r[k]));return this;},
-            order(){return this;},limit(n){this.end=n-1;return this;},range(a,b){this.start=a;this.end=b;return this;},select(){return this;},
+            order(){return this;},limit(n){this.end=n-1;return this;},range(a,b){this.start=a;this.end=b;return this;},select(cols){this.cols=cols;return this;},
             insert(p){this.verb='insert';this.payload=p;return this;},update(p){this.verb='update';this.payload=p;return this;},upsert(p){this.verb='upsert';this.payload=p;return this;},delete(){this.verb='delete';return this;},
             single(){return this.run(true);},maybeSingle(){return this.run(true);},then(resolve,reject){return this.run(false).then(resolve,reject);},async run(single){
+                if(state.cut) { state.cut.calls.push(`${table} ${this.verb}`); if(state.cut.at===state.cut.calls.length) { if(state.cut.lost) throw new Error('응답 유실'); return {error:{code:'57014',message:'거절'},data:null}; } }   // n번째 DB 요청을 끊는다
                 if(table==='defect_category_map') state.mapOps.push(this.verb);
                 const rows=db[table];let hits=rows.filter(r=>this.filters.every(f=>f(r)));
                 if(this.verb==='insert') {
@@ -236,7 +237,9 @@ function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,
                         else rows.push({...p,...(table==='inspection_measurements'?{id:`m${++nmeasurement}`,missing_since:null,missing_seen:0,missing_confirmed_at:null,review_reason:null,assignee:'Synthetic owner'}:{})});
                     }
                 }
-                const data=hits.slice(this.start,this.end+1).map(r=>({...r}));return {data:single?data[0]:data,count:hits.length,error:null};
+                // 측정 표는 실제 조회처럼 달라고 한 칸만 준다 — 다 주면 빈 자리를 빈 자리로 못 본다(12-24 예림 지적).
+                const cols=table==='inspection_measurements'&&this.verb==='select'&&this.cols&&this.cols!=='*'?this.cols.split(',').map(k=>k.trim()):null;
+                const data=hits.slice(this.start,this.end+1).map(r=>cols?Object.fromEntries(cols.map(k=>[k,r[k]??null])):{...r});return {data:single?data[0]:data,count:hits.length,error:null};
             }};return q;
     }};
     const fetch=async url=>{
@@ -592,7 +595,7 @@ test('server ledger link rule matches the SPC screen rule (inboundSpc.measuremen
 
 // r5: 측정이 연결된 대장 행의 정정은 전부 HOLD, 측정 없는 최근 줄만 자동 반영. 기존 측정 연결 변경 검사는 새 줄 삽입(복수 후보) 안전망.
 const LINKED=/측정이 연결된 대장 행 정정/, RELINK=/기존 측정 연결 변경/;
-test('예림 r3 사례(r5 기대): 측정 붙은 대장 행 정정은 순번·도면만 바꿔도 HOLD, 측정 없는 줄은 통과, 새 줄로 복수 후보면 HOLD',async()=>{
+test('예림 r3 사례(r5 기대): 측정 붙은 대장 행 정정은 HOLD(순번·도면만 바뀐 것은 같은 줄), 측정 없는 줄은 통과, 새 줄로 복수 후보면 HOLD',async()=>{
     const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
     const row=(sup,ri,o,m,part='P')=>{const r=withRi(inbound(o,m,1,today),ri);r[3]=sup;r[0]=part;return r;};
     const base=[row('A','RI-260714-1','1','MA'),row('B','RI-260714-2','2','MB')];   // 측정 800행은 A(RI-260714-1·P)에만 붙는다
@@ -600,7 +603,7 @@ test('예림 r3 사례(r5 기대): 측정 붙은 대장 행 정정은 순번·�
         ['품번 P→Q',[row('A','RI-260714-1','1','MA','Q'),base[1]],LINKED],
         ['RI 변경',[row('A','RI-260714-9','1','MA'),base[1]],LINKED],
         ['A·B RI 맞교환',[row('A','RI-260714-2','1','MA'),row('B','RI-260714-1','2','MB')],LINKED],
-        ['순번·도면만 변경',[row('A','RI-260714-1','7','MZ'),base[1]],LINKED],
+        ['순번·도면만 변경',[row('A','RI-260714-1','7','MZ'),base[1]],null],
         ['같은 RI·품번 새 줄',[...base,row('A','RI-260714-1','5','MN')],RELINK],
         ['측정 없는 줄 순번·도면',[base[0],row('B','RI-260714-2','7','MZ')],null],
         ['측정 없는 줄 품번',[base[0],row('B','RI-260714-2','2','MB','Q')],null]]) {
@@ -613,7 +616,7 @@ test('예림 r3 사례(r5 기대): 측정 붙은 대장 행 정정은 순번·�
     }
 });
 
-test('예림 r4 사례(r5 기대): 누락 표시 뒤 돌아오는 측정이 붙은 줄의 정정은 전부 HOLD',async()=>{
+test('예림 r4 사례(r5 기대): 누락 표시 뒤 돌아오는 측정이 붙은 줄의 정정은 HOLD(순번·도면만 바뀐 것은 같은 줄)',async()=>{
     const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
     const row=(sup,ri,o,m,part='P')=>{const r=withRi(inbound(o,m,1,today),ri);r[3]=sup;r[0]=part;return r;};
     const A=row('A','RI-260714-1','1','MA'), B=row('B','RI-260714-2','2','MB'), C=row('C','RI-260714-3','3','MC');
@@ -621,7 +624,7 @@ test('예림 r4 사례(r5 기대): 누락 표시 뒤 돌아오는 측정이 붙�
         ['품번 P→Q',[A,row('B','RI-260714-2','2','MB','Q'),C],LINKED],
         ['B·C RI 맞교환',[A,row('B','RI-260714-3','2','MB'),row('C','RI-260714-2','3','MC')],LINKED],
         ['동일 RI·품번 2건',[A,B,C,row('B','RI-260714-2','4','MD')],RELINK],
-        ['순번·도면만 변경',[A,row('B','RI-260714-2','7','MZ'),C],LINKED]]) {
+        ['순번·도면만 변경 = 같은 줄',[A,row('B','RI-260714-2','7','MZ'),C],null]]) {
         const f=concurrentSyncFixture({main:true,ledger:ledgerCSV([A,B,C])});
         f.state.extraMeas=['RI-260714-2,P,Synthetic,target,수치,10,1,-1,10'];
         assert.equal((await f.request()).statusCode,200,name);
@@ -629,6 +632,9 @@ test('예림 r4 사례(r5 기대): 누락 표시 뒤 돌아오는 측정이 붙�
         Object.assign(target,{missing_since:new Date(Date.now()-3600e3).toISOString(),missing_seen:1});   // 직전 판에 빠졌다가
         const before=structuredClone(f.db.inspections);
         f.state.ledger=ledgerCSV(next);const r=await f.request();                                          // 이번 판에 돌아온다
+        if(!hold){const strip=a=>a.map(({id,...x})=>JSON.stringify(x)).sort(),m=f.db.inspection_measurements.filter(m=>m.inspect_point==='target');
+            assert.equal(r.statusCode,200,name);assert.deepEqual(strip(f.db.inspections),strip(before),name);
+            assert.equal(m.length,1,name);assert.equal(m[0].id,target.id,name);assert.equal(Number(m[0].x1),10,name);assert.equal(m[0].missing_since,null,name);continue;}
         assert.equal(r.statusCode,500,name);assert.match(r.body.error,hold,name);assert.deepEqual(f.db.inspections,before,name);
     }
 });
@@ -680,4 +686,74 @@ test('12-24 예림 PR #14 사례: 입고일 공란과 겹침·이미 번호 있�
         assert.equal(f.db.inspections.length, ok ? 2 : old.length, name);
         if (!ok) { assert.deepEqual(f.db.inspections, old, name); assert.deepEqual(f.db.inspection_measurements, meas, name); }
     }
+});
+
+test('12-24 사례(RI-261223-30): 측정이 붙은 줄의 순번·도면을 다른 번호로 고치면 같은 줄이다. 다른 칸도 바뀌거나 짝이 여럿이면 멈춘다', async () => {
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const make = (n, mark, { ri = 'RI-260714-1', qty = 10, part = 'P', sup = 'Supplier', date = today } = {}) => { const x = withRi(inbound(n, mark, qty, date), ri); x[0] = part; x[3] = sup; return x; };
+    const old = [make('1', 'D_01')], strip = ({ id, ...rest }) => rest;
+    for (const [name, prev, next, ok] of [
+        ['1 → 30', old, [make('30', 'D_30')], true],
+        ['수량도 바뀜', old, [make('30', 'D_30', { qty: 11 })], false],
+        ['품번도 바뀜', old, [make('30', 'D_30', { part: 'Q' })], false],
+        ['업체도 바뀜', old, [make('30', 'D_30', { sup: 'Z' })], false],
+        ['보고서 번호도 바뀜', old, [make('30', 'D_30', { ri: 'RI-260714-9' })], false],
+        ['새 줄이 둘', old, [make('30', 'D_30'), make('31', 'D_31')], false],
+        ['번호를 이미 있던 줄과 같게 고침', [make('1', 'D_01'), make('2', 'D_02', { ri: 'RI-260714-2' })], [make('2', 'D_02', { ri: 'RI-260714-2' })], false],
+        ['입고일 공란 줄과 겹침', old, [make('30', 'D_30'), make('', '', { date: '' })], false],
+    ]) {
+        const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV(prev) });
+        assert.equal((await f.request('GET')).statusCode, 200, name);
+        const before = structuredClone(f.db.inspections), meas = f.db.inspection_measurements.length;
+        f.state.ledger = ledgerCSV(next);
+        assert.equal((await f.request('GET')).statusCode, ok ? 200 : 500, name);
+        assert.deepEqual(f.db.inspections.map(strip), before.map(strip), name);   // 바뀌는 것은 id 뿐
+        assert.equal(f.db.inspection_measurements.length, meas, name);
+        if (!ok) assert.deepEqual(f.db.inspections, before, name); else assert.equal((await f.request('GET')).statusCode, 200, '다음 판도 정상');
+    }
+});
+
+// 예림 r3 반례(12-24 11:08): 행수 하한에 걸려 회차가 실패하면 대장도 한 줄도 바뀌지 않아야 한다.
+for (const mode of ['기준선 대조', '빈 측정 한 줄 누락', '한 줄 품번 변경']) {
+    test(`행수 하한에서 전체 실패면 대장도 무변경: ${mode}`, async () => {
+        const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+        const make = (ri, n, q, s, p) => { const x = withRi(inbound(String(n), 'D' + n, q, today), ri); x[0] = p; x[1] = p === 'P' ? 'Synthetic' : 'part' + p; x[3] = s; return x; };
+        const a = n => make('RI-260714-1', n, 10, 'A', 'P');
+        const b = make('RI-261222-02', 2, 10, 'B', 'PB'), c = make('RI-261224-90', 90, 5, 'C', 'PC');
+        const bins = Array.from({ length: 34 }, (_, i) => make('RI-261223-' + (i + 40), i + 14, i + 18, 'F' + i, 'PK' + i));
+        const extra = Array.from({ length: 201 }, (_, i) => { const x = bins[Math.trunc(i / 6)]; return `${x[7]},${x[0]},${x[1]},,,,,,`; });
+        const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([a(1), b, ...bins]) });
+        const val = 'RI-261222-02,PB,partPB,q0,수치,10,1,-1,1';
+        const one = mode === '빈 측정 한 줄 누락' ? 'RI-261222-02,PB,partPB,,,,,,' : val;
+        const tick = async lines => { f.state.extraMeas = lines; return f.request('GET'); };
+        assert.equal((await tick([one, ...extra])).statusCode, 200);
+        assert.equal((await tick([one])).statusCode, 200);
+        assert.equal(f.db.inspection_measurements.filter(x => !x.missing_since).length, 801);
+        const before = structuredClone([f.db.inspections, f.db.inspection_measurements]);
+        f.state.ledger = ledgerCSV([a(7), b, ...bins, c]);
+        const res = await tick(mode === '빈 측정 한 줄 누락' ? [] : [mode === '한 줄 품번 변경' ? val.replace(',PB,', ',PX,') : val]);
+        const hasC = f.db.inspections.some(x => x.supplier === 'C');
+        if (mode === '기준선 대조') { assert.equal(res.statusCode, 200); assert.ok(hasC); return; }
+        assert.notEqual(res.statusCode, 200);
+        assert.equal(hasC, false, '실패했는데 신규 C가 남음');
+        assert.deepEqual([f.db.inspections, f.db.inspection_measurements], before);
+    });
+}
+
+// 예림 복구 r3 반례(12-24 12:10): DB 요청을 하나씩 전부 끊어 본다. 어디서 끊겨도 한 입고가 두 줄이 되지 않고, 조회 실패만으로 대장만 저장되는 일이 없다.
+test('순번 정정 중 DB 요청이 어디서 끊겨도 한 입고는 한 줄, 조회 실패로는 부분 저장 없음', async () => {
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const make = (n, ri, s, q) => { const x = withRi(inbound(n, 'D' + n, q, today), ri); x[0] = 'P'; x[3] = s; return x; };
+    const start = async () => { const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([make('1', 'RI-260714-1', 'A', 10)]) }); assert.equal((await f.request('GET')).statusCode, 200);
+        f.state.ledger = ledgerCSV([make('30', 'RI-260714-1', 'A', 10), make('2', 'RI-260714-2', 'B', 5)]); f.state.value = '11'; f.state.cut = { calls: [] }; return f; };
+    const seen = f => [f.db.inspections.some(r => r.inspectionReportNo === 'RI-260714-2'), f.db.inspection_measurements.some(m => String(m.x1) === '11')];
+    const ok = await start(); assert.equal((await ok.request('GET')).statusCode, 200); assert.deepEqual(seen(ok), [true, true]);
+    const partial = new Set();
+    for (let at = 1; at <= ok.state.cut.calls.length; at++) for (const lost of [false, true]) {
+        const f = await start(); Object.assign(f.state.cut, { at, lost }); await f.request('GET');
+        const where = `${at}번째 ${ok.state.cut.calls[at - 1]} ${lost ? '응답 유실' : '거절'}`, [ledger, meas] = seen(f);
+        assert.equal(f.db.inspections.filter(r => r.inspectionReportNo === 'RI-260714-1').length, 1, where);
+        if (ledger !== meas) partial.add(ok.state.cut.calls[at - 1]);
+    }
+    assert.deepEqual([...partial], ['inspection_measurements upsert']);   // 두 표는 한 요청으로 묶이지 않으므로 측정 저장 그 자체가 실패한 때만 남는다(다음 회차가 이어서 채운다)
 });
