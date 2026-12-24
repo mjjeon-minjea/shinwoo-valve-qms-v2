@@ -347,7 +347,7 @@ const NCRPrint = ({ report, history, attachments, onClose, embed, onReady }) => 
        그대로 쓰이므로 절대 건드리지 않는다. 표시용은 이 변수 하나만 쓴다. */
     const statusDisp = statusLabel(status);
 
-    const codeLabel = report.code ? `${report.code}${settings?.codes?.[report.code] ? ` · ${settings.codes[report.code]}` : ''}` : '';
+    const codeLabel = [report.code, settings?.codes?.[report.code], report.code_etc].filter(Boolean).join(' · ');
     const judge = report.judge_plan || null;
     /* N-4 — judge_plan은 「상신했을 뿐 아직 승인 전」인 내용이다. 무조건 우선 사용하면
        「특채승인 대기」 상태에서 뽑은 종이가 미확정 특채를 확정된 것처럼 보여준다.

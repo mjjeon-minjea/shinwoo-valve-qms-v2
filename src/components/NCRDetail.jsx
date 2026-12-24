@@ -1311,7 +1311,7 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <div><div className={F.k}>도면번호</div><div className={F.v}>{report.drawing_no || '—'}</div></div>
                         <div className="col-span-2"><div className={F.k}>품명</div><div className={F.v}>{report.item_name}{report.item_code ? <span className="ml-1 text-[11px] tabular-nums text-[#475569]">{report.item_code}</span> : null}</div></div>
                         <div><div className={F.k}>수량 (부적합/전체)</div><div className="text-sm text-[#0f172a] tabular-nums"><span className="text-[#be123c] font-semibold">{report.qty_defect}</span> / {report.qty_unknown ? '파악중' : report.qty_total}</div></div>
-                        <div><div className={F.k}>부적합 코드</div><div className={F.v}>{report.code ? `${report.code} — ${settings?.codes?.[report.code] || ''}` : '—'}</div></div>
+                        <div><div className={F.k}>부적합 코드</div><div className={F.v}>{[report.code, settings?.codes?.[report.code], report.code_etc].filter(Boolean).join(' — ') || '—'}</div></div>
                         <div><div className={F.k}>처리방안</div><div className={F.v}>{dispositionShown(report) || '—'}{report.concession_type ? ` (${report.concession_type})` : ''}{hasDispChange(report) ? <span className="ml-1 text-xs font-normal text-[#475569]">({dispPrevLabel(report)}에서 변경)</span> : null}</div></div>
                         {/* 933-07 Recommended by — 회람 부서가 처리방안을 문의할 상대 */}
                         <div><div className={F.k}>처리방안 마련자</div><div className={F.v}>{report.disposition_by || '— 미지정 —'}<span className="ml-1 text-xs font-normal text-[#475569]">(품질보증부)</span></div></div>
