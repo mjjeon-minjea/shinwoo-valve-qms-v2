@@ -292,7 +292,7 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
   }
   for (const row of existing) { const key=body(row); matches.set(key,[...(matches.get(key)||[]),row.id]); }
   const bad = new Map();   // 이번 판에 반영하면 안 되는 줄 id → 이유
-  const seen = new Map(), used = new Set(), blankOf = new Map();   // blankOf: 순번·도면이 빈칸이던 때의 id → 지금 줄들
+  const seen = new Map(), used = new Set(), orderOf = new Map(), blankOf = new Map();   // blankOf: 순번·도면이 빈칸이던 때의 id → 지금 줄들
   let partFixes = 0;
   const planned = records.map(({receiptOrder = '', drawingMark = '', ...row}) => {
     // M/O는 식별 전용이다. 입고수량·시트 행번호는 키에 넣지 않고, DB에 별도 열을 쓰지 않는다.
@@ -310,7 +310,7 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
     if (before.has(id) && (mode === 'legacy' ? body(before.get(id))!==body(row)
       : before.get(id).item_code !== row.item_code && ++partFixes > RECENT_EDIT_MAX)) fail();
     if (mode === 'source' && before.has(id) && before.get(id).item_code !== row.item_code && !isRecentDate(row.date, today)) bad.set(id,'7일 지난 줄의 품번 변경');
-    if (used.has(id)) fail(); used.add(id);
+    if (used.has(id)) fail(); used.add(id); orderOf.set(id,[receiptOrder,drawingMark]);
     if (mode === 'source') { const blank = `sheet_${hash(JSON.stringify([source,JSON.stringify([...fields.slice(0,4),'',''].map(v => String(v ?? ''))),0]))}`; blankOf.set(blank,[...(blankOf.get(blank)||[]),{...row,id}]); }
     if (row.result === '판정 보류') return {...row,id};
     if (mode === 'source') {
@@ -332,7 +332,15 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
   const sameKey = row => ['','-','없음'].includes(String(row.inspectionReportNo ?? '').trim()) ? '' : JSON.stringify([row.date,row.supplier,row.itemName,row.inspectionReportNo,row.item_code,Number(row.totalQuantity || 0)]);
   const fresh = planned.filter(row => !before.has(row.id));
   for (const row of vanished) { const k = sameKey(row), like = rows => rows.filter(r => sameKey(r) === k); if (k && like(vanished).length === 1 && like(fresh).length === 1) filled.set(row.id, like(fresh)[0].id); }
-  if (vanished.length - filled.size > RECENT_EDIT_MAX) { const e = new Error('source identity change/deletion: HOLD'); e.code = 'LEDGER_SOURCE_HOLD'; throw e; }
+  // 보고서 번호만 고친 최근 줄(순번·도면까지 나머지가 모두 같고 옛 줄·새 줄이 하나씩)도 같은 줄이다. 앞 줄의 번호를 「-」로 바꾸면 뒤 번호가 하나씩 당겨져 한꺼번에 10줄을 넘긴다 — 12-24 15:50 메인이 멈춘 일(17줄).
+  // 측정이 붙은 줄이면 holdLedgerRows 가 예전처럼 뺀다.
+  const idAt = (row, ri) => `sheet_${hash(JSON.stringify([source,JSON.stringify([row.date,row.supplier,row.itemName,ri,...orderOf.get(row.id)].map(v => String(v ?? ''))),0]))}`;   // 이 줄의 보고서 번호가 ri 였을 때의 id
+  const riOf = row => { const ri = String(row.inspectionReportNo ?? '').trim(); return ['-','없음'].includes(ri) ? '' : ri; };
+  const onlyRi = (row, now) => riOf(row) !== riOf(now) && idAt(now, row.inspectionReportNo) === row.id && body({...now, inspectionReportNo: row.inspectionReportNo}) === body(row);
+  const noRi = row => JSON.stringify([row.date,row.supplier,row.itemName,row.item_code,Number(row.totalQuantity || 0)]), done = new Set([...filled].flat());
+  const alone = rows => { const n = new Map(); for (const r of rows) if (!done.has(r.id)) n.set(noRi(r), n.has(noRi(r)) ? null : r); return n; }, news1 = alone(fresh);
+  const renumbered = [...alone(vanished)].flatMap(([k, row]) => row && news1.get(k) && onlyRi(row, news1.get(k)) && isRecentDate(row.date, today) ? [[row.id, news1.get(k).id]] : []);
+  if (vanished.length - filled.size - renumbered.length > RECENT_EDIT_MAX) { const e = new Error('source identity change/deletion: HOLD'); e.code = 'LEDGER_SOURCE_HOLD'; throw e; }
   // 입력 중(대기) 줄에 적힌 칸이 옛 줄과 맞으면 그 옛 줄은 지우지 않고 둔다 — 빈칸을 다시 채우면 원래 id 로 맞아 풀린다.
   const typing = (u, row) => sameRi(u, row) || [['supplier','미지정업체'],['itemName','미지정제품'],['inspectionReportNo','없음']].every(([k, blank]) => u[k] === row[k] || [u[k], row[k]].includes(blank));
   // 그 옛 줄의 id 를 똑같이 생긴 다른 줄이 물려받아 수량을 덮는 것도 막는다.
@@ -342,7 +350,7 @@ export function planLedgerSync(records, existing, sourceUrl, mode = 'legacy', ca
     else if (!filled.has(row.id) && !isRecentDate(row.date, today)) bad.set(row.id,'7일 지난 줄의 삭제·정정');
   }
   // upsert 본문(JSON)에는 배열 원소만 실린다. removed = upsert 뒤 지울 옛 sheet_ id. filled = 옛 id → 새 id.
-  return Object.assign(planned, {removed: vanished.map(row => row.id), filled, bad});
+  return Object.assign(planned, {removed: vanished.map(row => row.id), filled, bad, renumbered});
 }
 
 const sameRi = (a, b) => { const ri = String(a.inspectionReportNo ?? '').trim(); return !['','-','없음'].includes(ri) && ri === String(b.inspectionReportNo ?? '').trim(); };
@@ -401,7 +409,9 @@ export function sheetMarks({plan, changes, heldRi, pending, sheetRows, newMeas})
 // 뺀 옛 줄과 닮은 새 줄(두 번 잡힘), 뺀 새 줄과 닮은 옛 줄(둘 다 사라짐)은 같이 뺀다.
 export function holdLedgerRows(plan, existing, measured, active) {
   const old = new Map(existing.map(r => [r.id, r])), was = ledgerLookup(existing);
-  const linked = new Set(measured.map(was).filter(Boolean).map(r => r.id)), from = new Map([...plan.filled].map(([a, b]) => [b, a]));
+  const linked = new Set(measured.map(was).filter(Boolean).map(r => r.id));
+  for (const [a, b] of plan.renumbered || []) if (!linked.has(a) && !plan.bad.has(a) && !plan.bad.has(b)) plan.filled.set(a, b);
+  const from = new Map([...plan.filled].map(([a, b]) => [b, a]));
   const changes = [
     ...plan.removed.filter(id => !plan.filled.has(id)).map(id => ({was: old.get(id), why: plan.bad.get(id) || (linked.has(id) && '측정이 연결된 줄의 삭제·정정')})),
     ...plan.map(now => ({was: old.get(now.id) || old.get(from.get(now.id)), now}))
@@ -604,8 +614,9 @@ export default async function handler(req, res) {
     log(`Upserting ${inspectionsToUpsert.length} records into Supabase "inspections" table...`);
 
     // 번호만 바뀐 같은 줄은 한 번의 갱신으로 id 를 바꾼다. 넣고 나서 지우면 그 사이 끊겼을 때 한 입고가 두 줄이 된다(12-24 예림 반례).
+    // 내용도 같은 갱신에 싣는다. 번호만 먼저 바꾸면 뒤의 저장이 거절됐을 때 새 번호에 옛 내용이 남는다(12-24 예림 r6 지적).
     for (const [oldId, newId] of ledgerPlan.filled) {
-      const { data, error: swapError } = await writeWhileLocked(supabase.from('inspections').update({ id: newId }).eq('id', oldId).select('id'));
+      const { data, error: swapError } = await writeWhileLocked(supabase.from('inspections').update(ledgerPlan.find(r => r.id === newId)).eq('id', oldId).select('id'));
       if (swapError) throwWriteFailure(swapError, '대장 id 교체', 'inspections · id');
       if (data?.length !== 1) throw new Error(`대장 id 교체 대상 ${data?.length ?? 0}행: HOLD`);
     }
