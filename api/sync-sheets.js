@@ -350,6 +350,52 @@ const sameRi = (a, b) => { const ri = String(a.inspectionReportNo ?? '').trim();
 const alike = (a, b) => a && b && (sameRi(a, b) || (a.item_code && a.item_code === b.item_code)
   || (a.supplier === b.supplier && (a.itemName === b.itemName || a.date === b.date)) || (a.date === b.date && Number(a.totalQuantity) === Number(b.totalQuantity)));
 
+// ── 시트 Z·AA열 안내 ── 저장 판단이 끝난 결과를 읽기만 한다. 여기서 무엇이 틀리거나 실패해도 저장은 그대로다.
+// 「미일치」 = 사람이 볼 줄, 「대기」 = 다른 줄을 먼저 고쳐야 하는 줄. 지금 찾은 이유만 적고, 고치면 다음 회차가 다시 검사한다.
+const LEDGER_CELLS = [['date','입고일'],['supplier','업체'],['itemName','품명'],['inspectionReportNo','보고서 번호'],['item_code','품번'],['totalQuantity','입고수량']];
+const cellText = v => String(v ?? '') || '빈칸';   // 숫자 0 은 빈칸이 아니다
+const heldDiff = (o, now) => LEDGER_CELLS.filter(([k]) => cellText(o[k]) !== cellText(now[k])).map(([k, name]) => `${name} ${cellText(o[k])} → ${cellText(now[k])}`);
+const FAR = '입고일이 오늘과 7일 넘게 차이 나는 줄이 바뀜', LINKED = '측정값이 있는 줄이 바뀜';
+const HELD_TEXT = {'구분 안 되는 같은 줄':'입고일·업체·품명·보고서 번호·순번·도면이 같은 줄이 또 있음','입력 중인 줄과 겹침':'입력 중인 줄과 같은 입고로 보임','측정이 연결된 줄의 삭제·정정':LINKED,'측정이 연결된 줄의 품번 변경':LINKED,'같은 보고서 번호·품번이 여럿이거나 업체 변경':LINKED,'7일 지난 줄의 삭제·정정':FAR,'7일 지난 줄의 품번 변경':FAR,
+  '똑같은 측정 줄이 여럿이라 구분 안 됨':'검사포인트·기준·공차가 같은 줄이 여럿이라 어느 줄인지 구분 안 됨','측정값이 있는 줄의 품번·품명 변경':'이미 저장된 줄의 품번이나 품명이 바뀜','측정값이 있던 줄이 시트에서 사라짐':'이미 저장된 줄이 없어졌거나 검사포인트가 바뀜'};
+const riName = r => ['','-','없음'].includes(String(r.inspectionReportNo ?? '').trim()) ? `${r.supplier} ${r.itemName}(보고서 번호 없음)` : r.inspectionReportNo;
+const SAME_RI = '같은 보고서 번호·품번이 여러 줄임. 순번·도면을 확인해 주세요';
+const NO_PAIR = '대장에 짝이 되는 줄이 없거나 여럿', FOLLOWS = '위 측정 줄과 이어진 줄';
+function heldText(c, held, plan) {
+  const say = (why, diff = []) => ({mark:'미일치', text: (HELD_TEXT[why] || why) + (diff.length && why !== '입력 중인 줄과 겹침' ? `: ${diff.join(', ')}` : '')});
+  const gone = h => h.was && !h.now && !plan.some(r => r.id === h.was.id);   // 시트에서 정말 사라진 옛 줄
+  if (c.why === '구분 안 되는 같은 줄') return say(c.why);
+  if (!c.now || plan.some(r => r !== c.now && sameRi(r, c.now) && r.item_code === c.now.item_code)) return {mark:'미일치', text: SAME_RI};
+  if (c.why !== '위 줄과 이어진 줄') return say(c.why, c.was ? heldDiff(c.was, c.now) : []);
+  // 고치기 전 모습 = 사라진 옛 줄 중 보고서 번호가 같거나 한 칸만 다른 것(가까움), 없으면 두 칸 다른 것 중 가장 닮은 것.
+  // 가까운 줄이 하나뿐이라 확실할 때만 옛 값 → 새 값을 적는다.
+  const news = held.filter(h => h.now && !h.was), n = (h, x) => heldDiff(h.was, x.now).length - (sameRi(h.was, x.now) ? 9 : 0), best = h => Math.min(...news.map(x => n(h, x)));
+  const mine = c.was ? [] : held.filter(h => h.why !== c.why && gone(h) && (n(h, c) <= 1 || (n(h, c) === 2 && best(h) === 2)));
+  if (mine.length) return say(mine[0].why, mine.length === 1 && n(mine[0], c) <= 1 && news.filter(x => n(mine[0], x) <= 1).length === 1 ? heldDiff(mine[0].was, c.now) : []);
+  // 시트에서 사라졌는데 고친 줄을 못 찾은 옛 줄 때문에 기다리는 것이면, 사람이 봐야 풀린다.
+  const roots = held.filter(h => h.why !== c.why && (alike(h.was, c.now) || alike(h.now, c.was))), lost = roots.find(h => gone(h) && best(h) > 2);
+  if (lost) return {mark:'미일치', text: `저장돼 있던 ${riName(lost.was)} 줄(${lost.was.supplier}, 입고수량 ${cellText(lost.was.totalQuantity)})이 시트에서 없어짐. 이 줄이 그 줄을 고친 것인지 확인해 주세요`};
+  return {mark:'대기', text: `${roots[0] ? `${riName(roots[0].was || roots[0].now)} 관련 ` : '다른 '}미일치 줄을 먼저 고치면 다시 검사함`};
+}
+
+// sheetRows = 시트의 대장 줄 전부(입고일이 비어 저장 대상이 아닌 줄도), newMeas = 이번에 처음 적힌 측정 줄. 시트에서 아예 지워진 줄은 적을 자리가 없어 알림으로만 간다.
+export function sheetMarks({plan, changes, heldRi, pending, sheetRows, newMeas}) {
+  const marks = new Map(), byRow = new Map(sheetRows.map(l => [l.row, l]));
+  const put = (l, mark, text) => { const m = marks.get(l.row); if (!m || (m.mark === '대기' && mark !== '대기')) marks.set(l.row, {row: l.row, ri: l.ri, mark, text}); else if (m.mark === mark && mark !== '대기' && !m.text.includes(text)) m.text += ` / ${text}`; };
+  for (const c of changes) { const l = sheetRows.find(l => c.now ? l.rec === c.now : l.rec.id === c.was.id); if (l) { const {mark, text} = heldText(c, changes, plan); put(l, mark, text); } }
+  for (const p of pending) put(byRow.get(p.source_row), '미일치', p.reason === '입고일 공란' ? '입고일이 비어 있음' : p.reason);
+  for (const [ri, why] of heldRi) {
+    const lines = sheetRows.filter(l => l.ri === ri), say = (mark, text) => lines.forEach(l => put(l, mark, text));
+    // 빼기 전 시트 전체에서 짝을 센다. 원래 한 줄인데 그 줄이 빠져서 기다리는 것이면 대장 쪽 안내로 충분하고, 원래 없거나 여럿이면 직접 문제다.
+    const pairs = part => lines.filter(l => l.item_code && l.item_code === part).length;
+    const parts = [...new Set(newMeas.filter(r => r.ri_no === ri).map(r => r.part_no))].filter(p => pairs(p) !== 1);
+    if (![NO_PAIR, FOLLOWS].includes(why)) say('미일치', `측정값 시트: ${HELD_TEXT[why] || why}`);
+    for (const p of parts) say('미일치', `측정값 시트: ${p ? `품번 ${p} — 이 보고서 번호의 대장에 ${pairs(p) ? '여러 줄 있음' : '없는 품번'}` : '품번이 비어 있음'}`);
+    if (!parts.length) say('대기', '다른 줄을 먼저 고치면 측정값을 다시 검사함');   // 이미 적힌 안내가 있으면 그대로 둔다
+  }
+  return [...marks.values()].sort((a, b) => a.row - b.row);
+}
+
 // 12-22 차장 결정: 문제 있는 줄만 빼고 나머지는 반영한다. 문제 줄이 없으면 계획을 그대로 내보낸다.
 // 변화 = 없어진 줄 · 새 줄 · 품번이나 수량이 바뀐 줄(빈칸 채움은 옛 줄과 새 줄이 한 변화). 뺀 변화는 DB 의 옛 값을 그대로 둔다.
 // 뺀 옛 줄과 닮은 새 줄(두 번 잡힘), 뺀 새 줄과 닮은 옛 줄(둘 다 사라짐)은 같이 뺀다.
@@ -368,7 +414,7 @@ export function holdLedgerRows(plan, existing, measured, active) {
     const gone = new Set(removed), will = ledgerLookup([...new Map([...existing, ...kept].map(r => [r.id, r])).values()].filter(r => !gone.has(r.id)));
     // 이번 판 뒤에도 활성 측정은 반영 전과 같은 업체 한 행에 연결돼 있어야 한다. 끊는 변화를 찾아 뺀다.
     const cut = new Set(active.map(m => [was(m), will(m)]).filter(([b, w]) => b && w?.supplier !== b.supplier).map(([b]) => b));
-    if (!cut.size) return Object.assign(kept, {removed, filled: new Map([...plan.filled].filter(([a, b]) => !out.has(a) && !out.has(b))), held: held.map(c => ({ri: (c.now || c.was).inspectionReportNo, item_code: (c.now || c.was).item_code, date: (c.now || c.was).date, why: c.why}))});
+    if (!cut.size) return Object.assign(kept, {removed, changes: held, filled: new Map([...plan.filled].filter(([a, b]) => !out.has(a) && !out.has(b))), held: held.map(c => ({ri: (c.now || c.was).inspectionReportNo, item_code: (c.now || c.was).item_code, date: (c.now || c.was).date, why: c.why}))});
     const fresh = [...cut].filter(b => !held.some(c => c.was === b));
     if (!fresh.length) throw new Error('기존 측정 연결 변경(대장 정정으로 미연결·복수 후보·업체 변경): HOLD');
     for (const b of fresh) held.push(Object.assign(changes.find(c => c.was === b) || {was: b}, {why: '같은 보고서 번호·품번이 여럿이거나 업체 변경'}));
@@ -522,6 +568,7 @@ export default async function handler(req, res) {
       existing, sheetUrl, main ? 'source' : 'legacy', cachedMap, undated.map(({row,index}) => buildLedgerRecord(row,index)));
     let measReady = null;   // 대장 쓰기 전에 확인한 측정 표·기준선. 뒤 단계가 다시 조회하지 않고 이것을 쓴다(다시 조회하다 끊기면 대장만 저장된다).
     const heldRi = new Map();   // 측정값을 이번 판에 건드리지 않을 RI → 이유
+    let marks = [];
     if (main) {
       const snapshot = await loadMeasurementSnapshot(log);
       const existingKeys = new Set(snapshot.rows.map(r=>`${r.ri_no} ${r.seq}`));
@@ -534,10 +581,15 @@ export default async function handler(req, res) {
       measReady = {snapshot, baseline: guard};
       // 이번 판 뒤 활성일 기존 측정 = reconcileMeasurementMissing 이 활성으로 두는 집합: 이번 시트 줄 전부(누락 표시 해제) + 확정 안 된 정정 확인 대상(부재 시계 초기화) + 이번에 빼는 RI 의 활성 줄.
       const back = new Set(preview.records.map(r=>`${r.ri_no} ${r.seq}`)), review = new Set(preview.specReview.map(v=>`${v.ri} ${v.seq}`));
-      ledgerPlan = holdLedgerRows(ledgerPlan, existing, snapshot.rows,
+      const plan = ledgerPlan;   // 빼기 전 시트 전체
+      ledgerPlan = holdLedgerRows(plan, existing, snapshot.rows,
         snapshot.rows.filter(r => { const k = `${r.ri_no} ${r.seq}`; return back.has(k) || (review.has(k) && !r.missing_confirmed_at) || (heldRi.has(r.ri_no) && !r.missing_since); }));
       // 새 측정 줄은 반영되는 대장 한 줄에 붙어야 한다. 아직 없으면 그 RI 만 기다린다.
       for (const r of preview.records) if (!existingKeys.has(`${r.ri_no} ${r.seq}`) && ledgerPlan.filter(l=>l.inspectionReportNo===r.ri_no && l.item_code===r.part_no).length!==1) heldRi.set(r.ri_no, '대장에 짝이 되는 줄이 없거나 여럿');
+      try {   // 안내를 못 만들어도 저장은 계속한다
+        const sheetRows = [...ready.map((x, i) => [x, plan[i]]), ...undated.map(x => [x, buildLedgerRecord(x.row, x.index)])].map(([x, r]) => ({row: x.row.__source_row ?? x.index + 2, rec: r, ri: r.inspectionReportNo, item_code: r.item_code}));
+        marks = sheetMarks({plan, changes: ledgerPlan.changes, heldRi, pending, sheetRows, newMeas: preview.all.filter(r => !existingKeys.has(`${r.ri_no} ${r.seq}`))});
+      } catch (e) { log(`[WARNING] 시트 안내 계산 실패(저장은 그대로): ${e.message}`); }
     }
     const heldRows = [...(ledgerPlan.held || []).map(h => ({where:'대장', ...h})), ...[...heldRi].map(([ri, why]) => ({where:'측정값', ri, why}))];
     if (heldRows.length) log(`이번 판에서 뺀 줄 ${heldRows.length}건(나머지는 반영): ${JSON.stringify(heldRows)}`);
@@ -614,7 +666,7 @@ export default async function handler(req, res) {
       finished_at: new Date().toISOString(),
       processed_rows: rows.length,
       error_message: measured && !pending.length && !ledgerPlan.removed.length && !heldRows.length ? null : JSON.stringify({
-        pending, ...(ledgerPlan.removed.length && {removed: ledgerPlan.removed.length}), ...(heldRows.length && {held: heldRows}),
+        pending, ...(ledgerPlan.removed.length && {removed: ledgerPlan.removed.length}), ...(heldRows.length && {held: heldRows}), ...(marks.length && {marks}),
         ...(!measured && { failure: '대장 저장 후 측정 실패 또는 미확인', measurement: measLogId })
       }),
       nonempty_defect_rows: nonemptyDefectRows,
@@ -632,6 +684,7 @@ export default async function handler(req, res) {
       pendingCount: pending.length,
       pending,
       held: heldRows,
+      marks,
       measurements: measResult,   // 042 P8d — 측정값 덩이 결과(대장 값은 위 그대로다)
       classification: {
         totalTerms: termMap.size,
@@ -1534,6 +1587,7 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
 
   return {
     records: [...byKey.values()].filter(r => !heldRi.has(r.ri_no)),
+    all: [...byKey.values()],   // 뺀 RI 까지 — 시트 안내용
     heldRows: [...byKey.values()].filter(r => heldRi.has(r.ri_no)).length + skipped,   // 시트에는 있지만 이번 판에 뺀 줄 — 원본 잘림 판정에는 센다
     duplicateKeys,
     seqInherited,      // 기존 줄에서 seq 를 물려받은 줄 수

@@ -208,7 +208,7 @@ test('skip and report missing dates wherever they occur; invalid nonempty dates 
 });
 
 // Full handler + deterministic running-UNIQUE adapter. Not actual DB concurrency.
-function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,measurementMissing=false,ledgerError=null,main=false,ledger=null,emptyMeasurements=false,delayMeasurementWrite=false,throwAt=null}={}) {
+function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,measurementMissing=false,ledgerError=null,main=false,ledger=null,emptyMeasurements=false,delayMeasurementWrite=false,throwAt=null,breakMarks=false}={}) {
     const db={sync_logs:[],inspections:[],inspection_measurements:[],defect_category_map:[],users:[]};   // users = 보기 전용 확인(역할 없음 → 통과)
     const state={value:'10',reverse:false,measurementReads:0,lockedReads:0,ledgerReads:0,mapOps:[]};let nlog=0,nmeasurement=0;
     let resume,signalDelayed;const gate=new Promise(r=>{resume=r;});const delayed=new Promise(r=>{signalDelayed=r;});
@@ -269,6 +269,7 @@ function concurrentSyncFixture({delayLedgerFinalize=false,measurementError=null,
             prefix+createHash('sha256').update(urls.shift()).digest('hex')+"'");
         assert.equal(urls.length,0);
     }
+    if(breakMarks) { const cut=text.replace(/function sheetMarks\([^)]*\) \{/,'$& throw new Error("안내 고장");');assert.notEqual(cut,text);text=cut; }
     const handler=new Function('dotenv','fetch','createClient','createHash','process','isViewer',`${text};return handler;`)({config(){}},fetch,()=>client,createHash,{env},isViewer);
     return {db,state,delayed,resume,async request(method='POST'){
         const res={statusCode:0,setHeader(){},status(n){this.statusCode=n;return this;},json(v){this.body=v;return this;}};
@@ -907,4 +908,128 @@ test('순번 정정 중 DB 요청이 어디서 끊겨도 한 입고는 한 줄, 
         if (ledger !== meas) partial.add(ok.state.cut.calls[at - 1]);
     }
     assert.deepEqual([...partial], ['inspection_measurements upsert']);   // 두 표는 한 요청으로 묶이지 않으므로 측정 저장 그 자체가 실패한 때만 남는다(다음 회차가 이어서 채운다)
+});
+
+test('시트 표시(Z·AA열): 고친 줄은 무엇이 바뀌었는지, 휩쓸린 줄은 대기, 정상 줄은 표시 없음', async () => {
+    const day = n => new Date(Date.now() + 9 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+    const make = (ri, n, q, s, p, d = day(0)) => { const x = withRi(inbound(String(n), 'D' + n, q, d), ri); x[0] = p; x[1] = 'item' + p; x[3] = s; return x; };
+    const measured = make('RI-260714-1', 1, 10, 'A', 'P'), old = make('RI-1', 2, 20, 'B', 'Q', day(-30)), twin = make('RI-2', 3, 30, 'C', 'R');
+    measured[1] = 'Synthetic';
+    const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([measured, old, twin]) });
+    const first = await f.request('GET'); assert.equal(first.statusCode, 200); assert.deepEqual(first.body.marks, []);
+    const edit = (x, o) => Object.assign([...x], o);
+    f.state.ledger = ledgerCSV([edit(measured, { 4: '11', 14: '9' }), edit(old, { 3: 'Z' }), twin, twin, make('RI-7', 7, 10, 'E', 'S'), edit(make('RI-8', 8, 80, 'F', 'T'), { 2: '' }), make('RI-9', 9, 90, 'G', 'U')]);
+    const res = await f.request('GET'); assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.marks.map(m => [m.row, m.mark, m.text]), [
+        [2, '미일치', '측정값이 있는 줄이 바뀜: 입고수량 10 → 11'],
+        [3, '미일치', '입고일이 오늘과 7일 넘게 차이 나는 줄이 바뀜: 업체 B → Z'],
+        [4, '미일치', '입고일·업체·품명·보고서 번호·순번·도면이 같은 줄이 또 있음'], [5, '미일치', '입고일·업체·품명·보고서 번호·순번·도면이 같은 줄이 또 있음'],
+        [6, '대기', 'RI-260714-1 관련 미일치 줄을 먼저 고치면 다시 검사함'],
+        [7, '미일치', '입고일이 비어 있음']]);
+    assert.ok(f.db.inspections.some(r => r.inspectionReportNo === 'RI-9'), '정상 새 줄은 반영');
+});
+
+// 예림 선별 r4 반례(12-24 13:12): 저장이 맞아도 현장에 틀린 안내를 하면 안 된다.
+test('표시 재현 1: 측정 미일치가 있으면 대장 대기로 가리지 않는다', async () => {
+    const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ri = 'RI-261222-02';
+    const mk = (r, n, q, p, name, s) => { const row = withRi(inbound(String(n), 'D' + n, q, day), r); row[0] = p; row[1] = name; row[3] = s; return row; };
+    const a = mk('RI-260714-1', 1, 10, 'P', 'Synthetic', 'A'), b = mk(ri, 2, 11, 'PB', 'partPB', 'B'), c = mk('RI-261224-90', 90, 5, 'PC', 'partPC', 'C');
+    const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([a, b]) }), marks = [];
+    for (const [name, p, q, mp] of [['seed', 'P', 11, 'PB'], ['both', 'Z', 10, 'XX'], ['repairA', 'P', 10, 'XX'], ['repairB', 'P', 10, 'PB']]) {
+        const aa = [...a], bb = [...b]; aa[0] = p; bb[4] = q;
+        f.state.ledger = ledgerCSV(name === 'seed' ? [aa, bb] : [aa, bb, c]); f.state.extraMeas = [`${ri},${mp},partPB,q0,수치,10,1,-1,1`];
+        const r = await f.request('GET'); assert.equal(r.statusCode, 200); marks.push(r.body.marks.find(m => m.row === 3));
+        if (name === 'both') assert.deepEqual(JSON.parse(f.db.sync_logs.filter(l => l.sheet_gid === '0').at(-1).error_message).marks, r.body.marks);   // 기록과 응답이 같은 안내
+    }
+    assert.deepEqual(marks.map(m => m?.mark), [undefined, '미일치', '미일치', undefined]);
+    assert.match(marks[1].text, /측정/);
+});
+for (const [name, qty] of [['신규', 10], ['숫자 영', 0]]) test(`표시 재현 ${name}: 입고수량 변경을 잘못 안내하지 않는다`, async () => {
+    const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ri = 'RI-261222-02';
+    const row = (r, n, q, p, s) => { const x = withRi(inbound(String(n), 'D' + n, q, d), r); x[0] = p; x[1] = p === 'P' ? 'Synthetic' : 'part' + p; x[3] = s; return x; };
+    const a = row('RI-260714-1', 1, 10, 'P', 'A'), b = row(ri, 2, qty, 'PB', 'B'), c = row('RI-261224-90', 90, 5, 'PC', 'C');
+    const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([a, b]) }); f.state.extraMeas = [`${ri},PB,partPB,q0,수치,10,1,-1,1`];
+    assert.equal((await f.request('GET')).statusCode, 200);
+    f.state.ledger = ledgerCSV(qty === 10 ? [a, b, row(ri, 5, 4, 'PB', 'B'), c] : [a, row(ri, 21, 1, 'PB', 'B'), c]);
+    const r = await f.request('GET'); assert.equal(r.statusCode, 200);
+    assert.deepEqual(r.body.marks.map(m => [m.row, m.mark, m.text]), qty === 10
+        ? [3, 4].map(n => [n, '미일치', '같은 보고서 번호·품번이 여러 줄임. 순번·도면을 확인해 주세요'])
+        : [[3, '미일치', '측정값이 있는 줄이 바뀜: 입고수량 0 → 1']]);
+});
+
+test('표시: 같은 번호로 여러 칸이 바뀐 줄·중복 줄·원래 줄이 없어진 줄은 미일치, 휩쓸린 정상 수정은 대기', async () => {
+    const day = n => new Date(Date.now() + 9 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+    const row = (ri, n, q, p, s, d = day(0)) => { const x = withRi(inbound(String(n), 'D' + n, q, d), ri); x[0] = p; x[1] = p === 'P' ? 'Synthetic' : 'part' + p; x[3] = s; return x; };
+    const a = row('RI-260714-1', 1, 10, 'P', 'A'), old = row('RI-1', 2, 20, 'Q', 'B', day(-30)), free = row('RI-2', 3, 33, 'R', 'C');
+    const run = async (start, next) => { const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV(start) }); f.state.extraMeas = ['RI-3,T,partT,q0,수치,10,1,-1,1'].filter(() => start.some(x => x[7] === 'RI-3'));
+        assert.equal((await f.request('GET')).statusCode, 200); f.state.ledger = ledgerCSV(next); const r = await f.request('GET'); assert.equal(r.statusCode, 200); return r.body.marks.map(m => [m.row, m.mark, m.text]); };
+    assert.deepEqual(await run([a, old], [a, row('RI-1', 2, 25, 'S', 'B', day(-30))]), [[3, '미일치', '입고일이 오늘과 7일 넘게 차이 나는 줄이 바뀜: 품명 partQ → partS, 품번 Q → S, 입고수량 20 → 25']]);
+    const t = row('RI-3', 4, 40, 'T', 'D'), twin = row('RI-3', 8, 44, 'T', 'D'), edited = row('RI-3', 9, 41, 'T', 'D');
+    assert.deepEqual((await run([a, t], [a, edited, twin])).map(m => m[2]), Array(2).fill('같은 보고서 번호·품번이 여러 줄임. 순번·도면을 확인해 주세요'));
+    assert.deepEqual(await run([a, t], [a, row('RI-9', 9, 7, 'W', 'D')]), [[3, '미일치', '저장돼 있던 RI-3 줄(D, 입고수량 40)이 시트에서 없어짐. 이 줄이 그 줄을 고친 것인지 확인해 주세요']]);
+    const m = await run([a, old, free], [a, row('RI-1', 2, 20, 'Q', 'Z', day(-30)), row('RI-2', 3, 20, 'R', 'C', day(-30))]);
+    assert.equal(m[0][1], '미일치'); assert.deepEqual(m[1], [4, '대기', 'RI-1 관련 미일치 줄을 먼저 고치면 다시 검사함']);
+});
+
+// 예림 선별 r5 반례(12-24 13:38). 첫 측정의 품번이 처음부터 틀린 것과, 짝인 대장 줄이 이번에 빠진 것뿐인 것을 구별한다.
+async function displayPair({ incomplete = false, part = 'XX', reverse = false } = {}) {
+    const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ri = 'RI-261222-02';
+    const make = (r, n, q, p, s) => { const x = withRi(inbound(String(n), 'D' + n, q, day), r); x[0] = p; x[1] = p === 'P' ? 'Synthetic' : 'part' + p; x[3] = s; return x; };
+    const a = make('RI-260714-1', 1, 10, 'P', 'A'), b = make(ri, 2, 11, 'PB', 'B'), c = make('RI-261224-90', 90, 5, 'PC', 'C'), out = [];
+    const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([a, b]) });
+    for (const stage of ['처음', '둘 다', '대장만 고침', '측정도 고침']) {
+        const aa = [...a], bb = [...b];
+        if (stage === '둘 다') { if (incomplete) bb[2] = ''; else aa[0] = 'Z'; }
+        if (!incomplete && stage !== '처음') bb[4] = 10;
+        f.state.ledger = ledgerCSV([...(reverse ? [bb, aa] : [aa, bb]), ...(stage === '처음' ? [] : [c])]);
+        f.state.extraMeas = stage === '처음' && !incomplete ? [] : [`${ri},${['처음', '측정도 고침'].includes(stage) ? 'PB' : part},partPB,q0,수치,10,1,-1,1`];
+        const r = await f.request('GET'); assert.equal(r.statusCode, 200);
+        out.push({ ...r.body.marks.find(m => m.row === (reverse ? 2 : 3)), saved: f.db.inspection_measurements.find(y => y.ri_no === ri)?.part_no ?? null, other: f.db.inspections.some(y => y.supplier === 'C') });
+    }
+    return out;
+}
+for (const reverse of [false, true]) test(`표시 r5-1: 품번이 틀린 첫 측정은 대장 대기와 겹쳐도 미일치, 품번이 맞으면 대기 (${reverse ? '뒤집은' : '원래'} 순서)`, async () => {
+    const [, both, ledger, done] = await displayPair({ reverse });
+    assert.deepEqual([both.mark, both.text, both.ri], ['미일치', '측정값 시트: 품번 XX — 이 보고서 번호의 대장에 없는 품번', 'RI-261222-02']);
+    assert.deepEqual([both.other, both.saved, ledger.mark, ledger.saved, done.mark, done.saved], [true, null, '미일치', null, undefined, 'PB']);
+    const [, wait, free] = await displayPair({ reverse, part: 'PB' });
+    assert.deepEqual([wait.mark, wait.text, wait.saved, free.mark, free.saved], ['대기', 'RI-260714-1 관련 미일치 줄을 먼저 고치면 다시 검사함', null, undefined, 'PB']);
+});
+test('표시 r5-2: 입고일이 빈 줄에도 그 보고서 번호의 측정 문제를 같이 적는다', async () => {
+    const [, both, ledger, done] = await displayPair({ incomplete: true });
+    assert.deepEqual([both.mark, both.text, both.ri], ['미일치', '입고일이 비어 있음 / 측정값 시트: 이미 저장된 줄의 품번이나 품명이 바뀜', 'RI-261222-02']);
+    assert.match(ledger.text, /측정/); assert.equal(done.mark, undefined);
+});
+test('표시 계산이 실패해도 저장은 그대로다', async () => {
+    const saved = [];
+    for (const breakMarks of [false, true]) {
+        const a = withRi(inbound('1', 'D1', 10), 'RI-260714-1'), f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([a]), breakMarks });
+        assert.equal((await f.request('GET')).statusCode, 200);
+        const wrong = [...a], next = withRi(inbound('2', 'D2', 5), 'RI-9'); wrong[0] = 'Z'; next[0] = 'Q'; next[3] = 'B';
+        f.state.ledger = ledgerCSV([wrong, next]); const r = await f.request('GET');
+        assert.deepEqual([r.statusCode, r.body.marks.length > 0], [200, !breakMarks]);
+        saved.push([f.db.inspections.map(x => [x.id, x.item_code, x.totalQuantity]), r.body.held]);
+    }
+    assert.deepEqual(saved[0], saved[1]); assert.equal(saved[0][0].length, 2);
+});
+
+// 예림 r6 반례(12-24 14:09): 입고일이 비지 않았는데 비었다고 적지 않는다.
+for (const [name, col, value] of [['업체 공란', 3, ''], ['품명 공란', 1, ''], ['입고일 형식 오류', 2, '2026-13-44'], ['입고일 공란', 2, '']]) test(`표시 r6: ${name} 줄과 겹친 줄에는 「입력 중인 줄」이라고 적는다`, async () => {
+    const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ri = 'RI-261222-02';
+    const make = (r, n, q, p, s) => { const x = withRi(inbound(String(n), 'D' + n, q, day), r); x[0] = p; x[1] = p === 'P' ? 'Synthetic' : 'part' + p; x[3] = s; return x; };
+    const a = make('RI-260714-1', 1, 10, 'P', 'A'), b = make(ri, 2, 11, 'PB', 'B'), f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([a, b]) });
+    assert.equal((await f.request('GET')).statusCode, 200);
+    const bb = [...b], typing = make(ri, 7, 20, 'PQ', 'Q'); bb[4] = 12; typing[col] = value;
+    f.state.ledger = ledgerCSV([a, bb, typing, make('RI-261224-90', 90, 5, 'PC', 'C')]); const r = await f.request('GET'); assert.equal(r.statusCode, 200);
+    assert.deepEqual(r.body.marks.map(m => [m.row, m.text]), [[3, '입력 중인 줄과 같은 입고로 보임'], [4, name === '입고일 공란' ? '입고일이 비어 있음' : '입고일·업체·품명 미완성 또는 형식 오류']]);
+    assert.equal(f.db.inspections.find(x => x.inspectionReportNo === ri).totalQuantity, 11); assert.ok(f.db.inspections.some(x => x.supplier === 'C'));
+});
+test('표시 문구: 품번·수량이 달라도 번호가 같은 줄은 「똑같은 줄」이라 하지 않고, 입고일이 앞선 줄을 「지난」이라 하지 않는다', async () => {
+    const day = n => new Date(Date.now() + 9 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+    const make = (r, n, q, p, s, d = day(0)) => { const x = withRi(inbound(String(n), 'D' + n, q, d), r); x[0] = p; x[1] = 'item' + n; x[3] = s; return x; };
+    const a = withRi(inbound('1', 'D1', 10), 'RI-260714-1'), b = make('RI-2', 2, 11, 'PB', 'B'), next = make('RI-3', 3, 12, 'PC', 'C', day(20)), f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([a, b, next]) });
+    assert.equal((await f.request('GET')).statusCode, 200);
+    const twin = [...b], moved = [...next]; twin[0] = 'PX'; twin[4] = 99; moved[3] = 'Z';
+    f.state.ledger = ledgerCSV([a, b, twin, moved]); const r = await f.request('GET'); assert.equal(r.statusCode, 200);
+    assert.deepEqual(r.body.marks.map(m => m.text), [...Array(2).fill('입고일·업체·품명·보고서 번호·순번·도면이 같은 줄이 또 있음'), '입고일이 오늘과 7일 넘게 차이 나는 줄이 바뀜: 업체 C → Z']);
 });
