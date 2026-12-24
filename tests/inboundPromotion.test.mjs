@@ -757,3 +757,61 @@ test('순번 정정 중 DB 요청이 어디서 끊겨도 한 입고는 한 줄, 
     }
     assert.deepEqual([...partial], ['inspection_measurements upsert']);   // 두 표는 한 요청으로 묶이지 않으므로 측정 저장 그 자체가 실패한 때만 남는다(다음 회차가 이어서 채운다)
 });
+
+// 12-24 15:50 메인 정지: 앞 줄의 보고서 번호를 「-」로 바꾸자 뒤 17줄의 번호가 하나씩 당겨졌다. 최근 줄의 번호만 바뀐 것은 삭제가 아니라 같은 줄이다.
+{
+    const kstDay = (n = 0) => new Date(Date.now() + 9 * 3600e3 + n * 864e5).toISOString().slice(0, 10), pad = n => 'RI-261224-' + String(n).padStart(2, '0');
+    const item = (i, ri, d = kstDay(), q = 10 + i) => { const x = withRi(inbound('', '-', q, d), ri); x[0] = 'C' + i; x[1] = '품' + i; x[3] = '업체' + (i % 3); return x; };
+    const first = () => { const x = withRi(inbound('1', 'D1', 10), 'RI-260714-1'); return x; }, rows = f => f.db.inspections.map(r => [r.item_code, r.inspectionReportNo, r.totalQuantity]).sort();
+    const before = d => Array.from({ length: 17 }, (_, i) => item(i, pad(9 + i), d)), after = d => Array.from({ length: 17 }, (_, i) => item(i, i ? pad(8 + i) : '-', d));
+    const begin = async list => { const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([first(), ...list]) }); assert.equal((await f.request('GET')).statusCode, 200); return f; };
+    test('12-24 15:50 사례: 번호가 한꺼번에 당겨진 17줄은 줄 수와 내용 그대로 번호만 바뀐다', async () => {
+        const f = await begin(before()), n = f.db.inspections.length; f.state.ledger = ledgerCSV([first(), ...after()]);
+        for (let i = 0; i < 2; i++) { const r = await f.request('GET'); assert.equal(r.statusCode, 200, r.body.error); assert.equal(f.db.inspections.length, n);
+            assert.deepEqual(rows(f).filter(x => x[0] !== 'P'), after().map(x => [x[0], x[7], Number(x[4])]).sort()); }
+    });
+    test('번호 당김: DB 요청이 어디서 끊겨도 한 입고는 한 줄이고, 각 줄은 옛 번호·옛 내용이거나 새 번호·새 내용이다', async () => {
+        const start = async () => { const f = await begin(before().slice(0, 3)); f.state.ledger = ledgerCSV([first(), ...after().slice(0, 3)]); f.state.cut = { calls: [] }; return f; }, view = f => f.db.inspections.map(r => [r.item_code, r.id, r.inspectionReportNo].join());
+        const ok = await start(), old = view(ok); assert.equal((await ok.request('GET')).statusCode, 200); const now = view(ok);
+        for (let at = 1; at <= ok.state.cut.calls.length; at++) for (const lost of [false, true]) { const f = await start(); Object.assign(f.state.cut, { at, lost }); await f.request('GET'); const v = view(f); assert.equal(v.length, 4); assert.ok(v.every(x => old.includes(x) || now.includes(x)), `${at} ${lost} ${v}`); }
+    });
+    test('번호 당김이 아닌 것은 예전처럼 막는다: 11줄 삭제, 7일 지난 줄, 품번까지 바뀐 줄', async () => {
+        for (const [d, next] of [[kstDay(), before().slice(0, 6)], [kstDay(-30), after(kstDay(-30))], [kstDay(), after().map(x => { const y = [...x]; y[0] += 'Z'; return y; })]]) {
+            const f = await begin(before(d)), had = rows(f); f.state.ledger = ledgerCSV([first(), ...next]); const r = await f.request("GET"); assert.equal(r.statusCode, 500); assert.deepEqual(rows(f), had);
+            assert.equal(f.db.inspections.length, had.length);
+        }
+    });
+    test('번호 당김: 내용이 똑같은 줄이 둘이면 어느 줄인지 정하지 않는다', async () => {
+        const twin = ri => item(1, ri), f = await begin([twin(pad(1)), twin(pad(2))]); f.state.ledger = ledgerCSV([first(), twin(pad(3)), twin(pad(4))]);
+        assert.equal((await f.request('GET')).statusCode, 200); assert.deepEqual(rows(f).filter(x => x[0] === 'C1').map(x => x[1]), [pad(3), pad(4)]);
+    });
+}
+test('번호 당김: 측정이 붙은 줄의 번호가 바뀌면 예전처럼 쓰기 전에 막는다', async () => {
+    const a = withRi(inbound('1', 'D1', 10), 'RI-260714-1'); a[2] = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([a]) }); assert.equal((await f.request('GET')).statusCode, 200);
+    const had = JSON.stringify([f.db.inspections, f.db.inspection_measurements]); f.state.ledger = ledgerCSV([withRi(a, 'RI-260714-2')]);
+    assert.equal((await f.request('GET')).statusCode, 500); assert.equal(JSON.stringify([f.db.inspections, f.db.inspection_measurements]), had);
+});
+
+// 12-24 예림 r0 반례: 보고서 번호가 그대로이거나 다른 칸도 같이 바뀐 11줄은 「번호만 바뀐 줄」이 아니다 — 10줄 제한에 예전처럼 걸린다.
+{
+    const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), pad = n => 'RI-261224-' + String(n).padStart(2, '0');
+    const item = (i, ri, { order = String(i + 1), mark = 'D' + i, bad = '0' } = {}) => { const x = withRi(inbound(order, mark, 10 + i, kstDay()), ri); x[0] = 'C' + i; x[1] = '품' + i; x[3] = '업체' + (i % 3); x[6] = bad; return x; };
+    const first = () => withRi(inbound('1', 'D1', 10), 'RI-260714-1'), list = (ri, o = () => ({})) => Array.from({ length: 11 }, (_, i) => item(i, ri(i), o(i)));
+    for (const [name, was, now, ok] of [
+        ['보고서 번호 「-」 그대로, 순번만 변경', list(() => '-'), list(() => '-', i => ({ order: String(50 + i) })), false],
+        ['보고서 번호 「-」 그대로, 도면만 변경', list(() => '-'), list(() => '-', i => ({ mark: 'Z' + i })), false],
+        ['보고서 번호 「-」를 빈칸으로만 변경', list(() => '-'), list(() => ''), false],
+        ['보고서 번호와 불량 수량 동시 변경', list(i => pad(i + 2)), list(i => pad(i + 1), () => ({ bad: '1' })), false],
+        ['보고서 번호와 순번·도면 동시 변경', list(i => pad(i + 2)), list(i => pad(i + 1), i => ({ order: String(50 + i), mark: 'Z' + i })), false],
+        ['보고서 번호만 변경', list(i => pad(i + 2)), list(i => pad(i + 1)), true],
+        ['정상 번호에서 「-」로만 변경', list(i => pad(i + 2)), list(() => '-'), true],
+        ['「-」에서 정상 번호로만 변경', list(() => '-'), list(i => pad(i + 1)), true]])
+        test(`번호 당김 범위: ${name} 11줄 → ${ok ? '반영' : '전체 HOLD'}`, async () => {
+            const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([first(), ...was]) }); assert.equal((await f.request('GET')).statusCode, 200);
+            const had = JSON.stringify(f.db.inspections), n = f.db.inspections.length; f.state.ledger = ledgerCSV([first(), ...now]); const r = await f.request('GET');
+            assert.equal(r.statusCode, ok ? 200 : 500, r.body.error); assert.equal(f.db.inspections.length, n);
+            if (!ok) assert.equal(JSON.stringify(f.db.inspections), had);
+            else assert.deepEqual(f.db.inspections.filter(x => x.item_code !== 'P').map(x => [x.item_code, x.inspectionReportNo]).sort(), now.map(x => [x[0], x[7]]).sort());
+        });
+}
