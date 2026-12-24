@@ -17,7 +17,7 @@ const PROGRESS_ST = ['발행승인 대기', '기술문의', '특채판단', '특
 
 const NCRInbox = ({ user, targetReportId, onTargetConsumed }) => {
     const [rows, setRows] = useState([]);
-    const cw = useColWidths('ncr_inbox_colw1', S.inboxCols);
+    const cw = useColWidths('ncr_inbox_colw2', S.inboxCols);
     const [tab, setTab] = useState('progress');
     const [loading, setLoading] = useState(true);
     const [loadErr, setLoadErr] = useState(''); // 읽기 실패를 「문서가 없습니다」(진짜 0건)와 구분해 보인다
@@ -84,7 +84,7 @@ const NCRInbox = ({ user, targetReportId, onTargetConsumed }) => {
                         className={`${S.segBtn(tab === t.k)} ${S.segTight}`}>
                         {t.label}
                         {t.sub && (
-                            <span className={`ml-1.5 whitespace-nowrap px-1.5 py-px align-[1px] text-[11px] font-medium rounded-[3px] ${tab === t.k ? 'bg-white/20 text-white' : 'bg-white text-[#636363] shadow-[inset_0_0_0_1px_#d4d4d4]'}`}>{t.sub}</span>
+                            <span className={`ml-1.5 whitespace-nowrap px-1.5 py-px align-[1px] text-[11px] font-medium rounded-none ${tab === t.k ? 'bg-white/20 text-white' : 'bg-[#e2e8f0] text-[#334155]'}`}>{t.sub}</span>
                         )}
                     </button>
                 ))}
@@ -113,8 +113,8 @@ const NCRInbox = ({ user, targetReportId, onTargetConsumed }) => {
                             <tr key={r.id} onClick={() => setSelected(r)}
                                 className={`${S.tr} ${S.lastPad} ${mine(r) ? S.mine : ''}`}>
                                 <td className={`${S.td} ${S.num} font-medium`}>{r.ncr_no}</td>
-                                <td className={S.tdText}>{r.item_name}</td>
-                                <td className={S.tdText}>{r.supplier}</td>
+                                <td className={S.tdLine} title={r.item_name}>{r.item_name}</td>
+                                <td className={S.tdLine} title={r.supplier}>{r.supplier}</td>
                                 <td className={`${S.td} ${S.num} text-right`}>
                                     {r.qty_defect}{r.qty_total == null ? ' / 파악중' : ` / ${r.qty_total}`}
                                 </td>
@@ -131,7 +131,7 @@ const NCRInbox = ({ user, targetReportId, onTargetConsumed }) => {
             <p className={`mt-3 ${S.note}`}>행을 클릭하면 상세·결재 모달이 열립니다. 반려 문서는 작성자의 [내 차례]에 표시됩니다.</p>
             {/* G-⑧ — 무효는 시스템이 자동으로 빼주지 않는다. 어디서 걸러야 하는지를 숫자 옆에 적어 둔다. */}
             {tab === 'done' && voidCount > 0 && (
-                <p className={`mt-1 ${S.note}`}>완료 {groups.done.length}건에는 <b className="font-semibold text-[#0a0a0a]">무효 {voidCount}건</b>이 포함돼 있습니다 — 통계 집계 시에는 부적합 대장(엑셀)의 「상태」 열에서 무효를 제외하십시오.</p>
+                <p className={`mt-1 ${S.note}`}>완료 {groups.done.length}건에는 <b className="font-semibold text-[#0f172a]">무효 {voidCount}건</b>이 포함돼 있습니다 — 통계 집계 시에는 부적합 대장(엑셀)의 「상태」 열에서 무효를 제외하십시오.</p>
             )}
 
             {selected && (
