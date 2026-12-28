@@ -126,6 +126,7 @@ function num(v) {
     return Number.isFinite(f) ? f : null;
 }
 
+const isIsoDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 /** 원본을 변경하지 않고 RI와 품번이 한 입고행을 가리킬 때만 연결한다. 규칙은 api/sync-sheets.js ledgerLookup 과 같다. */
 export function measurementLedgerLookup(inspections) {
     const key = (ri, part) => {
@@ -137,11 +138,12 @@ export function measurementLedgerLookup(inspections) {
         const id = key(row?.inspectionReportNo, row?.item_code);
         if (id) groups.set(id, [...(groups.get(id) || []), row]);
     }
-    // 나눠 들어온 같은 부품(업체 같고 입고일만 다름)에 보고서 번호 하나를 쓰면 처음 입고한 행에 붙인다. 그 밖의 겹침은 가리지 못한다(null).
+    // 나눠 들어온 같은 부품(업체 같고 입고일만 다름)에 보고서 번호 하나를 쓰면 처음 입고한 행에 붙인다. 그 밖의 겹침(업체가 다르거나 모름 · 처음 날이 둘 · 연월일이 아닌 날짜)은 가리지 못한다(null).
     return measurement => {
-        const g = groups.get(key(measurement.ri_no, measurement.part_no)) || [];
-        const first = g.filter(r => g.every(x => x.supplier === r.supplier && (x === r || x.date > r.date)));
-        return first[0] ?? null;
+        const g = groups.get(key(measurement.ri_no, measurement.part_no)) || [], supplier = g[0]?.supplier;
+        if (g.length < 2) return g[0] ?? null;
+        if (!supplier || supplier === '미지정업체' || g.some(r => r.supplier !== supplier || !isIsoDate(r.date))) return null;
+        return g.find(r => g.every(x => x === r || x.date > r.date)) ?? null;
     };
 }
 
