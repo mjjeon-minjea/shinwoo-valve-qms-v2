@@ -206,6 +206,9 @@ export const historyMark = (rows, i, report) => {
     return null;
 };
 
+/* 특채 요청서(첨부#5)를 올린 이력 줄 — 파일은 회람회신 직전에 저장되므로, 올린 사람의 바로 다음 「회람회신」이 그 줄이다(261228 부장님 제안) */
+export const requestDocsOf = (rows, h, docs) => docs.filter(a => rows.find(x => x.action === '회람회신' && x.actor_name === a.by && x.at >= a.at) === h);
+
 /* 회람 받는 부서가 맨 위에서 먼저 볼 「앞에서 결정된 내용」 — 응용기술팀 회신과 그 뒤 품질 결정(회수 · 재발행 전 것은 뺀다) */
 export const priorDecisions = (report, history) => {
     const out = [];
