@@ -1213,4 +1213,14 @@ test('표시 문구: 품번·수량이 달라도 번호가 같은 줄은 「똑�
             for (let i = 0; i < 2; i++) { const r = await go(f); assert.deepEqual(live(f), []); assert.ok(r.held.some(h => h.where === '측정값' && h.ri === RI)); assert.ok(r.marks.length); }
             f.state.ledger = ledgerCSV([anchor, y5]); await go(f); await go(f); assert.deepEqual(live(f), [['내경', 'Y']]);
         });
+    test('12-29 예림 r4 반례 1: 뺀 줄이 있어도 성공 기록의 줄 수는 시트에서 검증한 수다(다음 판 하한이 내려가지 않게)', async () => {
+        const f = await start([y5], [meas('외경', '20,1,-1,20.1')]), last = () => f.db.sync_logs.filter(l => l.sheet_gid === '40080222').at(-1), n = last().processed_rows, half = [...y2]; half[2] = '';
+        f.state.ledger = ledgerCSV([anchor, y5, half]); f.state.extraMeas = [meas('외경', '20,1,-1,20.1'), meas('내경')]; const b = await go(f);
+        assert.ok(b.held.some(h => h.where === '측정값')); assert.equal(last().status, 'success'); assert.equal(last().processed_rows, n + 1); assert.equal(last().upsert_count, n - 1);
+    });
+    for (const [name, date, waits] of [['날짜 오류', '2026-13-44', true], ['날짜 빈칸', '', true], ['최근', day(1), true], ['앞날', day(-20), true], ['9일 전', day(9), false]]) for (const flip of [false, true])
+        test(`12-29 예림 r4 반례 2: 품번이 빈 줄은 7일 넘은 것이 확실할 때만 넘어간다 — ${name}${flip ? ' · 거꾸로' : ''}`, async () => {
+            const f = await start([y5]), b = line(9, 'X', 2, ''); b[2] = date; f.state.ledger = ledgerCSV([anchor, ...(flip ? [b, y5] : [y5, b])]); f.state.extraMeas = [meas('내경')];
+            for (let i = 0; i < 2; i++) { const r = await go(f); assert.deepEqual(live(f), waits ? [] : [['내경', 'Y']]); assert.equal(r.held.some(h => h.where === '측정값'), waits); }
+        });
 }

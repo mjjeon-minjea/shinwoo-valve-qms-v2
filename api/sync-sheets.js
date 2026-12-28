@@ -609,11 +609,13 @@ export default async function handler(req, res) {
         ledgerPlan = holdLedgerRows(plan, existing, snapshot.rows,
           snapshot.rows.filter(r => { const k = `${r.ri_no} ${r.seq}`; return back.has(k) || (review.has(k) && !r.missing_confirmed_at) || (heldRi.has(r.ri_no) && !r.missing_since); }));
         // 새 측정 줄은 이번 판 뒤 대장(DB 에 남는 보류 줄 포함)에서 화면 규칙으로 짝이 나와야 하고, 시트의 그 대장 줄(덜 적은 줄 포함)이 모두 반영돼야 한다. 아니면 그 RI 만 기다린다.
-        const landed = new Set(ledgerPlan);
+        const landed = new Set(ledgerPlan), today = kstToday();
+        // 품번이 빈 줄은 곧 채워질 수 있어 기다린다. 이미 반영된 7일 넘은 줄만 원래 품번이 없는 줄로 본다.
+        const named = l => l.item_code || (landed.has(l) && isIsoDate(l.date) && l.date < today && !isRecentDate(l.date, today));
         for (const r of newMeas) {
           const same = [...plan, ...typing].filter(l => l.inspectionReportNo === r.ri_no), lines = same.filter(l => l.item_code === r.part_no), ready = lines.every(l => landed.has(l));
-          if (heldRi.has(r.ri_no) || (lines.length && ready && same.every(l => l.item_code || !isRecentDate(l.date, kstToday())) && ledgerPlan.link(r))) continue;
-          heldRi.set(r.ri_no, same.some(l => !l.item_code && isRecentDate(l.date, kstToday())) ? '같은 보고서 번호의 대장에 품번이 빈 줄이 있음'
+          if (heldRi.has(r.ri_no) || (lines.length && ready && same.every(named) && ledgerPlan.link(r))) continue;
+          heldRi.set(r.ri_no, !same.every(named) ? '같은 보고서 번호의 대장에 품번이 빈 줄이 있음'
             // 시트만 보면 짝이 있는데 저장된 대장까지 보면 없다 = 시트에서 지우거나 고친 옛 줄이 아직 남아 있다.
             : ready && inSheet(r) ? '없어졌거나 고친 옛 대장 줄이 아직 저장돼 있어 구분 안 됨' : NO_PAIR);
         }
@@ -2132,7 +2134,7 @@ async function syncMeasurements(ledgerSheetUrl, log, preparedCsv, measLogId, mai
     if (built.duplicateKeys > 0) {
       log(`[measurements][WARNING] (ri_no, seq) 열쇠가 ${built.duplicateKeys}건 겹쳤다. 뒤엣것만 남긴다.`);
     }
-    result.uniqueKeys = built.records.length;
+    result.uniqueKeys = built.records.length + built.heldRows;   // 이번에 뺀 줄도 시트에는 있다. 다음 판 하한이 이 값을 읽으므로 아래 measured 와 같아야 한다(실제 반영 수 = upsert_count)
     result.seqInherited = built.seqInherited;
     result.seqNew = built.seqNew;
     result.seqAmbiguous = built.ambiguousRows;
