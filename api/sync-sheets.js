@@ -244,12 +244,18 @@ function ledgerLookup(inspections) {
     const pair = [String(ri ?? '').trim(), String(part ?? '').trim()];
     return pair.some(v => !v || v === '-' || v === '없음') ? null : JSON.stringify(pair);
   };
-  const unique = new Map();
+  const groups = new Map();
   for (const row of inspections || []) {
     const id = key(row?.inspectionReportNo, row?.item_code);
-    if (id) unique.set(id, unique.has(id) ? null : row);
+    if (id) groups.set(id, [...(groups.get(id) || []), row]);
   }
-  return measurement => unique.get(key(measurement.ri_no, measurement.part_no)) ?? null;
+  // 나눠 들어온 같은 부품(업체 같고 입고일만 다름)에 보고서 번호 하나를 쓰면 처음 입고한 행에 붙인다. 그 밖의 겹침(업체가 다르거나 모름 · 처음 날이 둘 · 연월일이 아닌 날짜)은 가리지 못한다(null).
+  return measurement => {
+    const g = groups.get(key(measurement.ri_no, measurement.part_no)) || [], supplier = g[0]?.supplier;
+    if (g.length < 2) return g[0] ?? null;
+    if (!supplier || supplier === '미지정업체' || g.some(r => r.supplier !== supplier || !isIsoDate(r.date))) return null;
+    return g.find(r => g.every(x => x === r || x.date > r.date)) ?? null;
+  };
 }
 
 export function splitLedgerRows(rows, main = false) {
@@ -1497,7 +1503,8 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
     const retained = new Set([...byKey.keys(), ...specReview.map(r => `${r.ri} ${r.seq}`)]);
     // ponytail: no upstream immutable ID; review is not replacement authority, unexplained non-missing loss HOLDs.
     // 12-20: 아무것도 안 적힌 빈 자리가 시트에서 지워진 것은 잃을 값이 없으니 멈추지 않는다(누락 표시로 간다).
-    if (existing.rows.some(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`) && !measIsEmptySlot(r))) {
+    // 12-28: 검사포인트 이름만 적힌 줄도 잃을 값이 없다(RI-261124-01 「내경」).
+    if (existing.rows.some(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`) && !measIsEmptySlot({...r, inspect_point: null}))) {
       throw new Error('active measurement identity change/deletion: HOLD');
     }
   }
