@@ -394,17 +394,18 @@ function heldText(c, held, plan) {
 
 // sheetRows = 시트의 대장 줄 전부(입고일이 비어 저장 대상이 아닌 줄도), newMeas = 이번에 처음 적힌 측정 줄. 시트에서 아예 지워진 줄은 적을 자리가 없어 알림으로만 간다.
 export function sheetMarks({plan, changes, heldRi, pending, sheetRows, newMeas}) {
-  const marks = new Map(), byRow = new Map(sheetRows.map(l => [l.row, l]));
+  const marks = new Map(), byRow = new Map(sheetRows.map(l => [l.row, l])), typing = new Set(pending.map(p => p.source_row));
   const put = (l, mark, text) => { const m = marks.get(l.row); if (!m || (m.mark === '대기' && mark !== '대기')) marks.set(l.row, {row: l.row, ri: l.ri, mark, text}); else if (m.mark === mark && mark !== '대기' && !m.text.includes(text)) m.text += ` / ${text}`; };
   for (const c of changes) { const l = sheetRows.find(l => c.now ? l.rec === c.now : l.rec.id === c.was.id); if (l) { const {mark, text} = heldText(c, changes, plan); put(l, mark, text); } }
   for (const p of pending) put(byRow.get(p.source_row), '미일치', p.reason === '입고일 공란' ? '입고일이 비어 있음' : p.reason);
-  for (const [ri, why] of heldRi) {
+  for (const [ri, why] of heldRi) if (!['-','없음'].includes(ri)) {
     const lines = sheetRows.filter(l => l.ri === ri), say = (mark, text) => lines.forEach(l => put(l, mark, text));
-    // 빼기 전 시트 전체에서 짝을 센다. 원래 한 줄인데 그 줄이 빠져서 기다리는 것이면 대장 쪽 안내로 충분하고, 원래 없거나 여럿이면 직접 문제다.
-    const pairs = part => lines.filter(l => l.item_code && l.item_code === part).length;
-    const parts = [...new Set(newMeas.filter(r => r.ri_no === ri).map(r => r.part_no))].filter(p => pairs(p) !== 1);
+    // 빼기 전 시트 전체에서 짝을 본다. 짝이 정해지는데 그 줄이 빠지거나 덜 적혀서 기다리는 것이면 대장 쪽 안내로 충분하고, 원래 없거나 못 정하면 직접 문제다.
+    const blank = p => !p || ['-','없음'].includes(p), same = p => lines.filter(l => l.item_code === p), done = p => same(p).filter(l => !typing.has(l.row));
+    const parts = [...new Set(newMeas.filter(r => r.ri_no === ri).map(r => r.part_no))]
+      .filter(p => blank(p) || !same(p).length || (done(p).length > 1 && !ledgerLookup(done(p).map(l => l.rec))({ri_no: ri, part_no: p})));
     if (![NO_PAIR, FOLLOWS].includes(why)) say('미일치', `측정값 시트: ${HELD_TEXT[why] || why}`);
-    for (const p of parts) say('미일치', `측정값 시트: ${p ? `품번 ${p} — 이 보고서 번호의 대장에 ${pairs(p) ? '여러 줄 있음' : '없는 품번'}` : '품번이 비어 있음'}`);
+    for (const p of parts) say('미일치', `측정값 시트: ${!blank(p) ? `품번 ${p} — 이 보고서 번호의 대장에 ${same(p).length ? '여러 줄 있음' : '없는 품번'}` : '품번이 비어 있음'}`);
     if (!parts.length) say('대기', '다른 줄을 먼저 고치면 측정값을 다시 검사함');   // 이미 적힌 안내가 있으면 그대로 둔다
   }
   return [...marks.values()].sort((a, b) => a.row - b.row);
@@ -430,7 +431,7 @@ export function holdLedgerRows(plan, existing, measured, active) {
     const gone = new Set(removed), will = ledgerLookup([...new Map([...existing, ...kept].map(r => [r.id, r])).values()].filter(r => !gone.has(r.id)));
     // 이번 판 뒤에도 활성 측정은 반영 전과 같은 업체 한 행에 연결돼 있어야 한다. 끊는 변화를 찾아 뺀다.
     const cut = new Set(active.map(m => [was(m), will(m)]).filter(([b, w]) => b && w?.supplier !== b.supplier).map(([b]) => b));
-    if (!cut.size) return Object.assign(kept, {removed, changes: held, filled: new Map([...plan.filled].filter(([a, b]) => !out.has(a) && !out.has(b))), held: held.map(c => ({ri: (c.now || c.was).inspectionReportNo, item_code: (c.now || c.was).item_code, date: (c.now || c.was).date, why: c.why}))});
+    if (!cut.size) return Object.assign(kept, {link: will, removed, changes: held, filled: new Map([...plan.filled].filter(([a, b]) => !out.has(a) && !out.has(b))), held: held.map(c => ({ri: (c.now || c.was).inspectionReportNo, item_code: (c.now || c.was).item_code, date: (c.now || c.was).date, why: c.why}))});
     const fresh = [...cut].filter(b => !held.some(c => c.was === b));
     if (!fresh.length) throw new Error('기존 측정 연결 변경(대장 정정으로 미연결·복수 후보·업체 변경): HOLD');
     for (const b of fresh) held.push(Object.assign(changes.find(c => c.was === b) || {was: b}, {why: '같은 보고서 번호·품번이 여럿이거나 업체 변경'}));
@@ -580,14 +581,15 @@ export default async function handler(req, res) {
     // 참조표는 조회 전용. 새 분류는 이번 수집에서만 사용한다.
     const ruleResult = classifyMissingTermsByRule([...missingTerms], termMap, log);
     const categories = expandToOriginalMap(termMap, cachedMap, {...ruleResult.categories, ...historical});
+    const typing = undated.map(({row,index}) => buildLedgerRecord(row,index));   // 아직 덜 적은 대장 줄 — 저장하지 않지만 겹침은 본다
     let ledgerPlan = planLedgerSync(ready.map(({row,index}) => buildLedgerRecord(row,index,categories)),
-      existing, sheetUrl, main ? 'source' : 'legacy', cachedMap, undated.map(({row,index}) => buildLedgerRecord(row,index)));
+      existing, sheetUrl, main ? 'source' : 'legacy', cachedMap, typing);
     let measReady = null;   // 대장 쓰기 전에 확인한 측정 표·기준선. 뒤 단계가 다시 조회하지 않고 이것을 쓴다(다시 조회하다 끊기면 대장만 저장된다).
     const heldRi = new Map();   // 측정값을 이번 판에 건드리지 않을 RI → 이유
-    let marks = [];
+    let marks = [], reviewRi = new Map();
     if (main) {
       const snapshot = await loadMeasurementSnapshot(log);
-      const existingKeys = new Set(snapshot.rows.map(r=>`${r.ri_no} ${r.seq}`));
+      const had = new Map(snapshot.rows.filter(r=>!r.missing_since && !r.missing_confirmed_at).map(r=>[`${r.ri_no} ${r.seq}`, r]));   // 누락 표시된 줄은 없던 것으로 — 돌아오면 새 측정이다
       const measRows = parseMeasurementCSV(measurementCsv);
       const preview = buildMeasurementRecords(measRows,measLogId,snapshot,true,heldRi);
       // 측정 행수 하한을 대장 쓰기 전에 같은 기준으로 먼저 본다 — 뒤에서만 보면 대장만 저장되고 측정이 멈춘다(12-24 예림 r3 반례).
@@ -597,17 +599,37 @@ export default async function handler(req, res) {
       measReady = {snapshot, baseline: guard};
       // 이번 판 뒤 활성일 기존 측정 = reconcileMeasurementMissing 이 활성으로 두는 집합: 이번 시트 줄 전부(누락 표시 해제) + 확정 안 된 정정 확인 대상(부재 시계 초기화) + 이번에 빼는 RI 의 활성 줄.
       const back = new Set(preview.records.map(r=>`${r.ri_no} ${r.seq}`)), review = new Set(preview.specReview.map(v=>`${v.ri} ${v.seq}`));
-      const plan = ledgerPlan;   // 빼기 전 시트 전체
-      ledgerPlan = holdLedgerRows(plan, existing, snapshot.rows,
-        snapshot.rows.filter(r => { const k = `${r.ri_no} ${r.seq}`; return back.has(k) || (review.has(k) && !r.missing_confirmed_at) || (heldRi.has(r.ri_no) && !r.missing_since); }));
-      // 새 측정 줄은 반영되는 대장 한 줄에 붙어야 한다. 아직 없으면 그 RI 만 기다린다.
-      for (const r of preview.records) if (!existingKeys.has(`${r.ri_no} ${r.seq}`) && ledgerPlan.filter(l=>l.inspectionReportNo===r.ri_no && l.item_code===r.part_no).length!==1) heldRi.set(r.ri_no, '대장에 짝이 되는 줄이 없거나 여럿');
+      const plan = ledgerPlan, inSheet = ledgerLookup(plan);   // 빼기 전 시트 전체
+      // 새 측정 = 처음 적힌 줄, 또는 자리(번호·이름)만 있다가 값이 처음 적힌 줄
+      const isNew = r => { const old = had.get(`${r.ri_no} ${r.seq}`); return old === undefined || ['x1','x2','x3','x4','x5','judgment'].some(c => measBlankToNull(r[c]) !== null && measBlankToNull(old[c]) === null); };
+      const newMeas = preview.records.filter(isNew);
+      // 새 측정을 빼면 그 RI 의 기존 측정도 손대지 않고 활성으로 남는다 → 뺀 RI 가 늘면 대장도 그 측정까지 지키도록 다시 계획한다.
+      for (let n = -1; n !== heldRi.size;) {
+        n = heldRi.size;
+        ledgerPlan = holdLedgerRows(plan, existing, snapshot.rows,
+          snapshot.rows.filter(r => { const k = `${r.ri_no} ${r.seq}`; return back.has(k) || (review.has(k) && !r.missing_confirmed_at) || (heldRi.has(r.ri_no) && !r.missing_since); }));
+        // 새 측정 줄은 이번 판 뒤 대장(DB 에 남는 보류 줄 포함)에서 화면 규칙으로 짝이 나와야 하고, 시트의 그 대장 줄(덜 적은 줄 포함)이 모두 반영돼야 한다. 아니면 그 RI 만 기다린다.
+        const landed = new Set(ledgerPlan);
+        for (const r of newMeas) {
+          const same = [...plan, ...typing].filter(l => l.inspectionReportNo === r.ri_no), lines = same.filter(l => l.item_code === r.part_no), ready = lines.every(l => landed.has(l));
+          if (heldRi.has(r.ri_no) || (lines.length && ready && same.every(l => l.item_code || !isRecentDate(l.date, kstToday())) && ledgerPlan.link(r))) continue;
+          heldRi.set(r.ri_no, same.some(l => !l.item_code && isRecentDate(l.date, kstToday())) ? '같은 보고서 번호의 대장에 품번이 빈 줄이 있음'
+            // 시트만 보면 짝이 있는데 저장된 대장까지 보면 없다 = 시트에서 지우거나 고친 옛 줄이 아직 남아 있다.
+            : ready && inSheet(r) ? '없어졌거나 고친 옛 대장 줄이 아직 저장돼 있어 구분 안 됨' : NO_PAIR);
+        }
+      }
+      // 저장된 기준치수·공차가 다른 값으로 바뀌어 넣지 않은 줄도 알린다. 빈칸이던 칸을 채운 것뿐인 줄은 틀린 줄이 아니라서 적지 않는다.
+      const spec = new Map(snapshot.rows.map(r => [`${r.ri_no} ${r.seq}`, r])), sheetLine = new Map(measRows.map(r => [r.__source_row, r]));
+      reviewRi = new Map(preview.specReview.filter(v => v.sheetRow !== null && !heldRi.has(v.ri) && ['nominal','tol_upper','tol_lower'].some(c => {
+        const old = measBlankToNull(spec.get(`${v.ri} ${v.seq}`)?.[c]), now = measBlankToNull(sheetLine.get(v.sheetRow)?.[c]);
+        return old !== null && (now === null || Number(old) !== Number(now));
+      })).map(v => [v.ri, '저장된 측정값의 기준치수나 공차가 바뀜']));
       try {   // 안내를 못 만들어도 저장은 계속한다
-        const sheetRows = [...ready.map((x, i) => [x, plan[i]]), ...undated.map(x => [x, buildLedgerRecord(x.row, x.index)])].map(([x, r]) => ({row: x.row.__source_row ?? x.index + 2, rec: r, ri: r.inspectionReportNo, item_code: r.item_code}));
-        marks = sheetMarks({plan, changes: ledgerPlan.changes, heldRi, pending, sheetRows, newMeas: preview.all.filter(r => !existingKeys.has(`${r.ri_no} ${r.seq}`))});
+        const sheetRows = [...ready.map((x, i) => [x, plan[i]]), ...undated.map((x, i) => [x, typing[i]])].map(([x, r]) => ({row: x.row.__source_row ?? x.index + 2, rec: r, ri: r.inspectionReportNo, item_code: r.item_code}));
+        marks = sheetMarks({plan, changes: ledgerPlan.changes, heldRi: new Map([...heldRi, ...reviewRi]), pending, sheetRows, newMeas: preview.all.filter(r => isNew(r) && heldRi.has(r.ri_no))});
       } catch (e) { log(`[WARNING] 시트 안내 계산 실패(저장은 그대로): ${e.message}`); }
     }
-    const heldRows = [...(ledgerPlan.held || []).map(h => ({where:'대장', ...h})), ...[...heldRi].map(([ri, why]) => ({where:'측정값', ri, why}))];
+    const heldRows = [...(ledgerPlan.held || []).map(h => ({where:'대장', ...h})), ...[...heldRi, ...reviewRi].map(([ri, why]) => ({where:'측정값', ri, why}))];
     if (heldRows.length) log(`이번 판에서 뺀 줄 ${heldRows.length}건(나머지는 반영): ${JSON.stringify(heldRows)}`);
     const rawTerms = [...new Set(rows.map(r => (r['부적합 유형'] || '').trim()).filter(Boolean))];
     const nonemptyDefectRows = rows.filter(r => (r['부적합 유형'] || '').trim()).length;
@@ -1340,6 +1362,7 @@ const measValues = r => { const v = ['x1','x2','x3','x4','x5','judgment','note']
 
 function buildMeasurementRecords(rows, batchId, existing, preserveActive = false, heldRi = new Map()) {
   const byKey = new Map();
+  const stay = new Set();   // 품번·품명만 바뀌고 값은 그대로 시트에 있는 줄
   let skipped = 0;   // 번호를 못 바꿔 건너뛴 원본 줄 — 사라진 줄이 아니다(12-24 예림 r3 반례)
   const priorByKey = new Map((existing?.rows || []).map(r => [`${r.ri_no} ${r.seq}`,r]));
   let duplicateKeys = 0;
@@ -1554,7 +1577,7 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
     const previous = priorByKey.get(`${ri} ${seq}`);
     if (previous && (measBlankToNull(previous.part_no) !== partNo || measBlankToNull(previous.item_name) !== measBlankToNull(r.item_name))) {
       if (!preserveActive) throw new Error('measurement RI/part/item linking correction: HOLD');
-      heldRi.set(ri, '측정값이 있는 줄의 품번·품명 변경'); skipped++; continue;
+      heldRi.set(ri, '측정값이 있는 줄의 품번·품명 변경'); skipped++; if (measValues(r) === measValues(previous)) stay.add(`${ri} ${seq}`); continue;
     }
     const point = measBlankToNull(r.inspect_point);
     const rawHash = `${ri}|${partNo || ''}|${point || ''}`;
@@ -1590,11 +1613,11 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
   }
 
   if (preserveActive) {
-    const retained = new Set([...byKey.keys(), ...specReview.map(r => `${r.ri} ${r.seq}`)]);
+    const retained = new Set([...byKey.keys(), ...stay, ...specReview.map(r => `${r.ri} ${r.seq}`)]);
     // ponytail: no upstream immutable ID; review is not replacement authority, unexplained non-missing loss HOLDs.
     // 12-20: 아무것도 안 적힌 빈 자리가 시트에서 지워진 것은 잃을 값이 없으니 멈추지 않는다(누락 표시로 간다).
     // 12-22: 사라진 줄이 있는 RI 만 뺀다(지우지도 누락 표시도 하지 않는다). 한꺼번에 10개 넘는 RI 면 시트 이상이므로 판 전체 HOLD.
-    const lost = existing.rows.filter(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`) && !measIsEmptySlot(r));
+    const lost = existing.rows.filter(r => !r.missing_since && !r.missing_confirmed_at && !retained.has(`${r.ri_no} ${r.seq}`) && !measIsEmptySlot({...r, inspect_point: null}));   // 12-28: 검사포인트 이름만 적힌 줄도 잃을 값이 없다(RI-261124-01 「내경」)
     if (new Set(lost.map(r => r.ri_no)).size > RECENT_EDIT_MAX) throw new Error('active measurement identity change/deletion: HOLD');
     for (const r of lost) if (!heldRi.has(r.ri_no)) heldRi.set(r.ri_no, '측정값이 있던 줄이 시트에서 사라짐');
     // 사라진 줄을 다른 RI 로 옮겨 적은 것일 수 있는 줄(같은 품번 또는 같은 값인데 새로 생겼거나 값이 바뀐 줄)도 같이 뺀다 — 같은 측정이 두 번 잡히지 않게.

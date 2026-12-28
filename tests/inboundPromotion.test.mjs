@@ -632,11 +632,11 @@ test('12-28 정지 2건: 나눠 들어온 부품에 같은 보고서 번호 · �
     const base=[row('A','RI-260714-1','1',day(0)),row('B','RI-260714-2','2',day(-6))], more=row('B','RI-260714-2','3',day(0));
     const start=async meas=>{const f=concurrentSyncFixture({main:true,ledger:ledgerCSV(base)});f.state.extraMeas=meas;assert.equal((await f.request()).statusCode,200);return f;};
     const pt=(f,name)=>f.db.inspection_measurements.find(m=>m.inspect_point===name);
-    // 6일 뒤 1개 더 들어와 같은 번호를 적음 → 반영, 측정은 그대로. 그 번호로 더 잰 값은 예전처럼 기다린다. 번호를 새로 고쳐도 받는다.
+    // 6일 뒤 1개 더 들어와 같은 번호를 적음 → 반영, 측정은 그대로. 그 번호로 더 잰 값도 받는다. 번호를 새로 고쳐도 받는다.
     const f=await start([T]), id=pt(f,'target').id;
     f.state.ledger=ledgerCSV([...base,more]);assert.equal((await f.request()).statusCode,200);assert.equal(f.db.inspections.length,3);
-    f.state.extraMeas=[T,T.replace('target','more')];{const r=await f.request();assert.equal(r.statusCode,200);assert.ok(r.body.held.some(h=>h.where==='측정값'&&h.ri==='RI-260714-2'));}assert.ok(!pt(f,'more'));
-    f.state.extraMeas=[T];
+    f.state.extraMeas=[T,T.replace('target','more')];assert.equal((await f.request()).statusCode,200);assert.ok(pt(f,'more'));
+    f.state.extraMeas=[T];f.db.inspection_measurements.splice(f.db.inspection_measurements.indexOf(pt(f,'more')),1);
     f.state.ledger=ledgerCSV([...base,row('B','RI-260714-9','3',day(0))]);assert.equal((await f.request()).statusCode,200);
     assert.deepEqual(f.db.inspections.map(r=>r.inspectionReportNo).sort(),['RI-260714-1','RI-260714-2','RI-260714-9']);
     assert.equal(pt(f,'target').id,id);assert.equal(pt(f,'target').missing_since??null,null);
@@ -646,10 +646,10 @@ test('12-28 정지 2건: 나눠 들어온 부품에 같은 보고서 번호 · �
         f.state.ledger=ledgerCSV([...base,extra]);const r=await f.request();
         assert.equal(r.statusCode,200,name);assert.match(JSON.stringify(r.body.held),want,name);assert.equal(f.db.inspections.filter(x=>x.supplier!=='A').length,1,name);
     }
-    // 테스트웹은 줄이 지워지면 이름만 있던 줄이든 값이 있던 줄이든 그 번호만 뺀다(예전과 같음).
+    // 이름만 있던 줄이 지워지면 누락 표시만 하고 지나간다. 값이 하나라도 있던 줄은 막는다.
     const g=await start([T,'RI-260714-2,P,Synthetic,내경,수치,,,,']);assert.ok(pt(g,'내경'));
     g.db.inspection_measurements.push({...pt(g,'내경'),id:'bare',seq:9,part_no:null,item_name:null,inspect_point:'외경',kind:null});   // 품번도 없던 줄(RI-261124-01)
-    g.state.extraMeas=[T];assert.equal((await g.request()).statusCode,200);assert.ok(!pt(g,'내경').missing_since&&!pt(g,'외경').missing_since);
+    g.state.extraMeas=[T];assert.equal((await g.request()).statusCode,200);assert.ok(pt(g,'내경').missing_since&&pt(g,'외경').missing_since);
     for (const v of ['RI-260714-2,P,Synthetic,둘레,수치,10,,,','RI-260714-2,P,Synthetic,둘레,수치,,,,9.9']) {
         const h=await start([T,v]);h.state.extraMeas=[T];const r=await h.request();
         assert.equal(r.statusCode,200);assert.match(JSON.stringify(r.body.held),/사라짐/);
@@ -1120,5 +1120,97 @@ test('표시 문구: 품번·수량이 달라도 번호가 같은 줄은 「똑�
             assert.equal(r.statusCode, ok ? 200 : 500, r.body.error); assert.equal(f.db.inspections.length, n);
             if (!ok) assert.equal(JSON.stringify(f.db.inspections), had);
             else assert.deepEqual(f.db.inspections.filter(x => x.item_code !== 'P').map(x => [x.item_code, x.inspectionReportNo]).sort(), now.map(x => [x[0], x[7]]).sort());
+        });
+}
+
+{
+    const day = n => new Date(Date.now() + 9 * 3600e3 - n * 864e5).toISOString().slice(0, 10), RI = 'RI-261220-77';
+    const line = (no, supplier, days, part = 'PB') => { const x = withRi(inbound(String(no), 'D' + no, 1, day(days)), RI); x[0] = part; x[1] = 'ring'; x[3] = supplier; return x; };
+    const [x20, y20, y20b, y12, y5, y2] = [line(2, 'X', 20), line(3, 'Y', 20), line(4, 'Y', 20), line(5, 'Y', 12), line(6, 'Y', 5), line(7, 'Y', 2)], dash = line(8, 'Y', 2, '-');
+    const WAIT = '없어졌거나 고친 옛 대장 줄이 아직 저장돼 있어 구분 안 됨';
+    for (const [name, was, now, saved, text, part = 'PB'] of [
+        ['지운 옛 줄의 업체가 다름', [x20, y12, y2], [y12, y2], null, WAIT],
+        ['지운 옛 줄과 처음 입고일이 같음', [y20, y20b, y2], [y20b, y2], null, WAIT],
+        ['두 줄 가운데 업체가 다른 옛 줄을 지움', [x20, y12], [y12], null, WAIT],
+        ['지운 옛 줄이 같은 업체의 처음 입고', [y20, y12, y2], [y12, y2], day(20)],
+        ['같은 번호의 다른 대장 줄이 보류됨', [y20, y5], [line(3, 'Y', 21), y5], null, '여러 줄임'],
+        ['품번이 「-」', [dash], [dash], null, '품번이 비어 있음', '-']])
+        for (const order of ['그대로', '거꾸로']) test(`12-29 예림 반례: 새 측정은 저장 뒤 대장에서 화면과 같은 규칙으로 짝이 나올 때만 넣는다 — ${name} · ${order}`, async () => {
+            const sheet = rows => ledgerCSV([withRi(inbound('1', 'D1', 1, day(1)), 'RI-260714-1'), ...(order === '거꾸로' ? [...rows].reverse() : rows)]);
+            const f = concurrentSyncFixture({ main: true, ledger: sheet(was) }); assert.equal((await f.request('GET')).statusCode, 200);
+            f.state.ledger = sheet(now); f.state.extraMeas = [`${RI},${part},ring,diameter,수치,10,1,-1,9.9`];
+            for (let i = 0; i < 2; i++) {
+                const r = await f.request('GET'); assert.equal(r.statusCode, 200, r.body.error);
+                const m = { ri_no: RI, part_no: part }, server = syncFixture().ledgerLookup(f.db.inspections)(m), screen = spcFixture().measurementLedgerLookup(f.db.inspections)(m);
+                assert.equal(server?.id, screen?.id); assert.equal(f.db.inspections.length, was.length + 1);
+                assert.equal(f.db.inspection_measurements.filter(x => x.ri_no === RI).length, saved ? 1 : 0);
+                if (saved) assert.equal(server.date, saved);
+                else { assert.ok(r.body.held.some(h => h.where === '측정값' && h.ri === RI)); assert.ok(r.body.marks.some(k => k.mark === '미일치' && k.text.includes(text)), JSON.stringify(r.body.marks)); }
+            }
+        });
+
+    const anchor = withRi(inbound('1', 'D1', 1, day(1)), 'RI-260714-1'), meas = (name, v = '10,1,-1,9.9') => `${RI},PB,ring,${name},수치,${v}`;
+    const start = async (rows, m = []) => { const f = concurrentSyncFixture({ main: true, ledger: ledgerCSV([anchor, ...rows]) }); f.state.extraMeas = m; assert.equal((await f.request('GET')).statusCode, 200); return f; };
+    const live = f => f.db.inspection_measurements.filter(x => x.ri_no === RI && !x.missing_since).map(x => [x.inspect_point, spcFixture().measurementLedgerLookup(f.db.inspections)(x)?.supplier ?? null]);
+    for (const [name, col] of [['품번', 0], ['품명', 1], ['입고일', 2], ['업체', 3]]) for (const flip of [false, true])
+        test(`12-29 예림 r1 반례 1: 덜 적은 같은 번호 줄(${name} 빈칸)이 있으면 새 측정은 기다리고, 채우면 들어간다${flip ? ' · 거꾸로' : ''}`, async () => {
+            const f = await start([y5]), half = [...y2]; half[col] = '';
+            const set = b => { f.state.ledger = ledgerCSV([anchor, ...(flip ? [b, y5] : [y5, b])]); }; set(half); f.state.extraMeas = [meas('내경')];
+            for (let i = 0; i < 2; i++) {
+                const r = await f.request('GET'); assert.equal(r.statusCode, 200, r.body.error); assert.deepEqual(live(f), []);
+                assert.ok(r.body.held.some(h => h.where === '측정값' && h.ri === RI)); assert.ok(!r.body.marks.some(k => /여러 줄/.test(k.text)), JSON.stringify(r.body.marks));
+            }
+            set(y2); const r = await f.request('GET'); assert.equal(r.statusCode, 200, r.body.error); assert.deepEqual(live(f), [['내경', 'Y']]); assert.deepEqual(r.body.held, []); assert.deepEqual(r.body.marks, []);
+        });
+    test('12-29 예림 r1 반례 1 뒤: 덜 적은 줄이 다른 업체로 채워지면 새 측정은 어느 쪽에도 붙지 않는다', async () => {
+        const f = await start([y5]), half = line(9, 'X', 2); half[2] = ''; f.state.extraMeas = [meas('내경')];
+        for (const d of ['', day(2)]) { half[2] = d; f.state.ledger = ledgerCSV([anchor, y5, half]); assert.equal((await f.request('GET')).statusCode, 200); assert.deepEqual(live(f), []); }
+    });
+    test('자리만 있던 측정 줄에 값이 처음 적힐 때도 새 측정처럼 짝을 확인한다', async () => {
+        const f = await start([y5], [meas('내경', ',,,')]), value = () => f.db.inspection_measurements.find(x => x.ri_no === RI).x1 ?? null, half = [...y2]; half[2] = '';
+        f.state.ledger = ledgerCSV([anchor, y5, half]); f.state.extraMeas = [meas('내경')];
+        let r = await f.request('GET'); assert.equal(r.statusCode, 200); assert.equal(value(), null); assert.ok(r.body.held.some(h => h.where === '측정값' && h.ri === RI));
+        f.state.ledger = ledgerCSV([anchor, y5, y2]); r = await f.request('GET'); assert.equal(r.statusCode, 200); assert.equal(String(value()), '9.9'); assert.deepEqual(live(f), [['내경', 'Y']]);
+    });
+    for (const [name, v, point] of [['이름만', ',,,', '내경'], ['값 있음', '10,1,-1,9.7', '내경']]) for (const flip of [false, true])
+        test(`12-29 예림 r1 반례 2: 새 측정을 빼면 그 번호의 기존 측정(${name})도 대장 짝을 지킨다${flip ? ' · 거꾸로' : ''}`, async () => {
+            const f = await start([y5], [meas('내경', v)]); assert.deepEqual(live(f), [[point, 'Y']]);
+            const b = line(9, 'X', 2); f.state.ledger = ledgerCSV([anchor, ...(flip ? [b, y5] : [y5, b])]); f.state.extraMeas = [meas('외경', '10,1,-1,9.8')];
+            for (let i = 0; i < 2; i++) { assert.equal((await f.request('GET')).statusCode, 200); assert.deepEqual(live(f), [[point, 'Y']]); assert.equal(f.db.inspections.length, 2); }
+        });
+    const go = async f => { const r = await f.request('GET'); assert.equal(r.statusCode, 200, r.body.error); return r.body; }, at = (f, name) => f.db.inspection_measurements.find(x => x.ri_no === RI && x.inspect_point === name);
+    test('저장 전 검토 1: 기준치수·공차를 다른 값으로 고친 측정은 알린다. 빈칸이던 공차를 채운 것은 틀린 줄로 적지 않는다', async () => {
+        const f = await start([y5], [meas('내경', '10,1,-1,9.9'), meas('외경', '20,,,20.1')]);
+        f.state.extraMeas = [meas('내경', '12,1,-1,9.9'), meas('외경', '20,1,-1,20.1')]; const b = await go(f);
+        assert.equal(Number(at(f, '내경').nominal), 10); assert.deepEqual(b.held, [{ where: '측정값', ri: RI, why: '저장된 측정값의 기준치수나 공차가 바뀜' }]); assert.match(b.marks[0].text, /기준치수나 공차가 바뀜/);
+        f.state.extraMeas = [meas('내경', '10,1,-1,9.9'), meas('외경', '20,1,-1,20.1')]; const c = await go(f); assert.deepEqual([c.held, c.marks], [[], []]);
+    });
+    test('저장 전 검토 2: 짝 없는 옛 측정 줄에 새 값이 적히거나 누락됐던 줄이 돌아오면 짝부터 확인한다', async () => {
+        for (const gone of [false, true]) {
+            const f = await start([y5], [meas('내경', '10,1,-1,9.9')]); Object.assign(at(f, '내경'), gone ? { missing_since: '2026-12-01T00:00:00Z' } : { x1: null, note: '메모' });
+            f.db.inspections.splice(f.db.inspections.findIndex(x => x.inspectionReportNo === RI), 1); f.state.ledger = ledgerCSV([anchor]); f.state.extraMeas = [meas('내경', '10,1,-1,9.7')];
+            const b = await go(f); assert.notEqual(String(at(f, '내경').x1), '9.7'); assert.ok(b.held.some(h => h.where === '측정값' && h.ri === RI));
+            f.state.ledger = ledgerCSV([anchor, y5]); await go(f); assert.equal(String(at(f, '내경').x1), '9.7'); assert.deepEqual(live(f), [['내경', 'Y']]);
+        }
+    });
+    test('저장 전 검토 3: 번호가 「-」인 측정 한 줄이 번호 「-」 대장 줄들에 안내를 퍼뜨리지 않는다', async () => {
+        const none = no => { const x = line(no, 'Y', 2, 'K' + no); x[7] = '-'; return x; }, f = await start([none(11), none(12)]);
+        f.state.extraMeas = ['-,K11,ring,내경,수치,10,1,-1,9.9']; const b = await go(f); assert.deepEqual(b.marks, []); assert.ok(b.held.some(h => h.ri === '-'));
+    });
+    test('저장 전 검토 4: 한 번호의 품명 정정이 다른 번호의 새 측정을 막지 않는다', async () => {
+        const other = line(13, 'Z', 1, 'PC'); other[7] = 'RI-261220-88'; const m2 = 'RI-261220-88,PC,cap,외경,수치,10,1,-1,9.9';
+        const f = await start([y5, other], [meas('내경')]); f.state.extraMeas = [meas('내경').replace('ring', 'ring2'), m2]; const b = await go(f);
+        assert.ok(f.db.inspection_measurements.some(x => x.ri_no === 'RI-261220-88' && !x.missing_since)); assert.deepEqual(b.held.map(h => h.ri), [RI]); assert.equal(at(f, '내경').item_name, 'ring'); assert.ok(!at(f, '내경').missing_since);
+    });
+    test('저장 전 검토 5: 품번이 원래 빈 7일 지난 줄은 같은 번호의 새 측정을 막지 않는다', async () => {
+        const old = line(14, 'Y', 20, ''), f = await start([y20, old]); f.state.extraMeas = [meas('내경')]; const b = await go(f); assert.deepEqual(live(f), [['내경', 'Y']]); assert.deepEqual(b.held, []);
+    });
+    for (const [name, back] of [['이름만', ',,,'], ['기준·공차', '10,1,-1,'], ['비고', ',,,,,,,,메모'], ['값', '10,1,-1,9.9']]) for (const flip of [false, true])
+        test(`12-29 예림 r3 반례: 누락 표시됐던 줄은 무엇이 적혀 돌아오든(${name}) 짝부터 확인한다${flip ? ' · 거꾸로' : ''}`, async () => {
+            const f = await start([y5], [meas('내경', ',,,')]), b = line(9, 'X', 2), rows = ledgerCSV([anchor, ...(flip ? [b, y5] : [y5, b])]);
+            f.state.ledger = rows; f.state.extraMeas = []; await go(f); assert.ok(at(f, '내경').missing_since);
+            f.state.extraMeas = [meas('내경', back)];
+            for (let i = 0; i < 2; i++) { const r = await go(f); assert.deepEqual(live(f), []); assert.ok(r.held.some(h => h.where === '측정값' && h.ri === RI)); assert.ok(r.marks.length); }
+            f.state.ledger = ledgerCSV([anchor, y5]); await go(f); await go(f); assert.deepEqual(live(f), [['내경', 'Y']]);
         });
 }
