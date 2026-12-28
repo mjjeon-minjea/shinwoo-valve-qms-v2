@@ -126,18 +126,23 @@ function num(v) {
     return Number.isFinite(f) ? f : null;
 }
 
-/** 원본을 변경하지 않고 RI와 품번이 한 입고행을 가리킬 때만 연결한다. */
+/** 원본을 변경하지 않고 RI와 품번이 한 입고행을 가리킬 때만 연결한다. 규칙은 api/sync-sheets.js ledgerLookup 과 같다. */
 export function measurementLedgerLookup(inspections) {
     const key = (ri, part) => {
         const pair = [String(ri ?? '').trim(), String(part ?? '').trim()];
         return pair.some(v => !v || v === '-' || v === '없음') ? null : JSON.stringify(pair);
     };
-    const unique = new Map();
+    const groups = new Map();
     for (const row of inspections || []) {
         const id = key(row?.inspectionReportNo, row?.item_code);
-        if (id) unique.set(id, unique.has(id) ? null : row);
+        if (id) groups.set(id, [...(groups.get(id) || []), row]);
     }
-    return measurement => unique.get(key(measurement.ri_no, measurement.part_no)) ?? null;
+    // 나눠 들어온 같은 부품(업체 같고 입고일만 다름)에 보고서 번호 하나를 쓰면 처음 입고한 행에 붙인다. 그 밖의 겹침은 가리지 못한다(null).
+    return measurement => {
+        const g = groups.get(key(measurement.ri_no, measurement.part_no)) || [];
+        const first = g.filter(r => g.every(x => x.supplier === r.supplier && (x === r || x.date > r.date)));
+        return first[0] ?? null;
+    };
 }
 
 /**

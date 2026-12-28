@@ -532,7 +532,7 @@ test('MAIN handler: recent edit of an unmeasured row deletes only its old sheet_
     // 측정이 사라지면 RI 가 최근이든 오래됐든 쓰기 전에 HOLD(측정 쪽 완화 없음)
     for (const ri of [`RI-${today.replaceAll('-','').slice(2)}-01`,'RI-260101-01']) {
         const g=concurrentSyncFixture({main:true,ledger:ledgerCSV([linked])});
-        g.db.inspection_measurements.push({id:'gone',ri_no:ri,seq:1,part_no:'P',inspect_point:'gone',missing_since:null,missing_confirmed_at:null});
+        g.db.inspection_measurements.push({id:'gone',ri_no:ri,seq:1,part_no:'P',inspect_point:'gone',x1:'7.7',missing_since:null,missing_confirmed_at:null});
         const held=await g.request();assert.equal(held.statusCode,500);assert.match(held.body.error,/active measurement identity change\/deletion: HOLD/);assert.equal(g.db.inspections.length,0);
     }
 });
@@ -587,10 +587,43 @@ test('예림 r2 사례: 입고일 공란 줄이 같은 업체·품명·RI 의 �
 
 test('server ledger link rule matches the SPC screen rule (inboundSpc.measurementLedgerLookup)',()=>{
     const ledger=[{inspectionReportNo:'RI-1',item_code:'P',supplier:'A'},{inspectionReportNo:'RI-2',item_code:'P',supplier:'B'},{inspectionReportNo:'RI-2',item_code:'P',supplier:'C'},
-        {inspectionReportNo:'-',item_code:'P',supplier:'D'},{inspectionReportNo:'RI-3',item_code:'없음',supplier:'E'},{inspectionReportNo:' RI-4 ',item_code:'Q',supplier:'F'}];
+        {inspectionReportNo:'-',item_code:'P',supplier:'D'},{inspectionReportNo:'RI-3',item_code:'없음',supplier:'E'},{inspectionReportNo:' RI-4 ',item_code:'Q',supplier:'F'},
+        ...[['5','G','12-28'],['5','G','12-22'],['6','G','12-22'],['6','G','12-22'],['6','G','12-28'],['7','G','12-22'],['7','H','12-28'],['8','G',undefined],['8','G','12-28']].map(([n,supplier,d])=>({inspectionReportNo:`RI-${n}`,item_code:'P',supplier,date:d&&`2026-${d}`}))];
     const server=syncFixture().ledgerLookup(ledger), screen=spcFixture().measurementLedgerLookup(ledger);
-    for (const m of [['RI-1','P'],['RI-2','P'],['-','P'],['RI-3','없음'],['RI-4','Q'],['RI-9','P'],['RI-1','']].map(([ri_no,part_no])=>({ri_no,part_no})))
-        assert.equal(server(m)?.supplier,screen(m)?.supplier);
+    for (const m of [['RI-1','P'],['RI-2','P'],['-','P'],['RI-3','없음'],['RI-4','Q'],['RI-5','P'],['RI-6','P'],['RI-7','P'],['RI-8','P'],['RI-9','P'],['RI-1','']].map(([ri_no,part_no])=>({ri_no,part_no})))
+        assert.equal(server(m),screen(m));
+    // 업체가 같고 입고일만 다르면 처음 입고한 행. 처음 날이 둘이거나 업체가 다르거나 날이 비면 가리지 않는다.
+    assert.deepEqual(['5','6','7','8'].map(n=>server({ri_no:`RI-${n}`,part_no:'P'})?.date),['2026-12-22',undefined,undefined,undefined]);
+});
+
+test('12-28 정지 2건: 나눠 들어온 부품에 같은 보고서 번호 · 검사포인트 이름만 있던 측정 줄 지움 = 정상 입력',async()=>{
+    const day=n=>new Date(Date.now()+9*3600e3+n*864e5).toISOString().slice(0,10), T='RI-260714-2,P,Synthetic,target,수치,10,1,-1,10';
+    const row=(sup,ri,o,d,part='P')=>{const r=withRi(inbound(o,`M${o}`,1,d),ri);r[3]=sup;r[0]=part;return r;};
+    const base=[row('A','RI-260714-1','1',day(0)),row('B','RI-260714-2','2',day(-6))], more=row('B','RI-260714-2','3',day(0));
+    const start=async meas=>{const f=concurrentSyncFixture({main:true,ledger:ledgerCSV(base)});f.state.extraMeas=meas;assert.equal((await f.request()).statusCode,200);return f;};
+    const pt=(f,name)=>f.db.inspection_measurements.find(m=>m.inspect_point===name);
+    // 6일 뒤 1개 더 들어와 같은 번호를 적음 → 반영, 측정은 그대로. 그 번호로 더 잰 값은 예전처럼 막는다. 번호를 새로 고쳐도 받는다.
+    const f=await start([T]), id=pt(f,'target').id;
+    f.state.ledger=ledgerCSV([...base,more]);assert.equal((await f.request()).statusCode,200);assert.equal(f.db.inspections.length,3);
+    f.state.extraMeas=[T,T.replace('target','more')];{const r=await f.request();assert.equal(r.statusCode,500);assert.match(r.body.error,/new measurement RI\/part target/);}assert.ok(!pt(f,'more'));
+    f.state.extraMeas=[T];
+    f.state.ledger=ledgerCSV([...base,row('B','RI-260714-9','3',day(0))]);assert.equal((await f.request()).statusCode,200);
+    assert.deepEqual(f.db.inspections.map(r=>r.inspectionReportNo).sort(),['RI-260714-1','RI-260714-2','RI-260714-9']);
+    assert.equal(pt(f,'target').id,id);assert.equal(pt(f,'target').missing_since??null,null);
+    // 업체가 다르거나 입고일까지 같으면 예전처럼 막는다
+    for (const [name,extra,want] of [['다른 업체',row('C','RI-260714-2','3',day(0)),/기존 측정 연결 변경/],['같은 입고일',row('B','RI-260714-2','3',day(-6)),/기존 측정 연결 변경/]]) {
+        const f=await start([T]);const before=structuredClone(f.db.inspections);
+        f.state.ledger=ledgerCSV([...base,extra]);const r=await f.request();
+        assert.equal(r.statusCode,500,name);assert.match(r.body.error,want,name);assert.deepEqual(f.db.inspections,before,name);
+    }
+    // 이름만 있던 줄이 지워지면 누락 표시만 하고 지나간다. 값이 하나라도 있던 줄은 막는다.
+    const g=await start([T,'RI-260714-2,P,Synthetic,내경,수치,,,,']);assert.ok(pt(g,'내경'));
+    g.db.inspection_measurements.push({...pt(g,'내경'),id:'bare',seq:9,part_no:null,item_name:null,inspect_point:'외경',kind:null});   // 품번도 없던 줄(RI-261124-01)
+    g.state.extraMeas=[T];assert.equal((await g.request()).statusCode,200);assert.ok(pt(g,'내경').missing_since&&pt(g,'외경').missing_since);
+    for (const v of ['RI-260714-2,P,Synthetic,둘레,수치,10,,,','RI-260714-2,P,Synthetic,둘레,수치,,,,9.9']) {
+        const h=await start([T,v]);h.state.extraMeas=[T];const r=await h.request();
+        assert.equal(r.statusCode,500);assert.match(r.body.error,/active measurement identity change/);
+    }
 });
 
 // r5: 측정이 연결된 대장 행의 정정은 전부 HOLD, 측정 없는 최근 줄만 자동 반영. 기존 측정 연결 변경 검사는 새 줄 삽입(복수 후보) 안전망.
