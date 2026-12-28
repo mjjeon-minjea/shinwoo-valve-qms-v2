@@ -613,11 +613,17 @@ test('server ledger link rule matches the SPC screen rule (inboundSpc.measuremen
     const ledger=[{inspectionReportNo:'RI-1',item_code:'P',supplier:'A'},{inspectionReportNo:'RI-2',item_code:'P',supplier:'B'},{inspectionReportNo:'RI-2',item_code:'P',supplier:'C'},
         {inspectionReportNo:'-',item_code:'P',supplier:'D'},{inspectionReportNo:'RI-3',item_code:'없음',supplier:'E'},{inspectionReportNo:' RI-4 ',item_code:'Q',supplier:'F'},
         ...[['5','G','12-28'],['5','G','12-22'],['6','G','12-22'],['6','G','12-22'],['6','G','12-28'],['7','G','12-22'],['7','H','12-28'],['8','G',undefined],['8','G','12-28']].map(([n,supplier,d])=>({inspectionReportNo:`RI-${n}`,item_code:'P',supplier,date:d&&`2026-${d}`}))];
-    const server=syncFixture().ledgerLookup(ledger), screen=spcFixture().measurementLedgerLookup(ledger);
+    const server_=(f=>(...rows)=>f(rows))(syncFixture().ledgerLookup), screen_=(f=>(...rows)=>f(rows))(spcFixture().measurementLedgerLookup), server=server_(...ledger), screen=screen_(...ledger);
     for (const m of [['RI-1','P'],['RI-2','P'],['-','P'],['RI-3','없음'],['RI-4','Q'],['RI-5','P'],['RI-6','P'],['RI-7','P'],['RI-8','P'],['RI-9','P'],['RI-1','']].map(([ri_no,part_no])=>({ri_no,part_no})))
         assert.equal(server(m),screen(m));
     // 업체가 같고 입고일만 다르면 처음 입고한 행. 처음 날이 둘이거나 업체가 다르거나 날이 비면 가리지 않는다.
     assert.deepEqual(['5','6','7','8'].map(n=>server({ri_no:`RI-${n}`,part_no:'P'})?.date),['2026-12-22',undefined,undefined,undefined]);
+    // 12-29 예림 a0 반례: 두 줄의 날짜·업체를 모두 짝지어 본다. 둘 다 연월일이고 업체가 같을 때만 이른 쪽, 하나라도 아니면 null.
+    const row=(date,supplier)=>({inspectionReportNo:'RI-1',item_code:'P',date,supplier}), m={ri_no:'RI-1',part_no:'P'}, good=['2026-12-22','2026-12-28'];
+    const all=[...good,'46378','46384','2026-13-44','2026-2-3','',null,undefined,46378].flatMap(d=>['G','H','미지정업체','',null,undefined].map(s=>row(d,s)));
+    for (const x of all) { assert.equal(server_(x)(m),x); assert.equal(screen_(x)(m),x);   // 한 줄뿐이면 예전처럼 그 줄
+        for (const y of all) { const a=x===y?{...y}:y, want=good.includes(x.date)&&good.includes(a.date)&&x.date!==a.date&&x.supplier===a.supplier&&['G','H'].includes(x.supplier)?(x.date<a.date?x:a):null;
+            assert.equal(server_(x,a)(m),want,JSON.stringify([x,a])); assert.equal(screen_(x,a)(m),want,JSON.stringify([x,a])); } }
 });
 
 test('12-28 정지 2건: 나눠 들어온 부품에 같은 보고서 번호 · 검사포인트 이름만 있던 측정 줄 지움 = 정상 입력',async()=>{
