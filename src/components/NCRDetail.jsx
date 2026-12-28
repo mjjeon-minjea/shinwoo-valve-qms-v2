@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, Check, ChevronLeft, ChevronRight, CheckCircle2, XCircle, Printer, Undo2, Stamp, FlaskConical, Users, ClipboardCheck, Ban, Coins, Plus, Trash2, File as FileIcon } from 'lucide-react';
 import { api, supabase } from '../lib/api';
-import { actionComment, actionLabel, activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, historyMark, isLegacyFlow, isProvisionalDisp, isNewFlow, judgeText, lastSubmitRow, priorDecisions, recallReviews, reopenLatestDispositionRequests, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, techRejected, techSettled, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
+import { actionComment, actionLabel, activeReviewDepartments, concessionTypeLabel, costRowsForEdit, costTotals, dispositionLabel, dispositionShown, historyMark, isLegacyFlow, isProvisionalDisp, isNewFlow, judgeText, lastSubmitRow, priorDecisions, recallReviews, reopenLatestDispositionRequests, requestDocsOf, reviewDepartmentOptions, reviewedDispLabel, startNextReviewRound, statusLabel, techRejected, techSettled, VOIDABLE_STATUSES, voidReturnStatus } from '../lib/ncrFlow';
 import { roleOf, canApprove, techApprovalDecision, myTurnV101, filterNcrCandidates } from '../lib/ncrRoles';
 import { notifyNcrTurn } from '../lib/ncrNotify';
 import { loadReplyDraft, saveReplyDraft, clearReplyDrafts } from '../lib/ncrReplyDraft';
@@ -1531,11 +1531,12 @@ const NCRDetail = ({ report, user, onClose, onChanged, readOnly = false, canProc
                         <div className="text-xs font-semibold text-[#0f172a] mb-2">결재 이력</div>
                         {history === null ? <div className="text-xs text-[#475569]">이력을 불러오는 중...</div> : history.length === 0 ? <div className="text-xs text-[#475569]">이력이 없습니다.</div> : (
                             <ol className="relative border-l border-[#cbd5e1] ml-1.5 space-y-3">
-                                {history.map((h, i) => { const m = historyMark(history, i, report), M = m && HISTORY_MARK[m.kind]; return (
+                                {history.map((h, i) => { const m = historyMark(history, i, report), M = m && HISTORY_MARK[m.kind], req = requestDocsOf(history, h, reqDocs); return (
                                     <li key={i} className="ml-[22px]">
                                         {m ? <span role="img" aria-label={M.label + (m.past ? ' (처리됨)' : '')} className={`absolute -left-[11px] w-[22px] h-[22px] rounded-full ring-[3px] ring-white flex items-center justify-center ${m.past ? 'bg-[#cbd5e1] text-[#475569]' : M.cls}`}><M.Icon className="w-3 h-3" strokeWidth={3} /></span>
                                             : <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white ${ACTION_DOT[h.action] || F.dot}`} />}
-                                        <div className="text-sm"><b className={!m || m.past ? 'font-medium text-[#334155]' : m.kind === 'no' ? 'text-[#be123c]' : 'text-[#0f172a]'}>{actionLabel(h, report, history)}</b> <span className="text-[#475569]">{h.actor_name} ({h.actor_company})</span></div>
+                                        <div className="text-sm"><b className={!m || m.past ? 'font-medium text-[#334155]' : m.kind === 'no' ? 'text-[#be123c]' : 'text-[#0f172a]'}>{actionLabel(h, report, history)}</b> <span className="text-[#475569]">{h.actor_name} ({h.actor_company})</span>
+                                            {req.length > 0 && <a href={attUrl(req[0])} target="_blank" rel="noreferrer" onClick={viewClick(req[0], req)} className="inline-flex items-center align-middle ml-1.5 px-1.5 py-0.5 rounded-none bg-[#e0f2fe] border border-[#7dd3fc] text-[11px] font-semibold text-[#0369a1] whitespace-nowrap hover:underline"><FileIcon className="w-3 h-3 mr-1" />특채요청서 등록</a>}</div>
                                         {h.comment && <div className="text-xs text-[#334155] mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">“{shortTech(actionComment(h))}”</div>}
                                         <div className="text-xs text-[#475569] mt-0.5">{fmtDT(h.at)}</div>
                                     </li>
