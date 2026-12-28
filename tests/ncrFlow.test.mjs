@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { codeError, isEtcCode, actionComment, actionLabel, historyMark, priorDecisions, techSettled, costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
+import { codeError, isEtcCode, actionComment, actionLabel, historyMark, priorDecisions, requestDocsOf, techSettled, costRowsForEdit, costTotals, dispositionShown, isProvisionalDisp, lastSubmitRow, reviewedDispLabel, startNextReviewRound, VOIDABLE_STATUSES, voidKeepsBody, voidReturnStatus } from '../src/lib/ncrFlow.js';
 
 test('회람 차수 — 시작 때 찍은 처리방안이 보존 차수에 그대로 남는다', () => {
     const r1 = { 생산부: { state: 'done', staff_name: '갑', opinion: 'approve' } };             // 작성 화면이 만든 1차(disp 없음)
@@ -170,4 +170,12 @@ test('부적합 코드 — 발행 필수 · 기타는 내용까지 · 코드표�
         assert.match(codeError(codes, 'Z1', ''), /코드표에 없습니다/);
     }
     assert.match(codeError({}, 'B1', ''), /불러오지 못했습니다/);
+});
+
+test('특채요청서 등록 표시 — 올린 사람의 바로 다음 회람회신 한 줄에만 붙는다', () => {
+    const rows = [['01', '회람회신', '갑'], ['03', '회람회신', '을'], ['05', '회람회신', '갑'], ['06', '부서승인', '갑'], ['08', '회람회신', '갑']].map(([at, action, actor_name]) => ({ at, action, actor_name }));
+    const marks = (docs) => rows.map(h => requestDocsOf(rows, h, docs).length);
+    assert.deepEqual(marks([{ by: '갑', at: '04' }]), [0, 0, 1, 0, 0]);
+    assert.deepEqual(marks([{ by: '갑', at: '04' }, { by: '갑', at: '07' }]), [0, 0, 1, 0, 1]);   // 보완해서 다시 올린 것은 그 줄에
+    assert.deepEqual(marks([{ by: null, at: '02' }]), [0, 0, 0, 0, 0]);                            // 올린 사람을 모르면 붙이지 않는다
 });
