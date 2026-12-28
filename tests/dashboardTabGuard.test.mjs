@@ -33,7 +33,7 @@ export function useEffect(fn) { const h = globalThis.__h; if (h) h.effects.push(
 const COMPONENTS = ['Chatbot', 'UserManagement', 'ProgressModal', 'NoticeBoard', 'DevNotes', 'Suggestions', 'PostApproval', 'ResourceRoom',
     'WeeklyReport', 'WeeklyStatus', 'CalendarView', 'ProcessInspectionDashboard', 'ProcessHistory', 'ProcessAnalysis', 'WorkplaceAnalysis',
     'EquipmentAnalysis', 'ModelCategoryAnalysis', 'InboundOverview', 'InboundSuppliers', 'InboundItems', 'InboundRecords',
-    'NCRCreate', 'NCRInbox', 'NCRLedger', 'NCRLegacy', 'NCRDashboard', 'CertAalberts'];
+    'NCRCreate', 'NCRInbox', 'NCRLedger', 'NCRLegacy', 'NCRDashboard', 'CertAalberts', 'AiNews'];
 const stubSource = (name) => {
     if (name === 'api') return 'export const api = { fetch: async () => ({ ok: true, json: async () => [] }) };';
     if (name === 'resourceFiles') return 'export const listCurrentResources = async () => [];';
@@ -98,13 +98,13 @@ const USERS = {
     reader: { id: 'a6', email: 'test_reader@example.test', name: '열람 시험', company: '생산기술부', role: 'reader', status: 'Active', is_admin: false, isAdmin: false },
     readerAdminFlag: { id: 'a7', email: 'test_reader2@example.test', name: '열람 시험2', company: '생산부', role: 'reader', status: 'Active', is_admin: true, isAdmin: true }
 };
-const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];   // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서 · 2026-11-17)
+const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ai_news', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];   // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서 · 2026-11-17)
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
-const QA_TABS = ['home', 'notices', 'dev_notes', 'resources', 'suggestions', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records',
+const QA_TABS = ['home', 'notices', 'dev_notes', 'resources', 'suggestions', 'ai_news', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records',
     'process_dashboard', 'process_by_process', 'process_by_workplace', 'process_by_equipment', 'process_by_model_category', 'process_history',
     'final', 'ncr_create', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_report', 'weekly_status', 'schedule', 'cert_aalberts'];
 const CONTENT_MARK = {
-    home: '등록된 공지가 없습니다.', notices: 'STUB:NoticeBoard', resources: 'STUB:ResourceRoom', suggestions: 'STUB:Suggestions',
+    home: '등록된 공지가 없습니다.', notices: 'STUB:NoticeBoard', resources: 'STUB:ResourceRoom', suggestions: 'STUB:Suggestions', ai_news: 'STUB:AiNews',
     ncr_inbox: 'STUB:NCRInbox', ncr_ledger: 'STUB:NCRLedger', ncr_legacy: 'STUB:NCRLegacy', ncr_dashboard: 'STUB:NCRDashboard', ncr_create: 'STUB:NCRCreate', dev_notes: 'STUB:DevNotes',
     inbound_overview: 'STUB:InboundOverview', inbound_suppliers: 'STUB:InboundSuppliers', inbound_items: 'STUB:InboundItems', inbound_status: 'STUB:InboundItems',
     inbound_records: 'STUB:InboundRecords', process: 'STUB:ProcessInspectionDashboard', process_dashboard: 'STUB:ProcessInspectionDashboard',
@@ -158,7 +158,7 @@ function runGuard(userKey, hash) {
 const sorted = a => [...a].sort();
 
 test('경영진: 메뉴와 주소 직접 진입은 조회 허용목록만 사용한다(261219 주간업무현황 추가)', () => {
-    const menu = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_status'];
+    const menu = ['home', 'notices', 'resources', 'ai_news', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_status'];
     const side = sidebarTabs('viewer');
     assert.deepEqual(side.tabs, sorted(menu));
     assert.ok(side.html.includes('주간업무현황'));
@@ -173,7 +173,7 @@ test('경영진: 메뉴와 주소 직접 진입은 조회 허용목록만 사용
     }
 });
 
-test('사이드바: 비품질 직원·비품질 관리자는 7개 화면만 고를 수 있다', () => {
+test('사이드바: 비품질 직원·비품질 관리자는 정해진 화면만 고를 수 있다', () => {
     for (const key of ['prodStaff', 'prodAdmin']) {
         const { tabs, html } = sidebarTabs(key);
         assert.deepEqual(tabs, sorted(NON_QA_TABS), key);
@@ -241,8 +241,8 @@ test('주소창: 관리자 화면은 isAdmin AND 품질일 때만 — 품질 직
     for (const tab of QA_TABS) assert.deepEqual(runGuard('qaStaff', `#${tab}`).redirects, [], `qaStaff #${tab}`);
 });
 
-test('261201 열람(reader): 메뉴·주소 직접 진입은 6개 화면 + 인수검사(261219)만(결재함·건의사항·주간·관리자 화면 없음)', () => {
-    const menu = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records'];
+test('261201 열람(reader): 메뉴·주소 직접 진입은 7개 화면(261229 AI NEWS 포함) + 인수검사(261219)만(결재함·건의사항·주간·관리자 화면 없음)', () => {
+    const menu = ['home', 'notices', 'resources', 'ai_news', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records'];
     const direct = [...menu, 'inbound_status'];   // 사이드바 버튼은 없고 주소창(#)으로만 여는 화면
     for (const key of ['reader', 'readerAdminFlag']) {   // is_admin 이 잘못 켜져 있어도 같다
         const { tabs, html } = sidebarTabs(key);

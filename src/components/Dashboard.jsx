@@ -44,6 +44,7 @@ import NCRLedger from './NCRLedger';
 import NCRLegacy from './NCRLegacy';
 import NCRDashboard from './NCRDashboard';
 import CertAalberts from './CertAalberts';
+import AiNews from './AiNews';
 import { myTurnV101 as ncrMyTurnCheck, fetchNcrSettings } from './NCRDetail';
 import { isViewer, isReader, roleOf } from '../lib/ncrRoles';
 
@@ -51,10 +52,10 @@ import { isViewer, isReader, roleOf } from '../lib/ncrRoles';
    (개발자 노트·인수/공정/최종검사·업무 관리·일정·리포트 관리·관리자 화면 숨김).
    사이드바·본문·주소창(#해시) 직접 진입이 모두 이 판정 하나를 쓴다.
    관리자 화면은 기존 isAdmin 에 품질보증부를 더한 조건 — 이 화면 안에서만 쓴다(계정 권한·서버 판정은 그대로). */
-const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard']; // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서)
+const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ai_news', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard']; // ncr_legacy = 과거 부적합 조회(보기 전용, 전 부서)
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
-const VIEWER_TABS = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'inbound_status', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_status'];   // 261219 차장 — 경영진은 주간업무현황도
-const READER_TABS = ['home', 'notices', 'resources', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'inbound_status', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];   // 261201 열람(보기 전용) — 결재에 참여하지 않는 타 부서 구경용 · 261219 차장: 인수검사도(보기 전용 readOnly={viewer} 는 열람도 포함)
+const VIEWER_TABS = ['home', 'notices', 'resources', 'ai_news', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'inbound_status', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard', 'weekly_status'];   // 261219 차장 — 경영진은 주간업무현황도
+const READER_TABS = ['home', 'notices', 'resources', 'ai_news', 'inbound_overview', 'inbound_suppliers', 'inbound_items', 'inbound_records', 'inbound_status', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy'];   // 261201 열람(보기 전용) — 결재에 참여하지 않는 타 부서 구경용 · 261219 차장: 인수검사도(보기 전용 readOnly={viewer} 는 열람도 포함)
 const canOpenTab = (tab, isQa, isAdmin, viewer, reader) => {
     if (reader) return READER_TABS.includes(tab);
     if (viewer) return VIEWER_TABS.includes(tab);
@@ -759,6 +760,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'cert_aalberts': return <CertAalberts />;   /* 261218 성적서 관리 > Aalberts 품질보증서 이력(보기 전용 · 품질보증부) */
             case 'dev_notes': return <DevNotes user={user} />;
             case 'suggestions': return <Suggestions user={user} />;
+            case 'ai_news': return <AiNews />;   /* 261228 AI NEWS(읽기 전용 · 전 계정) */
             case 'post_approval': return isAdmin ? <PostApproval user={user} /> : null;
             // v10.2(260830) — useEffect 잠금은 첫 렌더 뒤에 돌므로 한 프레임 마운트가 샌다. post_approval과 같은 2중 방어.
             case 'members': return isAdmin ? <UserManagement members={members} onDeleteMember={onDeleteMember} onEditMember={onEditMember} onAddMember={onAddMember} onRefresh={onRefresh} /> : null;
@@ -792,13 +794,13 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                         <div>
                             <button
                                 onClick={() => { setActiveTab('home'); setMainExpanded(!mainExpanded); setIsMenuOpen(false); }}
-                                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${['home', 'notices', 'resources', 'dev_notes', 'suggestions'].includes(activeTab)
+                                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${['home', 'notices', 'resources', 'dev_notes', 'suggestions', 'ai_news'].includes(activeTab)
                                     ? 'bg-slate-800 text-white border-l-4 border-blue-500'
                                     : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
                                     }`}
                             >
                                 <div className="flex items-center">
-                                    <LayoutDashboard className={`mr-3 h-5 w-5 ${['home', 'notices', 'resources', 'dev_notes', 'suggestions'].includes(activeTab) ? 'text-blue-400' : 'text-slate-400'}`} />
+                                    <LayoutDashboard className={`mr-3 h-5 w-5 ${['home', 'notices', 'resources', 'dev_notes', 'suggestions', 'ai_news'].includes(activeTab) ? 'text-blue-400' : 'text-slate-400'}`} />
                                     메인화면
                                 </div>
                                 <ChevronDown className={`w-4 h-4 transition-transform ${mainExpanded ? 'transform rotate-180' : ''} ${activeTab === 'home' ? 'text-white' : 'text-slate-400'}`} />
@@ -838,6 +840,12 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                     >
                                         건의사항
                                     </button>}
+                                    <button
+                                        onClick={() => setActiveTab('ai_news')}
+                                        className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ai_news' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        AI NEWS
+                                    </button>
                                 </div>
                             )}
                         </div>
