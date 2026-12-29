@@ -11,6 +11,7 @@ test('긱뉴스 하루 목록을 읽고, 위험한 주소는 버린다', () => {
     const [a, b] = parseDay(day(row(1, 'A &lt;b&gt; &#39;c&#39;', 'https://a.com/?x=1&amp;y=2', 7), row(2, 'Ask', 'javascript:alert(1)', 1)));
     assert.deepEqual(a, { id: 1, title: "A <b> 'c'", url: 'https://a.com/?x=1&y=2', host: 'a.com', desc: '요약 & 내용', points: 7, comments: 2 });
     assert.equal(b.url, null);
+    assert.equal(parseDay(day(row(3, '제목 <script', 'https://a.com/', 1)))[0].title, '제목');
     assert.deepEqual(parseDay(day()), []);
     assert.throws(() => parseDay('<html>점검 중</html>'));
 });
