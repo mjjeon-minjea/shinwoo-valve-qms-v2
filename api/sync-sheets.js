@@ -623,8 +623,8 @@ export default async function handler(req, res) {
       // 저장된 기준치수·공차가 다른 값으로 바뀌어 넣지 않은 줄도 알린다. 빈칸이던 칸을 채운 것뿐인 줄은 틀린 줄이 아니라서 적지 않는다.
       const spec = new Map(snapshot.rows.map(r => [`${r.ri_no} ${r.seq}`, r])), sheetLine = new Map(measRows.map(r => [r.__source_row, r]));
       reviewRi = new Map(preview.specReview.filter(v => v.sheetRow !== null && !heldRi.has(v.ri) && ['nominal','tol_upper','tol_lower'].some(c => {
-        const old = measBlankToNull(spec.get(`${v.ri} ${v.seq}`)?.[c]), now = measBlankToNull(sheetLine.get(v.sheetRow)?.[c]);
-        return old !== null && (now === null || Number(old) !== Number(now));
+        const old = measToNumberOrNull(spec.get(`${v.ri} ${v.seq}`)?.[c]);
+        return old !== null && old !== measToNumberOrNull(sheetLine.get(v.sheetRow)?.[c]);
       })).map(v => [v.ri, '저장된 측정값의 기준치수나 공차가 바뀜']));
       try {   // 안내를 못 만들어도 저장은 계속한다
         const sheetRows = [...ready.map((x, i) => [x, plan[i]]), ...undated.map((x, i) => [x, typing[i]])].map(([x, r]) => ({row: x.row.__source_row ?? x.index + 2, rec: r, ri: r.inspectionReportNo, item_code: r.item_code}));
@@ -1449,6 +1449,18 @@ function buildMeasurementRecords(rows, batchId, existing, preserveActive = false
         seqInherited++;
         seqFilledPlaceholder++;
       }
+    }
+
+    /* ②-2.5 — 기준치수·공차가 **빈칸이던 칸만 채워진** 줄은 같은 줄이다(측정값을 먼저 적고 공차를 나중에 적는 정상 입력).
+          이미 적힌 숫자가 하나라도 다르거나, 같은 검사포인트·유형에 남은 줄이 1:1 이 아니면 아래 정정 확인으로 넘긴다. */
+    for (let i = 0; i < sheetRows.length; i++) {
+      if (chosen[i] !== null) continue;
+      const same = r => (measBlankToNull(r.inspect_point) || '') === (measBlankToNull(sheetRows[i].inspect_point) || '') && (measBlankToNull(r.kind) || '') === (measBlankToNull(sheetRows[i].kind) || '');
+      const olds = slots.filter(s => !s.used && same(priorByKey.get(`${ri} ${s.seq}`)));
+      if (olds.length !== 1 || sheetRows.filter((r, j) => chosen[j] === null && same(r)).length !== 1) continue;
+      const old = priorByKey.get(`${ri} ${olds[0].seq}`);
+      if (['nominal', 'tol_upper', 'tol_lower'].some(c => measToNumberOrNull(old[c]) !== null && measToNumberOrNull(old[c]) !== measToNumberOrNull(sheetRows[i][c]))) continue;
+      olds[0].used = true; chosen[i] = olds[0].seq; taken.add(olds[0].seq); seqInherited++;
     }
 
     /* ②-3 (r3 ③) **규격이 바뀌어 짝이 끊긴 건 — 자동으로 새 행이라고 확정하지

@@ -1213,6 +1213,24 @@ test('표시 문구: 품번·수량이 달라도 번호가 같은 줄은 「똑�
             for (let i = 0; i < 2; i++) { const r = await go(f); assert.deepEqual(live(f), []); assert.ok(r.held.some(h => h.where === '측정값' && h.ri === RI)); assert.ok(r.marks.length); }
             f.state.ledger = ledgerCSV([anchor, y5]); await go(f); await go(f); assert.deepEqual(live(f), [['내경', 'Y']]);
         });
+    test('나중에 채운 공차: 빈칸만 채워졌으면 같은 줄에 들어가고, 적힌 숫자가 바뀌었거나 어느 줄인지 모르면 넣지 않고 둔다', async () => {
+        const spec = f => f.db.inspection_measurements.filter(x => x.ri_no === RI).sort((a, b) => a.seq - b.seq).map(x => [x.nominal, x.tol_upper, x.tol_lower, x.x1].map(v => v === null || v === undefined || v === '' ? null : Number(v)));
+        for (const [name, was, now, want] of [
+            ['공차만 채움', ['20,,,20.1'], ['20,0.3,-0.3,20.1'], [[20, 0.3, -0.3, 20.1]]],
+            ['공차를 채우며 값도 고침', ['20,,,20.1'], ['20,0.3,-0.3,20.2'], [[20, 0.3, -0.3, 20.2]]],
+            ['공차 0', ['20,,,20.1'], ['20,0,-0.3,20.1'], [[20, 0, -0.3, 20.1]]],
+            ['기준도 바뀜', ['20,,,20.1'], ['21,0.3,-0.3,20.1'], [[20, null, null, 20.1]]],
+            ['쉼표 표기로 바뀜', ['1000,,,1000.1'], ['"1,000",0.3,-0.3,1000.1'], [[1000, 0.3, -0.3, 1000.1]]],
+            ['처음부터 쉼표 표기', ['"1,000",,,1000.1'], ['"1,000",0.3,-0.3,1000.1'], [[1000, 0.3, -0.3, 1000.1]]],
+            ['소수 표기', ['1000,,,1000.1'], ['1000.0,0.30,-0.3,1000.1'], [[1000, 0.3, -0.3, 1000.1]]],
+            ['쉼표 표기이면서 다른 수', ['1000,,,1000.1'], ['"1,001",0.3,-0.3,1000.1'], [[1000, null, null, 1000.1]]],
+            ['적힌 수가 못 읽는 글자로 바뀜', ['1000,,,1000.1'], ['1000?,0.3,-0.3,1000.1'], [[1000, null, null, 1000.1]]],
+            ['적힌 공차를 지움', ['20,0.3,,20.1'], ['20,,-0.3,20.1'], [[20, 0.3, null, 20.1]]],
+            ['같은 이름이 둘', ['20,,,20.1', '30,,,30.1'], ['20,0.3,-0.3,20.1', '30,0.3,-0.3,30.1'], [[20, null, null, 20.1], [30, null, null, 30.1]]]]) {
+            const f = await start([y5], was.map(v => meas('내경', v))), ids = f.db.inspection_measurements.map(x => x.id).join(); f.state.extraMeas = now.map(v => meas('내경', v));
+            for (let i = 0; i < 2; i++) { await go(f); assert.deepEqual(spec(f), want, name); assert.equal(f.db.inspection_measurements.map(x => x.id).join(), ids, name); assert.ok(f.db.inspection_measurements.every(x => !x.missing_since), name); }
+        }
+    });
     test('12-29 예림 r4 반례 1: 뺀 줄이 있어도 성공 기록의 줄 수는 시트에서 검증한 수다(다음 판 하한이 내려가지 않게)', async () => {
         const f = await start([y5], [meas('외경', '20,1,-1,20.1')]), last = () => f.db.sync_logs.filter(l => l.sheet_gid === '40080222').at(-1), n = last().processed_rows, half = [...y2]; half[2] = '';
         f.state.ledger = ledgerCSV([anchor, y5, half]); f.state.extraMeas = [meas('외경', '20,1,-1,20.1'), meas('내경')]; const b = await go(f);
