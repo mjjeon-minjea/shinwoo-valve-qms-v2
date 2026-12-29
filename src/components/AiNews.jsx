@@ -18,6 +18,7 @@ const cache = new Map();
 const loginHeader = async () => ({ Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || ''}` });
 const load = (query) => {
     if (!cache.has(query)) {
+        setTimeout(() => cache.delete(query), 30 * 60e3);   // QMS 를 하루 종일 켜 둬도 다시 열면 새 소식
         cache.set(query, (query === 'ai-rank' ? loginHeader() : Promise.resolve()).then((headers) => fetch(`/api/${query}`, { headers })).then(async (r) => {
             const body = await r.json().catch(() => ({}));
             if (!r.ok) throw new Error(body.error || '소식을 가져오지 못했습니다.');

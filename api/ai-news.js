@@ -5,7 +5,7 @@ const HADA = 'https://news.hada.io/';
 const LEAK = 'https://leakedtoday.com/';
 
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const text = (s = '') => s.replace(/<[^>]*>/g, '')
+const text = (s = '') => s.replace(/<[^>]*(>|$)/g, '')   // 닫히지 않은 태그까지 지운다
     .replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => (hex || dec ? String.fromCodePoint(parseInt(hex || dec, hex ? 16 : 10)) : NAMED[name] ?? all))
     .replace(/\s+/g, ' ').trim();
 const pick = (s, re) => s.match(re)?.[1] ?? '';
