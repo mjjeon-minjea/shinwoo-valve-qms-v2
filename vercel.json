@@ -60,6 +60,10 @@
             "destination": "/api/ai-rank.js"
         },
         {
+            "source": "/api/approval-review",
+            "destination": "/api/approval-review.js"
+        },
+        {
             "source": "/(.*)",
             "destination": "/index.html"
         }

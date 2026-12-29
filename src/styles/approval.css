@@ -1,0 +1,81 @@
+/* 승인원 관리 전용 — 모양은 cert.css(성적서 관리 = 인수검사 새 디자인)에서 받고, 여기에는 거기 없는 것만 둔다. 모든 선택자는 .appr 아래.
+   빨강 세 값은 tokens.css 의 --color-bad 계열과 같다. */
+.appr { --color-bad-mark: #e11d48; --color-bad-soft: #ffe4e6; }
+.appr .kpis dd.warn { color: var(--color-warn); }
+.appr .tag.bad { background: var(--color-bad-soft); color: var(--color-bad); border-color: var(--color-bad-mark); }
+.appr .steps4 i.bad, .appr .legend i.bad { background: var(--color-bad-mark); }
+.appr .flow li.bad { border-top-color: var(--color-bad-mark); }
+.appr .seg button:disabled { opacity: .55; cursor: progress; }
+.appr .seg { flex-wrap: wrap; }
+.appr .item { display: flex; align-items: baseline; gap: 8px; }
+.appr .item .tag { flex: none; min-width: 34px; text-align: center; }
+/* 누르지 않는 표 */
+.appr .tbl.still tbody tr { cursor: default; }
+.appr .tbl.still tbody tr:hover td { background: none; }
+.appr .tbl.still td { vertical-align: top; overflow-wrap: anywhere; }
+/* 19항목 대조표 — 빨간 칸 = 비었거나 나머지와 다름, 노란 칸 = 사람이 확인 */
+.appr .matrix { min-width: 760px; table-layout: fixed; }
+.appr .matrix th:first-child { width: 17%; }
+.appr .matrix th:last-child { width: 104px; }
+.appr .matrix td { overflow-wrap: anywhere; font-size: var(--text-xs); }
+.appr .matrix td:first-child { font-size: var(--text-sm); }
+.appr .matrix .tag { white-space: nowrap; }
+.appr .matrix .no { flex: none; width: 1.4em; color: var(--color-muted); }
+.appr .tbl.still .miss, .appr .tbl.still .diff, .appr .tbl.still tbody tr:hover .miss, .appr .tbl.still tbody tr:hover .diff { background: var(--color-bad-soft); color: var(--color-bad); font-weight: 700; }
+.appr .tbl.still .ask, .appr .tbl.still tbody tr:hover .ask { background: var(--color-warn-soft); }
+@container (max-width: 760px) { .appr .matrix { min-width: 0; } }
+
+/* 상세 팝업 — 위는 단계 · 서류, 아래는 탭. 탭을 바꿔도 창 크기가 그대로이고, 넘치면 탭 안에서만 구른다 */
+.appr .appr-pop { container-type: inline-size; width: min(1500px, 96vw); max-width: none; max-height: 94dvh; margin: auto; padding: 0; overflow: hidden; color: var(--color-ink); background: var(--color-plate); border: var(--rule-hair) solid var(--color-ink); }
+.appr .appr-pop[open] { display: flex; }
+.appr .appr-pop[data-full] { height: min(94dvh, 820px); }
+.appr .appr-pop::backdrop { background: rgba(15, 23, 42, .55); }
+.appr .pop-in { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.appr .appr-pop h2 { font-size: 1.125rem; }
+.appr .appr-pop .flow li { flex-flow: row wrap; align-items: baseline; align-content: flex-start; gap: 0 var(--space-sm); padding: var(--space-xs) var(--space-md); }
+.appr .appr-pop .flow h3 { flex-basis: 100%; }
+.appr .appr-pop .tabs { flex: none; margin: 0; padding: var(--space-xs) var(--space-md) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.appr .appr-pop .pane { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.appr .appr-pop .tbl td { padding-block: 6px; }
+
+/* 한 줄에 하나씩 — 문서별 값과 특수사항. 넓은 창에서는 글이 두 줄로 접히지 않게 열을 글 길이에 맞춘다(차장 12-29 09:17) */
+.appr .says { display: grid; gap: 2px; margin: 0; }
+.appr .says > div { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--space-md); }
+.appr .says dt { color: var(--color-muted); }
+.appr .says dd { margin: 0; font-weight: 500; }
+.appr .says .bad dt, .appr .says .bad dd { color: var(--color-bad); font-weight: 700; }
+.appr .notes { display: grid; grid-template-columns: repeat(auto-fill, 220px); gap: 2px var(--space-md); margin: 0; padding: 0; list-style: none; }
+.appr .notes li { padding-left: var(--space-xs); border-left: 2px solid var(--color-rule); white-space: nowrap; }
+.appr .notes + .sub { margin-top: 6px; }
+.appr .problems .item { white-space: nowrap; }
+@container (min-width: 1240px) {
+  .appr .says > div { grid-template-columns: 210px minmax(max-content, 1fr); }
+  .appr .appr-pop .tbl:not(.matrix) td { white-space: nowrap; }
+  .appr .problems th:first-child { width: 250px; }
+  .appr .problems th:nth-child(n+3) { width: 210px; }
+  .appr .request th:not(:last-child) { width: 1%; }   /* 남는 폭은 특수사항이 쓴다 */
+  .appr .appr-pop .request :is(th, td) { padding-right: var(--space-lg); }
+}
+@container (min-width: 1440px) {
+  .appr .appr-pop .matrix td { white-space: nowrap; }
+  .appr .appr-pop .matrix { table-layout: auto; }
+  .appr .appr-pop .matrix :is(th:first-child, th:last-child) { width: 1%; }
+}
+@container (min-width: 980px) { .appr .tbl:not(.still) td { white-space: nowrap; } }
+@container (max-width: 760px) { .appr .says > div { grid-template-columns: minmax(0, 1fr); gap: 0; } .appr .problems .item { white-space: normal; } }
+
+/* 목록을 한 화면에 — 키가 작은 화면에서는 숫자 칸과 줄 간격을 줄인다 */
+@media (max-height: 820px) {
+  .appr { padding-top: var(--space-xs); }
+  .appr .cert-head { margin-bottom: var(--space-xs); }
+  .appr .kpis, .appr .bar { margin-bottom: var(--space-xs); }
+  .appr .kpis > div { padding: var(--space-xs) var(--space-md); }
+  .appr .kpis dd { margin-top: 2px; font-size: 1.5rem; }
+  .appr .kpis p { display: none; }
+  .appr .bar { padding-block: 6px; }
+  .appr .card-head { padding-block: var(--space-xs); }
+  .appr .tbl td, .appr .pager { padding-block: 5px; }
+  .appr .tbl :is(th, td) { padding-inline: 7px; }
+}
+@media (max-width: 1023px) { .appr .tbl td[data-label="대조 결과"] { white-space: normal; } .appr .tbl td[data-label="대조 결과"] > div { display: flex; flex-wrap: wrap; gap: 4px; } }   /* 표시가 셋이면 좁은 화면에서 표 밖으로 나간다 */
+@media (min-width: 1024px) and (max-width: 1439px) { .appr .tbl:not(.still) :is(th, td) { padding-inline: 4px; } }
