@@ -1,5 +1,6 @@
 /* 메인화면 > AI NEWS (261228) — 긱뉴스 하루 목록과 「오늘도 털렸어?」 목록을 읽어 JSON 으로 준다.
-   공개 글만 읽고 DB·열쇠를 쓰지 않는다. 두 사이트에 부담을 주지 않게 Vercel 캐시로 묶는다(오늘 30분 · 지난 날 하루 · 유출 3시간). */
+   공개 글만 읽고 DB·열쇠를 쓰지 않는다. 두 사이트에 부담을 주지 않게 Vercel 캐시로 묶는다(오늘 30분 · 지난 날 하루 · 유출 3시간).
+   너구리가 그린 기사별 그림(261230)은 공개 보관함 ai-news 에 있다: <날짜>.json = {"소식 번호": "밸봇 대사"}, <소식 번호>.webp = 그림. */
 const UA = 'ShinwooValve-QMS/1.0 (+https://shinwoo-valve-qms-mainweb-v2.vercel.app)';
 const HADA = 'https://news.hada.io/';
 const LEAK = 'https://leakedtoday.com/';
@@ -41,6 +42,9 @@ const read = async (url) => {
     return r.text();
 };
 
+/* 그날 그려 둔 그림 목록. 아직 없거나 못 읽어도 소식은 그대로 나가야 하므로 빈 목록으로 본다 */
+const drawn = (box, day) => read(`${box}${day}.json`).then(JSON.parse).catch(() => ({}));
+
 export default async function handler(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'GET 요청만 지원합니다.' });
     const { day, leaks } = req.query;
@@ -53,8 +57,9 @@ export default async function handler(req, res) {
             return res.status(200).json(data);
         }
         if (!/^20\d\d-\d\d-\d\d$/.test(day || '') || Number.isNaN(Date.parse(day)) || day > today) return res.status(400).json({ error: '날짜가 올바르지 않습니다.' });
-        const pages = await Promise.all([1, 2].map((p) => read(`${HADA}past?day=${day}&page=${p}`)));
-        const items = [...new Map(pages.flatMap(parseDay).map((x) => [x.id, x])).values()];
+        const box = `${process.env.VITE_SUPABASE_URL}/storage/v1/object/public/ai-news/`;
+        const [art, ...pages] = await Promise.all([drawn(box, day), ...[1, 2].map((p) => read(`${HADA}past?day=${day}&page=${p}`))]);
+        const items = [...new Map(pages.flatMap(parseDay).map((x) => [x.id, x.id in art ? { ...x, art: `${box}${x.id}.webp`, say: art[x.id] } : x])).values()];
         keep(day === today ? 1800 : 86400);
         return res.status(200).json({ day, items });
     } catch (e) {

@@ -1,5 +1,5 @@
 /* AI NEWS(만화) — 뉴스 제목을 보고 탭을 나누고, 밸봇 그림과 대사를 붙인다. (261228)
-   그림은 주제별로 미리 그려 둔 것(public\ai-news)이라 새 뉴스가 와도 따로 그릴 일이 없다. */
+   그림은 너구리가 그 기사로 그린 것(art)이 있으면 그것을, 없으면 주제별로 미리 그려 둔 것(public\ai-news)을 쓴다. */
 
 export const TABS = [
     { key: 'today', name: '오늘', more: '의 만화' },
@@ -70,6 +70,7 @@ export const cleanTitle = (t) => t.replace(/^(Show GN|Show HN|Ask HN|Ask GN|Tell
 export const dress = (items) => {
     const recent = [];
     return items.map((x) => {
+        if (x.art) return { ...x, title: cleanTitle(x.title), pic: x.art, quip: x.say };
         const say = (list) => list[x.id % list.length];
         const grave = GRAVE.test(x.title + x.desc);
         const hit = !grave && CUTS.find(([pic, re]) => re.test(x.title) && !recent.includes(pic));
@@ -81,13 +82,13 @@ export const dress = (items) => {
     });
 };
 
-/* 오늘의 만화 = 추천이 많은 순. 개발자 글은 빼고, 사무실에서 바로 쓸 만한 소식은 앞으로 당긴다 */
+/* 오늘의 만화 = 너구리가 그린 소식 먼저, 그다음 추천이 많은 순. 개발자 글은 빼고, 사무실에서 바로 쓸 만한 소식은 앞으로 당긴다 */
 const OFFICE = /HWP|한글|엑셀|PDF|문서|회의|윈도우|Windows|무료|개인정보|활용 팁/i;
 export const sortByTab = (items, picks) => {
     const by = Object.fromEntries(TABS.map((t) => [t.key, []]));
     const score = (x) => x.points + (OFFICE.test(x.title) ? 5 : 0);
     items.forEach((x) => by[tabOf(x.title)].push(x));
-    by.today = items.filter((x) => tabOf(x.title) !== 'dev').sort((a, b) => score(b) - score(a)).slice(0, picks);
+    by.today = items.filter((x) => x.art || tabOf(x.title) !== 'dev').sort((a, b) => !!b.art - !!a.art || score(b) - score(a)).slice(0, picks);
     return by;
 };
 

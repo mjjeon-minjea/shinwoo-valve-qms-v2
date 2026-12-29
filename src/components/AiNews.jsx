@@ -5,7 +5,7 @@ import '../styles/aiNews.css';
 
 /* 261228 메인화면 > AI NEWS — 만화판. 긱뉴스 하루치를 탭으로 나누고, 한 화면에 한 쪽씩 넘겨 본다(길게 내려 보지 않는다).
    자료는 /api/ai-news(소식)와 /api/ai-rank(AI 랭킹 · 로그인한 회원만)가 그때그때 읽어 온다. DB 에는 하루 한 번 받은 순위(표 ai_rank 한 줄)만 남는다. */
-const img = (name) => `/ai-news/${name}.webp`;
+const img = (name) => (name.startsWith('http') ? name : `/ai-news/${name}.webp`);
 const HADA = 'https://news.hada.io/';
 const LEAK = 'https://leakedtoday.com/';
 const AA = 'https://artificialanalysis.ai/ko';
@@ -275,7 +275,7 @@ const AiNews = () => {
             <dialog ref={box} className="co-dialog" aria-labelledby="co-title" onClick={(e) => { if (e.target === box.current) box.current.close(); }}>
                 {open && (
                     <div>
-                        <img src={img(open.pic)} alt="" style={{ objectPosition: `50% ${open.top ? '30%' : '60%'}` }} />
+                        <img src={img(open.pic)} alt="" style={open.art ? { height: 'auto', aspectRatio: '16 / 9', objectPosition: '50% 75%' } : { objectPosition: `50% ${open.top ? '30%' : '60%'}` }} />
                         <div className="co-dtext">
                             <h2 id="co-title">{open.title}</h2>
                             <p>{open.desc}</p>
