@@ -49,14 +49,15 @@ import { isViewer } from '../lib/ncrRoles';
 
 /* 261210 부서별 · 열람 메뉴(테스트웹 087 · 261201 규칙을 메인에 맞춤). 사이드바 · 본문 · 주소창(#) 직접 진입이 모두 이 판정 하나를 쓴다.
    품질보증부 · 운영 계정(isFullOperator) · 관리자(is_admin)는 지금처럼 전부. 관리자 화면 3개는 메인 기존 판정(isAdmin · canManagePosts)이 그대로 정한다. */
-const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
+const NON_QA_TABS = ['home', 'notices', 'resources', 'suggestions', 'ai_news', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
 const INBOUND_TABS = ['inbound_overview', 'inbound_analysis', 'inspection_analysis', 'inbound_suppliers', 'inbound_items', 'inbound_status', 'inbound_history', 'inbound_records'];
-const READER_TABS = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', ...INBOUND_TABS];   // 261219 차장 — 열람 · 경영진도 인수검사 보기(「지금 동기화」 막기와 한 꾸러미)
+const READER_TABS = ['home', 'notices', 'resources', 'ai_news', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', ...INBOUND_TABS];   // 261219 차장 — 열람 · 경영진도 인수검사 보기(「지금 동기화」 막기와 한 꾸러미)
 const EXEC_TABS = [...READER_TABS, 'weekly_status'];   // 261219 차장 — 경영진(viewer)은 주간업무현황도
 const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
 const canOpenTab = (tab, fullMenu, reader) =>
     reader ? (reader === 'viewer' ? EXEC_TABS : READER_TABS).includes(tab) : (fullMenu || NON_QA_TABS.includes(tab) || ADMIN_TABS.includes(tab));
 import CertAalberts from './CertAalberts';
+import AiNews from './AiNews';
 // --- Helper Functions ---
 
 // Helper: Convert Excel Serial Date to YYYY-MM-DD
@@ -756,6 +757,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'cert_aalberts': return canSeeCert ? <CertAalberts /> : null;   /* 261218 성적서 관리 > Aalberts 품질보증서 이력(보기 전용 · 품질보증부) */
             case 'dev_notes': return <DevNotes user={user} />;
             case 'suggestions': return <Suggestions user={user} />;
+            case 'ai_news': return <AiNews />;   /* 261228 AI NEWS(읽기 전용 · 전 계정) */
             case 'post_approval': return canManagePosts ? <PostApproval user={user} /> : null;
             // v10.2(260830) — useEffect 잠금은 첫 렌더 뒤에 돌므로 한 프레임 마운트가 샌다. post_approval과 같은 2중 방어.
             case 'members': return isAdmin ? <UserManagement members={members} onDeleteMember={onDeleteMember} onEditMember={onEditMember} onAddMember={onAddMember} onRefresh={onRefresh} /> : null;
@@ -789,13 +791,13 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                         <div>
                             <button
                                 onClick={() => { setActiveTab('home'); setMainExpanded(!mainExpanded); setIsMenuOpen(false); }}
-                                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${['home', 'notices', 'resources', 'dev_notes', 'suggestions'].includes(activeTab)
+                                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-semibold rounded-lg transition-all ${['home', 'notices', 'resources', 'dev_notes', 'suggestions', 'ai_news'].includes(activeTab)
                                     ? 'bg-slate-800 text-white border-l-4 border-blue-500'
                                     : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
                                     }`}
                             >
                                 <div className="flex items-center">
-                                    <LayoutDashboard className={`mr-3 h-5 w-5 ${['home', 'notices', 'resources', 'dev_notes', 'suggestions'].includes(activeTab) ? 'text-blue-400' : 'text-slate-400'}`} />
+                                    <LayoutDashboard className={`mr-3 h-5 w-5 ${['home', 'notices', 'resources', 'dev_notes', 'suggestions', 'ai_news'].includes(activeTab) ? 'text-blue-400' : 'text-slate-400'}`} />
                                     메인화면
                                 </div>
                                 <ChevronDown className={`w-4 h-4 transition-transform ${mainExpanded ? 'transform rotate-180' : ''} ${activeTab === 'home' ? 'text-white' : 'text-slate-400'}`} />
@@ -837,6 +839,12 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                         건의사항
                                     </button>
                                     )}
+                                    <button
+                                        onClick={() => { setActiveTab('ai_news'); setIsMenuOpen(false); }}
+                                        className={`w-full flex items-center px-3 py-2 text-xs font-medium rounded-md transition-all ${activeTab === 'ai_news' ? 'text-blue-400 font-bold bg-slate-800/40' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        AI NEWS
+                                    </button>
                                 </div>
                             )}
                         </div>

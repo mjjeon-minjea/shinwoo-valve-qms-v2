@@ -17,13 +17,13 @@ const tabsFor = (user, isAdmin = false) => ALL.filter(t => canOpenTab(t, fullMen
 
 const ALL = [...new Set([...src.matchAll(/case '([a-z_]+)':/g)].map(m => m[1]))];
 const ADMIN = ['post_approval', 'members', 'settings_home'];
-const OTHER = ['home', 'notices', 'resources', 'suggestions', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
+const OTHER = ['home', 'notices', 'resources', 'suggestions', 'ai_news', 'ncr_inbox', 'ncr_ledger', 'ncr_legacy', 'ncr_dashboard'];
 const INBOUND = ['inbound_overview', 'inbound_analysis', 'inspection_analysis', 'inbound_suppliers', 'inbound_items', 'inbound_status', 'inbound_history', 'inbound_records'];
-const READER = ['home', 'notices', 'resources', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', ...INBOUND];   // 열람 = 6개 + 인수검사
-const EXEC = [...READER, 'weekly_status'];   // 261219 경영진 = 열람 6개 + 주간업무현황
+const READER = ['home', 'notices', 'resources', 'ai_news', 'ncr_dashboard', 'ncr_ledger', 'ncr_legacy', ...INBOUND];   // 열람 = 7개 + 인수검사 (261228 AI NEWS 추가)
+const EXEC = [...READER, 'weekly_status'];   // 261219 경영진 = 열람 + 주간업무현황
 const operator = { status: 'Active', is_admin: true, profileId: 'hermes', email: 'hermes@shinwoovalve.com', company: '시스템운영', role: 'admin' };
 
-test('메뉴 규칙: 품질보증부 · 운영 계정 전부, 다른 부서 8개(+관리자 화면은 메인 기존 판정), 열람 6개', () => {
+test('메뉴 규칙: 품질보증부 · 운영 계정 전부, 다른 부서 9개(+관리자 화면은 메인 기존 판정), 열람 7개', () => {
     assert.ok(ALL.length > 25 && ALL.includes('weekly_report') && ALL.includes('final'));
     assert.deepEqual(tabsFor({ company: '품질보증부', role: 'employee' }), ALL);
     assert.deepEqual(tabsFor(operator), ALL);          // isAdmin 값 없이도 운영 계정 판정만으로 전부
@@ -41,7 +41,7 @@ test('같은 판정을 사이드바 · 본문 · 주소창(#) 진입이 함께 �
         assert.match(src, new RegExp(`can\\('${t}'\\) &&`), t);
 });
 
-test('경영진(viewer)은 열람 6개 + 주간업무현황 · 부서명 앞뒤 공백은 떼고 품질보증부로 본다', () => {
+test('경영진(viewer)은 열람 7개 + 주간업무현황 · 부서명 앞뒤 공백은 떼고 품질보증부로 본다', () => {
     assert.deepEqual(tabsFor({ company: '품질보증부', role: 'viewer' }).sort(), [...EXEC].sort());
     assert.deepEqual(tabsFor({ company: '경영진', role: 'viewer', is_admin: true }, true).sort(), [...EXEC].sort());
     assert.ok(!tabsFor({ company: '경영진', role: 'viewer' }).includes('weekly_report'));   // 주간업무보고(작성)는 안 보임
