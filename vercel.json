@@ -48,6 +48,14 @@
             "destination": "/api/ncr-pdf.js"
         },
         {
+            "source": "/api/ai-news",
+            "destination": "/api/ai-news.js"
+        },
+        {
+            "source": "/api/ai-rank",
+            "destination": "/api/ai-rank.js"
+        },
+        {
             "source": "/(.*)",
             "destination": "/index.html"
         }
