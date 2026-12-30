@@ -57,6 +57,7 @@ const ADMIN_TABS = ['post_approval', 'members', 'settings_home'];
 const canOpenTab = (tab, fullMenu, reader) =>
     reader ? (reader === 'viewer' ? EXEC_TABS : READER_TABS).includes(tab) : (fullMenu || NON_QA_TABS.includes(tab) || ADMIN_TABS.includes(tab));
 import CertAalberts from './CertAalberts';
+import ApprovalReview from './ApprovalReview';
 import AiNews from './AiNews';
 // --- Helper Functions ---
 
@@ -665,7 +666,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
     useEffect(() => {
         // [이중 잠금] 관리자도 아닌데 강제 상태 변조 시 홈으로 튕겨냄
         // v10.2(260830) — members·settings_home도 같은 잠금. 주소창 #members 직접 진입이 뚫려 있었다.
-        if ((['members', 'settings_home'].includes(activeTab) && !isAdmin) || (activeTab === 'post_approval' && !canManagePosts) || (activeTab === 'cert_aalberts' && !canSeeCert)) {
+        if ((['members', 'settings_home'].includes(activeTab) && !isAdmin) || (activeTab === 'post_approval' && !canManagePosts) || (activeTab === 'cert_aalberts' && !canSeeCert) || (activeTab === 'approval' && !canSeeCert)) {
             console.warn(`Unauthorized access to ${activeTab} blocked.`);
             setActiveTab('home');
             return;
@@ -755,6 +756,7 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
             case 'ncr_legacy': return <NCRLegacy />;
             case 'ncr_dashboard': return <NCRDashboard />;   /* 261126 부적합 현황판(시안 · 더미 데이터 · 전 부서 보기) */
             case 'cert_aalberts': return canSeeCert ? <CertAalberts /> : null;   /* 261218 성적서 관리 > Aalberts 품질보증서 이력(보기 전용 · 품질보증부) */
+            case 'approval': return canSeeCert ? <ApprovalReview user={user} /> : null;   /* 261230 승인원 관리(특수품 의뢰서 · MES · 승인도 · PLM · 도면 대조 결과 · 성적서 관리와 같은 조건) */
             case 'dev_notes': return <DevNotes user={user} />;
             case 'suggestions': return <Suggestions user={user} />;
             case 'ai_news': return <AiNews />;   /* 261228 AI NEWS(읽기 전용 · 전 계정) */
@@ -1053,6 +1055,19 @@ const Dashboard = ({ user, isAdmin, members, onDeleteMember, onEditMember, onAdd
                                 </div>
                             )}
                         </div>
+                        )}
+
+                        {canSeeCert && (   /* 261230 승인원 관리 — 성적서 관리와 같은 조건(승인된 품질보증부만) */
+                            <button
+                                onClick={() => setActiveTab('approval')}
+                                className={`w-full flex items-center px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors ${activeTab === 'approval'
+                                    ? 'bg-slate-800 text-white border-l-4 border-blue-500'
+                                    : 'text-slate-300 hover:bg-slate-800/60'
+                                    }`}
+                            >
+                                <Search className={`mr-3 h-5 w-5 ${activeTab === 'approval' ? 'text-blue-400' : 'text-slate-400'}`} />
+                                승인원 관리
+                            </button>
                         )}
 
                         {isAdmin && can('members') && (
