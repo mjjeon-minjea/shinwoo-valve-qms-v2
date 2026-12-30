@@ -52,6 +52,28 @@ test('모든 소식이 어느 탭엔가 한 번씩 들어간다', () => {
     assert.deepEqual(split([1, 2, 3, 4, 5, 6, 7], 6).map((p) => p.length), [4, 3]);
 });
 
+test('너구리가 그린 소식은 그 그림과 대사로 맨 앞에 나오고, 그림 목록을 못 읽어도 소식은 나간다', async () => {
+    const real = globalThis.fetch, url = process.env.VITE_SUPABASE_URL;
+    process.env.VITE_SUPABASE_URL = 'http://db.test';
+    let list = '{"2":"앗 뜨거!"}';
+    globalThis.fetch = async (u) => (u.includes('db.test') ? new Response(list, { status: list ? 200 : 404 }) : new Response(day(row(1, 'AI 소식', 'https://a.com/', 90), row(2, 'Rust 컴파일러', 'https://b.com/', 1))));
+    const open = async () => {
+        const res = { setHeader(k, v) { this[k] = v; }, status(n) { this.code = n; return this; }, json(b) { this.body = b; return this; } };
+        await handler({ method: 'GET', query: { day: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } }, res);
+        assert.match(res['Cache-Control'], /s-maxage=300, stale-while-revalidate=300$/);   // 오늘 것은 10분 넘게 옛 화면을 주지 않는다
+        return res;
+    };
+    try {
+        const [first, next] = dress(sortByTab((await open()).body.items, 5).today);
+        assert.deepEqual([first.id, first.pic, first.quip], [2, 'http://db.test/storage/v1/object/public/ai-news/2.webp', '앗 뜨거!']);
+        assert.equal(next.pic, 'conduct');
+        for (list of ['', '<html>']) {
+            const res = await open();
+            assert.deepEqual([res.code, res.body.items.length, res.body.items.some((x) => x.art)], [200, 2, false]);
+        }
+    } finally { globalThis.fetch = real; if (url === undefined) delete process.env.VITE_SUPABASE_URL; else process.env.VITE_SUPABASE_URL = url; }
+});
+
 test('날짜가 이상하면 바깥에 묻지 않고 돌려보낸다', async () => {
     for (const query of [{}, { day: '2099-01-01' }, { day: '2026-13-40' }, { day: "2026-12-27' or 1" }]) {
         const res = { setHeader() {}, status(n) { this.code = n; return this; }, json(b) { this.body = b; return this; } };
