@@ -201,7 +201,7 @@ const Popup = ({ r, onStatus, saving, onClose }) => {
         r.result?.표?.length > 0 && [`특이사항 표 ${r.result.표.length}줄`, <Specials key="s" rows={r.result.표} />],
         r.result?.부품표?.length > 0 && [`부품표 ${r.result.부품표.length}줄`, <Parts key="p" rows={r.result.부품표} />],
         !isNew && wait.length > 0 && [`자료 기다림 ${wait.length}`, <Problems key="l" r={r} mark="warn" items={wait} />],
-        ...(items.length ? [matrix(items.slice(0, half)), matrix(items.slice(half))] : []),
+        ...[items.slice(0, half), items.slice(half)].filter((part) => part.length).map(matrix),
         [`의뢰 내용 ${r.lines.length}줄`, <Request key="r" r={r} />],
     ].filter(Boolean);
     const on = tabs.find(([label]) => label === tab) || tabs[0];
@@ -352,7 +352,7 @@ const ApprovalReview = ({ user }) => {
                                                         <td data-label="의뢰일" className="nowrap"><div className="num">{r.requested_at}</div><div className="sub">{r.requester}</div></td>
                                                         <td data-label="제품"><div>{r.lines[0].name}</div>{r.lines.length > 1 && <div className="sub num">외 {r.lines.length - 1}줄</div>}</td>
                                                         <td data-label="대조 결과" className="nowrap"><div>{!r.result ? <span className="sub">아직</span> : bad.length + warn.length + wait.length === 0 ? <span className="tag ok">모두 일치</span> : <>{bad.length > 0 && <span className="tag bad num">이상 {bad.length}</span>} {warn.length > 0 && <span className="tag warn num">애매 {warn.length}</span>} {wait.length > 0 && <span className="tag rest num">대기 {wait.length}</span>}</>}</div></td>
-                                                        <td data-label="확인할 부서" className="nowrap">{deptsOf(bad).join(', ') || <span className="sub">{r.result ? '없음' : '아직'}</span>}</td>
+                                                        <td data-label="확인할 부서" className="nowrap">{deptsOf(bad).join(', ') || <span className="sub">{!r.result ? '아직' : bad.length ? '부서 안 적힘' : '없음'}</span>}</td>
                                                         <td data-label="진행 4단계"><div className="steps4" role="img" aria-label={`4단계 중 ${st.filter((x) => x !== 'rest').length}단계까지 옴`}>{st.map((x, i) => <i key={STEPS[i]} className={x} title={STEPS[i]} />)}</div></td>
                                                         <td data-label="처리 상태"><div><span className={`tag ${tone}`}>{label}</span></div></td>
                                                     </tr>
