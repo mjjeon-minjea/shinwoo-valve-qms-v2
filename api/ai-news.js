@@ -1,5 +1,5 @@
 /* 메인화면 > AI NEWS (261228) — 긱뉴스 하루 목록과 「오늘도 털렸어?」 목록을 읽어 JSON 으로 준다.
-   공개 글만 읽고 DB·열쇠를 쓰지 않는다. 두 사이트에 부담을 주지 않게 Vercel 캐시로 묶는다(오늘 30분 · 지난 날 하루 · 유출 3시간).
+   공개 글만 읽고 DB·열쇠를 쓰지 않는다. 두 사이트에 부담을 주지 않게 Vercel 캐시로 묶는다(오늘 5분 — 아침에 그림이 붙는 대로 보이게 · 지난 날 하루 · 유출 3시간).
    너구리가 그린 기사별 그림(261230)은 공개 보관함 ai-news 에 있다: <날짜>.json = {"소식 번호": "밸봇 대사"}, <소식 번호>.webp = 그림. */
 const UA = 'ShinwooValve-QMS/1.0 (+https://shinwoo-valve-qms-mainweb-v2.vercel.app)';
 const HADA = 'https://news.hada.io/';
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'GET 요청만 지원합니다.' });
     const { day, leaks } = req.query;
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    const keep = (sec) => res.setHeader('Cache-Control', `public, max-age=60, s-maxage=${sec}, stale-while-revalidate=86400`);
+    const keep = (sec) => res.setHeader('Cache-Control', `public, max-age=60, s-maxage=${sec}, stale-while-revalidate=${sec}`);
     try {
         if (leaks) {
             const data = parseLeaks(await read(LEAK));
@@ -60,7 +60,7 @@ export default async function handler(req, res) {
         const box = `${process.env.VITE_SUPABASE_URL}/storage/v1/object/public/ai-news/`;
         const [art, ...pages] = await Promise.all([drawn(box, day), ...[1, 2].map((p) => read(`${HADA}past?day=${day}&page=${p}`))]);
         const items = [...new Map(pages.flatMap(parseDay).map((x) => [x.id, x.id in art ? { ...x, art: `${box}${x.id}.webp`, say: art[x.id] } : x])).values()];
-        keep(day === today ? 1800 : 86400);
+        keep(day === today ? 300 : 86400);
         return res.status(200).json({ day, items });
     } catch (e) {
         res.setHeader('Cache-Control', 'no-store');

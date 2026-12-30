@@ -58,8 +58,9 @@ test('너구리가 그린 소식은 그 그림과 대사로 맨 앞에 나오고
     let list = '{"2":"앗 뜨거!"}';
     globalThis.fetch = async (u) => (u.includes('db.test') ? new Response(list, { status: list ? 200 : 404 }) : new Response(day(row(1, 'AI 소식', 'https://a.com/', 90), row(2, 'Rust 컴파일러', 'https://b.com/', 1))));
     const open = async () => {
-        const res = { setHeader() {}, status(n) { this.code = n; return this; }, json(b) { this.body = b; return this; } };
-        await handler({ method: 'GET', query: { day: '2026-12-29' } }, res);
+        const res = { setHeader(k, v) { this[k] = v; }, status(n) { this.code = n; return this; }, json(b) { this.body = b; return this; } };
+        await handler({ method: 'GET', query: { day: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } }, res);
+        assert.match(res['Cache-Control'], /s-maxage=300, stale-while-revalidate=300$/);   // 오늘 것은 10분 넘게 옛 화면을 주지 않는다
         return res;
     };
     try {
