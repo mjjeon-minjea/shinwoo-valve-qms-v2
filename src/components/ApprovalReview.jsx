@@ -14,17 +14,20 @@ const DEPT = ['영업', '영업', '응용기술', '응용기술', '응용기술'
 const STATUS = { new: ['검토 전', 'rest'], check: ['확인 대기', 'warn'], fixing: ['부서에서 고치는 중', 'warn'], closed: ['종결', 'ok'] };
 const ORDER = Object.keys(STATUS);
 const MARKS = { bad: ['빠짐 · 다름', 'bad'], warn: ['확인', 'warn'], wait: ['대기', 'warn'], ok: ['일치', 'ok'], none: ['해당 없음', 'rest'] };
-const STEPS = ['의뢰 접수', '자료 모음', '19항목 대조', '고침과 종결'];
+const STEPS = ['의뢰 접수', '자료 모음', '특이사항 대조', '고침과 종결'];
 const PAGE = 5;
 const PERIODS = [['all', '전체'], ['year', '연도'], ['month', '월']];
 
 const statusOf = (r) => (STATUS[r.status] ? r.status : 'new');
 const worst = (it) => ['bad', 'warn', 'wait'].find((m) => it.marks.includes(m)) || 'ok';
-const pick = (r, mark) => (r.result?.items || []).filter((it) => worst(it) === mark);
+/* 결과 모양은 두 가지. 새 결과는 도일출이 쓴 글 그대로 { 맨위한줄, 이상한것, 애매한것, 표, 부품표 }, 옛 결과는 19항목 { lines, items } */
+const KEY = { bad: '이상한것', warn: '애매한것' };
+const unseen = (rows) => DOCS.filter((_, d) => rows.some((row) => row[d + 2][0] === '못 봄'));   // 아직 못 본 문서 = 대기
+const pick = (r, mark) => (mark === 'wait' && r.result?.표 ? unseen(r.result.표) : r.result?.[KEY[mark]] || (r.result?.items || []).filter((it) => worst(it) === mark));
 const uniq = (list) => [...new Set(list)];
 /* 표시가 붙은 칸이 어느 문서인지 → 그 문서를 만드는 부서. 어느 쪽이 맞는지는 정하지 않는다 */
 const docsAt = (it, flags) => DOCS.map((_, d) => d).filter((d) => it.cells.some((c, l) => it.marks[l] === worst(it) && flags.includes(c[d][2])));
-const deptsOf = (items) => uniq(DEPT).filter((dept) => items.some((it) => docsAt(it, ['miss', 'diff']).some((d) => DEPT[d] === dept)));
+const deptsOf = (items) => uniq(DEPT).filter((dept) => items.some((it) => (typeof it === 'string' ? it.includes(dept) : docsAt(it, ['miss', 'diff']).some((d) => DEPT[d] === dept))));
 const stepsOf = (r) => {
     const s = statusOf(r), done = !!r.result;
     return ['ok', done ? 'ok' : 'rest', !done ? 'rest' : pick(r, 'bad').length ? 'bad' : pick(r, 'warn').length + pick(r, 'wait').length ? 'warn' : 'ok', s === 'closed' ? 'ok' : s === 'fixing' ? 'warn' : 'rest'];
@@ -124,6 +127,46 @@ const Matrix = ({ lines, items, at, setAt }) => (
     </>
 );
 
+/* 메일과 같은 번호 · 같은 글. 이상한 것 다음에 애매한 것으로 번호가 이어진다 */
+const Says = ({ items, mark, from }) => (
+    <ol className="points" start={from}>{items.map((x, i) => <li key={x}><span className={`tag ${mark} num`}>{from + i}</span><p>{x}</p></li>)}</ol>
+);
+const SEEN = { 있음: 'ok', 같음: 'ok', 없음: 'bad', 다름: 'bad', '못 봄': 'warn' };
+const Specials = ({ rows }) => (
+    <div className="tbl-wrap">
+        <table className="tbl still specials">
+            <thead><tr><th>라인</th><th>특이사항</th>{DOCS.map((d) => <th key={d}>{d}</th>)}</tr></thead>
+            <tbody>
+                {rows.map(([no, name, ...cells]) => (
+                    <tr key={no + name}>
+                        <td data-label="라인" className="num">{no}</td><td data-label="특이사항"><b>{name}</b></td>
+                        {cells.map(([seen, said], d) => <td key={DOCS[d]} data-label={DOCS[d]} title={said || undefined}><span className={`tag ${SEEN[seen] || 'rest'}`}>{seen}</span></td>)}
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    </div>
+);
+
+/* 다른 줄부터 보인다. 값 앞의 읽은 자리(A-218#3: · D-221:)는 빼고 칸에 마우스를 올리면 보인다 */
+const value = (v) => v.replace(/(^|;)\s*[AD]-\d+[^:;]*:\s*/g, '$1 ').trim();
+const Parts = ({ rows }) => (
+    <div className="tbl-wrap">
+        <table className="tbl still specials">
+            <thead><tr><th>라인</th><th>부품</th><th>승인도</th><th>제작도면</th><th>결과</th></tr></thead>
+            <tbody>
+                {[...rows].sort((a, b) => (a[4] === '같음') - (b[4] === '같음')).map(([no, name, approved, made, seen], i) => (
+                    <tr key={i}>
+                        <td data-label="라인" className="num nowrap">{no}</td><td data-label="부품"><b>{name}</b></td>
+                        <td data-label="승인도" title={approved || undefined}>{value(approved)}</td><td data-label="제작도면" title={made || undefined}>{value(made)}</td>
+                        <td data-label="결과"><span className={`tag ${SEEN[seen] || 'rest'}`}>{seen}</span></td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    </div>
+);
+
 const Request = ({ r }) => (
     <div className="tbl-wrap">
         <table className="tbl still request">
@@ -149,12 +192,15 @@ const Popup = ({ r, onStatus, saving, onClose }) => {
     const [tab, setTab] = useState('');
     useEffect(() => { if (!box.current.open) box.current.showModal(); }, []);
     const st = stepsOf(r), bad = pick(r, 'bad'), warn = pick(r, 'warn'), wait = pick(r, 'wait'), s = statusOf(r);
+    const isNew = !!r.result?.이상한것;
     const items = r.result?.items || [], half = Math.ceil(items.length / 2);   // 19줄을 한 번에 펴면 길어서 두 탭으로 나눈다
     const matrix = (part) => [`대조표 ${part[0].no}~${part[part.length - 1].no}번`, <Matrix key="m" lines={r.result.lines} items={part} at={at} setAt={setAt} />];
     const tabs = [
-        bad.length && [`고칠 것 ${bad.length}`, <Problems key="b" r={r} mark="bad" items={bad} />],
-        warn.length && [`사람이 볼 것 ${warn.length}`, <Problems key="w" r={r} mark="warn" items={warn} />],
-        wait.length && [`자료 기다림 ${wait.length}`, <Problems key="l" r={r} mark="warn" items={wait} />],
+        bad.length && [`이상한 것 ${bad.length}`, isNew ? <Says key="b" mark="bad" items={bad} from={1} /> : <Problems key="b" r={r} mark="bad" items={bad} />],
+        warn.length && [`애매한 것 ${warn.length}`, isNew ? <Says key="w" mark="warn" items={warn} from={bad.length + 1} /> : <Problems key="w" r={r} mark="warn" items={warn} />],
+        r.result?.표?.length > 0 && [`특이사항 표 ${r.result.표.length}줄`, <Specials key="s" rows={r.result.표} />],
+        r.result?.부품표?.length > 0 && [`부품표 ${r.result.부품표.length}줄`, <Parts key="p" rows={r.result.부품표} />],
+        !isNew && wait.length > 0 && [`자료 기다림 ${wait.length}`, <Problems key="l" r={r} mark="warn" items={wait} />],
         ...(items.length ? [matrix(items.slice(0, half)), matrix(items.slice(half))] : []),
         [`의뢰 내용 ${r.lines.length}줄`, <Request key="r" r={r} />],
     ].filter(Boolean);
@@ -181,9 +227,10 @@ const Popup = ({ r, onStatus, saving, onClose }) => {
                         {r.files?.의뢰서 && <button type="button" className="link" onClick={() => openFile(r.files.의뢰서)}>의뢰서 열기</button>}</li>
                     <li className={st[1]}><h3>자료 모음</h3><b className="num">{r.result ? `승인원 ${r.approval_no || '없음'}, 도면 ${r.drawing_rev || '없음'}` : '아직'}</b>
                         {['승인도', '제작도면'].filter((k) => r.files?.[k]).map((k) => <button key={k} type="button" className="link" onClick={() => openFile(r.files[k])}>{k} 열기</button>)}</li>
-                    <li className={st[2]}><h3>19항목 대조</h3><b>{!r.result ? '아직' : bad.length + warn.length + wait.length ? [['고칠 것', bad], ['확인', warn], ['대기', wait]].filter(([, x]) => x.length).map(([k, x]) => `${k} ${x.length}`).join(', ') : '모두 일치'}</b>{r.reviewed_at && <span className="num">{day(r.reviewed_at)}</span>}</li>
+                    <li className={st[2]}><h3>특이사항 대조</h3><b>{!r.result ? '아직' : bad.length + warn.length + wait.length ? [['이상', bad], ['애매', warn], ['대기', wait]].filter(([, x]) => x.length).map(([k, x]) => `${k} ${x.length}`).join(', ') : '모두 일치'}</b>{r.reviewed_at && <span className="num">{day(r.reviewed_at)}</span>}</li>
                     <li className={st[3]}><h3>고침과 종결</h3><b>{STATUS[s][0]}</b>{r.status_by && <span className="num">{day(r.status_at)} {r.status_by}</span>}</li>
                 </ol>
+                {r.result?.맨위한줄 && <p className="unseen"><b>먼저 알 것</b> {r.result.맨위한줄}</p>}
                 <div className="tabs" role="tablist" aria-label="상세 나눠 보기">
                     {tabs.map(([label]) => <button key={label} type="button" role="tab" className="num" aria-selected={label === on[0]} onClick={() => setTab(label)}>{label}</button>)}
                 </div>
@@ -251,7 +298,7 @@ const ApprovalReview = ({ user }) => {
                 <div>
                     <h1>승인원 관리</h1>
                     <div className="meta">
-                        <span>특수품 의뢰서, MES, 승인도, PLM 비고, 제작도면을 19개 항목으로 맞대 본 결과</span>
+                        <span>특수품 의뢰서, MES, 승인도, PLM 비고, 제작도면에서 특이사항이 서로 맞는지 본 결과</span>
                     </div>
                 </div>
                 <div className="acts"><button type="button" className="btn" onClick={() => setTick((n) => n + 1)}><RefreshCw aria-hidden="true" />새로고침</button></div>
@@ -269,7 +316,7 @@ const ApprovalReview = ({ user }) => {
                         <div className="plate"><dt>들어온 의뢰</dt><dd className="num">{inP.length}<small>건</small></dd><p className="num">검토 전 {count('new')}건</p></div>
                         <div className="plate"><dt>확인 대기</dt><dd className={`num ${count('check') ? 'warn' : ''}`}>{count('check')}<small>건</small></dd><p>대조가 끝나 품질보증부 확인을 기다림</p></div>
                         <div className="plate"><dt>부서에서 고치는 중</dt><dd className={`num ${count('fixing') ? 'warn' : ''}`}>{count('fixing')}<small>건</small></dd><p>영업이나 응용기술에 보낸 것</p></div>
-                        <div className="plate"><dt>종결</dt><dd className={`num ${count('closed') ? 'ok' : ''}`}>{count('closed')}<small>건</small></dd><p>모두 맞거나 고친 뒤 다시 확인한 것</p></div>
+                        <div className="plate"><dt>종결</dt><dd className={`num ${count('closed') ? 'ok' : ''}`}>{count('closed')}<small>건</small></dd><p>이상이 없거나 고친 뒤 다시 확인한 것</p></div>
                     </dl>
                     <div className="plate bar">
                         <b>빠른기간</b>
@@ -304,7 +351,7 @@ const ApprovalReview = ({ user }) => {
                                                         <td data-label="수주번호"><div><button type="button" className="pick num" aria-haspopup="dialog">{r.order_no}</button></div><div className="sub num">{r.id}</div></td>
                                                         <td data-label="의뢰일" className="nowrap"><div className="num">{r.requested_at}</div><div className="sub">{r.requester}</div></td>
                                                         <td data-label="제품"><div>{r.lines[0].name}</div>{r.lines.length > 1 && <div className="sub num">외 {r.lines.length - 1}줄</div>}</td>
-                                                        <td data-label="대조 결과" className="nowrap"><div>{!r.result ? <span className="sub">아직</span> : bad.length + warn.length + wait.length === 0 ? <span className="tag ok">모두 일치</span> : <>{bad.length > 0 && <span className="tag bad num">고칠 것 {bad.length}</span>} {warn.length > 0 && <span className="tag warn num">확인 {warn.length}</span>} {wait.length > 0 && <span className="tag rest num">대기 {wait.length}</span>}</>}</div></td>
+                                                        <td data-label="대조 결과" className="nowrap"><div>{!r.result ? <span className="sub">아직</span> : bad.length + warn.length + wait.length === 0 ? <span className="tag ok">모두 일치</span> : <>{bad.length > 0 && <span className="tag bad num">이상 {bad.length}</span>} {warn.length > 0 && <span className="tag warn num">애매 {warn.length}</span>} {wait.length > 0 && <span className="tag rest num">대기 {wait.length}</span>}</>}</div></td>
                                                         <td data-label="확인할 부서" className="nowrap">{deptsOf(bad).join(', ') || <span className="sub">{r.result ? '없음' : '아직'}</span>}</td>
                                                         <td data-label="진행 4단계"><div className="steps4" role="img" aria-label={`4단계 중 ${st.filter((x) => x !== 'rest').length}단계까지 옴`}>{st.map((x, i) => <i key={STEPS[i]} className={x} title={STEPS[i]} />)}</div></td>
                                                         <td data-label="처리 상태"><div><span className={`tag ${tone}`}>{label}</span></div></td>
@@ -328,7 +375,7 @@ const ApprovalReview = ({ user }) => {
                                 <div className="legend">
                                     <b>진행 4단계 읽는 법</b>
                                     <div><span>왼쪽 칸부터</span><ol>{STEPS.map((s, i) => <li key={s}><i className="num">{i + 1}</i>{s}</li>)}</ol></div>
-                                    <div><span>칸 색</span><ul><li><i className="ok" />끝남</li><li><i className="bad" />고칠 것 있음</li><li><i className="warn" />확인하거나 고치는 중</li><li><i />아직</li></ul></div>
+                                    <div><span>칸 색</span><ul><li><i className="ok" />끝남</li><li><i className="bad" />이상한 것 있음</li><li><i className="warn" />확인하거나 고치는 중</li><li><i />아직</li></ul></div>
                                 </div>
                             </>
                         )}

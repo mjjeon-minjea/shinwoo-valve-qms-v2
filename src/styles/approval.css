@@ -79,3 +79,9 @@
 }
 @media (max-width: 1023px) { .appr .tbl td[data-label="대조 결과"] { white-space: normal; } .appr .tbl td[data-label="대조 결과"] > div { display: flex; flex-wrap: wrap; gap: 4px; } }   /* 표시가 셋이면 좁은 화면에서 표 밖으로 나간다 */
 @media (min-width: 1024px) and (max-width: 1439px) { .appr .tbl:not(.still) :is(th, td) { padding-inline: 4px; } }
+/* 새 결과(도일출이 쓴 글 그대로) */
+.appr .unseen { flex: none; margin: 0; padding: var(--space-xs) var(--space-md); color: var(--color-ink-3); word-break: keep-all; }
+.appr .unseen b { color: var(--color-warn); margin-right: var(--space-sm); }
+.appr .points { list-style: none; margin: 0; padding: 0; }
+.appr .points li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-md); align-items: start; padding: var(--space-sm) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.appr .points p { margin: 0; line-height: 1.6; word-break: keep-all; }

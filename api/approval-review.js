@@ -23,6 +23,14 @@ const isResult = (r) => list(r?.lines, 50, (l) => filled(l?.no, 10) && filled(l.
         && list(it.marks, 50, (m) => MARKS.includes(m)) && it.marks.length === r.lines.length
         && list(it.cells, 50, (row) => list(row, DOCS, isCell) && row.length === DOCS) && it.cells.length === r.lines.length);
 
+/* 새 결과: 도일출이 쓴 글 그대로. 글 두 묶음, 특이사항 표(라인, 이름, 문서 5칸의 [있음·다름·없음·못 봄, 인용]),
+   승인도와 제작도면의 부품표(라인, 부품, 승인도 값, 제작도면 값, 결과). 빈 목록도 정상이다(승인도를 못 받은 건 등) */
+const rows = (v, max, ok) => Array.isArray(v) && v.length <= max && v.every(ok);
+const says = (v) => rows(v, 60, (x) => filled(x, 1000));
+const isPart = (x) => Array.isArray(x) && x.length === 5 && filled(x[0], 100) && filled(x[1], 300) && str(x[2], 500) && str(x[3], 500) && ['같음', '다름', '없음', '못 봄'].includes(x[4]);
+const isSaid = (r) => str(r?.맨위한줄, 1000) && says(r.이상한것) && says(r.애매한것) && rows(r.부품표, 300, isPart) && rows(r.표, 200, (row) => Array.isArray(row) && row.length === 2 + DOCS
+    && filled(row[0], 100) && filled(row[1], 300) && row.slice(2).every((c) => Array.isArray(c) && c.length === 2 && ['있음', '다름', '없음', '못 봄'].includes(c[0]) && str(c[1], 2000)));
+
 const RULES = {
     order_no: [(v) => filled(v, 40), '문자열 1~40자'],
     requester: [(v) => filled(v, 40), '문자열 1~40자'],
@@ -31,7 +39,7 @@ const RULES = {
     approval_no: [(v) => str(v, 40), '문자열 40자 이하'],
     drawing_rev: [(v) => str(v, 40), '문자열 40자 이하'],
     reviewed_at: [(v) => str(v, 40) && /T.*(Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v)), '시간대가 붙은 ISO 시각'],
-    result: [isResult, '줄 × 항목 × 문서 5칸 모양'],
+    result: [(v) => isSaid(v) || isResult(v), '새 모양(맨위한줄·이상한것·애매한것·표·부품표) 또는 옛 19항목 모양'],
 };
 
 export function validate(body) {

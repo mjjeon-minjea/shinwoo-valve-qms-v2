@@ -74,3 +74,9 @@ test('저장소 오류는 500, 원문은 싣지 않음', async () => {
         assert.equal(r.code, 500, fail); assert.equal(JSON.stringify(r.body).includes('secret'), false);
     }
 });
+test('새 결과(도일출이 쓴 글)도 받고, 모양이 어긋나면 막음', async () => {
+    const said = { 맨위한줄: '못 본 자료: 승인도', 이상한것: ['001 스크린 20 MESH: 의뢰서와 MES에 없음'], 애매한것: [], 표: [['001', '20 MESH', ['없음', ''], ['없음', ''], ['있음', '20 MESH'], ['못 봄', ''], ['다름', '30 MESH']]], 부품표: [['001', 'SCREEN', 'STS 304', 'STS 316', '다름']] };
+    const send = (result) => call({ id: base.id, reviewed_at: AT, result }, { prev: { id: base.id, reviewed_at: null } });
+    const ok = await send(said); assert.deepEqual([ok.code, ok.calls.update[0].status], [200, 'check']);
+    for (const bad of [{ ...said, 이상한것: '글' }, { ...said, 표: [['001', '20 MESH', ['있음', '']]] }, { ...said, 표: [['001', 'x', ...Array(5).fill(['맞음', ''])]] }, { ...said, 부품표: [['001', 'SCREEN', '', '', '있음']] }]) assert.equal((await send(bad)).code, 400);
+});
