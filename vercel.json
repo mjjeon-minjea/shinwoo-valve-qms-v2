@@ -25,6 +25,7 @@
         }
     ],
     "functions": {
+        "api/ai-rank.js": { "regions": ["icn1"] },
         "api/ncr-pdf.js": {
             "maxDuration": 60,
             "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
