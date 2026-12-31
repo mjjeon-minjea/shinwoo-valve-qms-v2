@@ -31,7 +31,6 @@ const useFeed = (query) => {
     const [state, setState] = useState({});
     const [again, setAgain] = useState(0);
     useEffect(() => {
-        if (!query) return undefined;
         let live = true;
         load(query).then((data) => live && setState({ query, data }), (e) => live && setState({ query, error: e.message }));
         return () => { live = false; };
@@ -172,7 +171,7 @@ const AiNews = () => {
     const [open, setOpen] = useState(null);
     const news = useFeed(`ai-news?day=${day}`);
     const leaks = useFeed('ai-news?leaks=1');
-    const rank = useFeed(at.tab === 'rank' && 'ai-rank');   // 탭을 열 때만 받는다
+    const rank = useFeed('ai-rank');   // 첫 탭을 보는 동안 미리 받아 둔다
 
     useEffect(() => {
         if (!auto || !news.data) return;
